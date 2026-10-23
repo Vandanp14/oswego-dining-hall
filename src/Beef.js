@@ -1,12 +1,12 @@
 // Beef classifier ("balanced" rules, spec §3.6). Pure: no Apps Script globals.
 // Order: explicit beef → unnamed-animal meats → missing ingredients (allowlist) → clear.
 
-const BEEF_RULES_VERSION = 'b1';
+const BEEF_RULES_VERSION = 'b2';
 
 const BEEF_TERMS = [/\bbeef\b(?!steak)/i, /\bbovine\b/i, /\bveal\b/i, /\bbrisket\b/i];
 const STEAK = /\bsteaks?\b(?! fries)/i;
 const NON_BEEF_STEAK = /\b(portobello|mushroom|cauliflower|tofu|tuna|salmon|swordfish|fish|ham|turkey|pork|chicken)\b/i;
-const BURGER_TERMS = /\b(cheese)?burgers?\b|\bhamburgers?\b|\bpatty\b|\bpatties\b/i;
+const BURGER_TERMS = /\b(cheese)?burgers?\b|\bhamburgers?\b/i;
 const NON_BEEF_BURGER = /\b(turkey|veggie|vegetable|black bean|bean|chicken|salmon|fish|impossible|plant[- ]based|beyond|portobello|mushroom|tofu|falafel)\b/i;
 const UNNAMED_MEATS = /\b(sausages?|hot ?dogs?|franks?|frankfurters?|meatballs?|gyros?|salami|bologna|kielbasa)\b/i;
 const NON_BEEF_ANIMALS = /\b(pork|chicken|turkey|lamb|fish|salmon|tuna|shrimp|plant[- ]based|soy|tofu)\b/i;
