@@ -221,3 +221,15 @@ test('generateChef saves the trail when every model fails', () => {
   const pick = store.load('ChefPicks').find(p => p.scopeKey === SCOPE);
   assert.strictEqual(pick.trail.split(' > ').length, 3);
 });
+
+test('redo reads the MenuData sheet once (each full read costs ~10s on Sheets)', () => {
+  const store = seeded();
+  const load = store.load;
+  let menuReads = 0;
+  store.load = name => { if (name === 'MenuData') menuReads++; return load(name); };
+  const r = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B', 'C']), apiKey: 'K', nowMs: 1, today: '2026-10-22' });
+  assert.ok(!r.error);
+  assert.strictEqual(r.chef.items.length, 2);
+  assert.ok(r.all.length > 0);
+  assert.strictEqual(menuReads, 1);
+});
