@@ -1,0 +1,41 @@
+# Agent instructions — Oswego Dining
+
+## Branch rule (read first)
+
+**`main` is the live deployment.** Every merge into `main` ships to users: Vercel redeploys https://oswego-dining.vercel.app and, when `src/` changes, GitHub Actions pushes and redeploys Apps Script.
+
+- Never commit, push, or force-push to `main` directly.
+- Start every task on a new branch from an up-to-date `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
+- Push the branch and open a pull request into `main`. Merge only when `npm test` passes and the person you're working for has approved the merge.
+- Don't run `vercel deploy --prod`, `clasp push`, or `clasp deploy` from a branch unless asked. Those change the live app outside the PR flow.
+
+## What this is
+
+A phone web app that ranks SUNY Oswego dining-hall menu items for the user's nutrition goals.
+
+- `web/index.html`: the whole front end (static, no build). Served by Vercel.
+- `src/*.js`: Google Apps Script backend (NetNutrition scraper, Sheets storage, ranking, Gemini "Chef"). `src/Api.js` holds the JSON API: `GET /exec?action=start|bootstrap|meal|ingredients&args=[…]` and `POST` (text/plain JSON `{action,args}`) for `setHall|savePriorities|redoChef`. Responses are `{ok:true,data}` or `{ok:false,error}`.
+- `src/Index.html` is **generated** from `web/index.html` by `npm run sync:gas`. Never edit it by hand. `tests/ui-sync.test.js` fails if it drifts.
+
+## Working rules
+
+- Run `npm test` (Node 22, `node:test`) before every commit. Add or adjust tests with behavior changes. Write the failing test first.
+- After any change to `web/index.html`, run `npm run sync:gas` and commit both files.
+- Check UI changes with `npm run preview`: it builds `tests/ui/preview.html` with fixture data. Serve the repo root and view it at 390×844 and 320×568.
+- Secrets: the Gemini key lives only in Apps Script Script Properties (`GEMINI_API_KEY`). Never put keys or Script Properties in responses, `web/`, or the repo.
+- Apps Script deploys must update the existing deployment: `clasp deploy -i AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw`. Never create a new deployment, because the page calls that URL.
+- Before a manual `clasp push`, confirm the remote script matches `main`. Clone it to a temp dir and diff `src/`, because push overwrites the remote.
+
+## UI standard
+
+Light-only, iOS-native look. Don't reintroduce the old dark green "Vandan UI" theme.
+
+- Tokens (in `web/index.html` `:root`): bg `#F2F2F7`, cards `#FFFFFF`, text `#111114`, muted `#6B6B73`, separators `#D1D1D6` (0.5px), accent teal `#087A75`, accent-soft `#E0F3F1`, accent-strong `#076D68`, beef warning `#D70015` on `#FFE5E7`.
+- System font stack and `tabular-nums` for numbers. Large titles with a frosted compact bar on scroll. Inset grouped lists. Frosted tab bar. Food details open in a bottom sheet.
+- Text contrast must be at least 4.5:1, tap targets at least 44px. Honour `prefers-reduced-motion`. Frosted blur is only for the nav bar and tab bar. No gradients or emoji.
+
+## Product rules (from the owner)
+
+- Beef and unverified-ingredient items stay out of Picks and Chef but remain visible in All Foods.
+- Default goals: 1,400 kcal, 160 g protein, 50 g net carbs, 62 g fat. Net carbs = total carbs − fiber.
+- Service day rolls over at 3:00 a.m. America/New_York.

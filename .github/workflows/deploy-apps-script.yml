@@ -1,0 +1,48 @@
+# Merging into main ships the Apps Script backend: push src/ and update the existing web-app deployment.
+# Needs the CLASPRC_JSON repository secret (contents of ~/.clasprc.json from `clasp login`); skips without it.
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', '.clasp.json']
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOYMENT_ID: AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Check clasp credentials
+        id: creds
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::notice::CLASPRC_JSON secret is not set, so Apps Script was not deployed. Deploy by hand (see README)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Push and update deployment
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+          npx --yes @google/clasp@3.4.0 push -f
+          npx --yes @google/clasp@3.4.0 deploy -i "$DEPLOYMENT_ID" -d "main ${GITHUB_SHA::7}"
