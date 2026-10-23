@@ -43,7 +43,11 @@ function apiMealImpl_(store, menuDate, unitOid, mealName) {
   return {
     menuDate, unitOid, mealName,
     picks,
-    all: rows.map(r => pick_(r, ITEM_FIELDS_)).sort((a, b) => String(a.itemName).localeCompare(String(b.itemName))),
+    all: rows.map(r => {
+      const item = pick_(r, ITEM_FIELDS_);
+      if (hasScoreInputs(item)) item.nutritionScore = scoreItem(item, goals).score;
+      return item;
+    }).sort((a, b) => String(a.itemName).localeCompare(String(b.itemName))),
     chef: chefRow ? {
       mode: chefRow.mode, title: chefRow.title, status: chefRow.status, error: chefRow.status === 'error' ? 'The Chef couldn’t plan this meal yet. It will retry.' : '', generatedAt: chefRow.generatedAt,
       items: JSON.parse(chefRow.itemsJson || '[]'), totals: JSON.parse(chefRow.totalsJson || '{}'),
@@ -147,6 +151,6 @@ function apiRedoChef(menuDate, unitOid, mealName) {
     { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
   if (r.error) return r;
   const payload = mealPayload_(r);
-  putJsonCache_('meal2|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
+  putJsonCache_('meal3|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
   return payload;
 }

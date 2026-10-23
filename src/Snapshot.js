@@ -5,7 +5,7 @@
 var PAYLOAD_KEYS_ = {
   itemOid: 'o', itemName: 'n', categoryName: 'c', servingText: 's', caloriesKcal: 'k', proteinG: 'p', totalCarbsG: 't',
   fiberG: 'f', netCarbsG: 'nc', fatG: 'ft', beefStatus: 'b', beefReason: 'br', nutritionStatus: 'ns', status: 'st',
-  rank: 'r', reasons: 'w',
+  rank: 'r', reasons: 'w', nutritionScore: 'sc',
 };
 
 // Values the page assumes when a field is absent.
@@ -61,8 +61,8 @@ function warmCaches_(store) {
   warmScopes_(s, boot.serviceDate).forEach(scope => {
     const [d, u, m] = scope.split('|');
     const meal = apiMealImpl_(s, d, u, m);
-    putJsonCache_('meal2|' + scope, mealPayload_(meal), 6 * 3600);
-    putJsonCache_('ingr2|' + scope, ingredientsPayload_(meal), 6 * 3600);
+    putJsonCache_('meal3|' + scope, mealPayload_(meal), 6 * 3600);
+    putJsonCache_('ingr3|' + scope, ingredientsPayload_(meal), 6 * 3600);
   });
   // Expires a bit before the meal entries so the worker re-warms them before they lapse.
   CacheService.getScriptCache().put('warmed', '1', 5 * 3600);
@@ -81,7 +81,7 @@ function cachedBoot_() {
 }
 
 function fastMeal_(menuDate, unitOid, mealName) {
-  const key = 'meal2|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'meal3|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const payload = mealPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
@@ -90,7 +90,7 @@ function fastMeal_(menuDate, unitOid, mealName) {
 }
 
 function fastIngredients_(menuDate, unitOid, mealName) {
-  const key = 'ingr2|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'ingr3|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const out = ingredientsPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));

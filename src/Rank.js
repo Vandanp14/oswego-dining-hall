@@ -5,10 +5,12 @@ function netCarbs(item) {
   return Math.max(0, item.totalCarbsG - item.fiberG);
 }
 
-function isEligible(item) {
-  return item.beefStatus === 'clear' && netCarbs(item) !== null &&
+function hasScoreInputs(item) {
+  return netCarbs(item) !== null &&
     [item.caloriesKcal, item.proteinG, item.fatG].every(v => typeof v === 'number' && !isNaN(v));
 }
+
+function isEligible(item) { return item.beefStatus === 'clear' && hasScoreInputs(item); }
 
 function scoreItem(item, goals) {
   const w = CONFIG.rank;
