@@ -22,8 +22,8 @@ flowchart LR
   NN[NetNutrition] --> GAS[Apps Script scraper]
   GAS --> SHEETS[(Google Sheets)]
   SHEETS --> APP[Phone web app]
-  GAS --> GEMINI[Gemini API]
-  GEMINI --> SHEETS
+  GAS -->|eligible items| GEMINI[Gemini API]
+  GEMINI -->|suggestion| GAS
 ```
 
 The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern Time. It keeps session state in memory; it does not save app data in the phone’s browser storage.
@@ -39,4 +39,4 @@ The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern T
 
 - [`docs/superpowers/specs/2026-10-22-oswego-food-advisor-design.md`](docs/superpowers/specs/2026-10-22-oswego-food-advisor-design.md) — product design and requirements.
 - [`oswego_agent_handoff/AGENT_HANDOFF.md`](oswego_agent_handoff/AGENT_HANDOFF.md) — NetNutrition research and original code audit.
-- [`docs/HANDOFF_CODEX.md`](docs/HANDOFF_CODEX.md) — current project rules and deployment notes.
+- [`docs/HANDOFF_CODEX.md`](docs/HANDOFF_CODEX.md) — project rules and a deployment handoff written before the latest release.
