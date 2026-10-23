@@ -21,6 +21,7 @@ function load(opts) {
     fetch: o.fetch || ((url, init) => { calls.push({ url, init }); return Promise.resolve({ text: () => Promise.resolve(o.body || '{"ok":true,"data":1}') }); }),
   };
   if (o.google) window.google = o.google;
+  Object.assign(window, o.extra || {});
   vm.runInContext(NET_SRC, vm.createContext({ window }));
   return { Net: window.Net, calls, window };
 }
@@ -128,4 +129,24 @@ test('cached start from another service day is ignored', () => {
   assert.strictEqual(Net.freshStart(null, now), null);
   const ok = { boot: { serviceDate: '2026-10-23' } };
   assert.strictEqual(Net.freshStart(ok, now), ok);
+});
+
+test('a hung request times out as No connection', async () => {
+  let fire;
+  const { Net } = load({
+    fetch: (url, init) => new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(new Error('aborted'))); }),
+    extra: { AbortController, setTimeout: (fn, ms) => { fire = { fn, ms }; return 1; }, clearTimeout: () => {} },
+  });
+  const p = Net.call('start');
+  assert.ok(fire && fire.ms >= 10000 && fire.ms <= 20000, 'timeout armed');
+  fire.fn();
+  await assert.rejects(p, /^Error: No connection$/);
+});
+
+test('phone remembers the last hall', () => {
+  const ls = memStorage();
+  const { Net } = load({ localStorage: ls });
+  assert.strictEqual(Net.lastHall(), null);
+  Net.rememberHall('2');
+  assert.strictEqual(Net.lastHall(), '2');
 });

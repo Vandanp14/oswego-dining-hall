@@ -180,12 +180,18 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     });
   }
 
+  // Weak campus Wi-Fi can hang a request for minutes; give up and say so instead.
+  var TIMEOUT_MS = 15000;
+
   function viaFetch(fn, args) {
-    var req;
-    if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)));
-    else if (WRITES[fn]) req = w.fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) });
+    var req, ctl = w.AbortController ? new w.AbortController() : null;
+    var timer = ctl ? w.setTimeout(function () { ctl.abort(); }, TIMEOUT_MS) : null;
+    var init = ctl ? { signal: ctl.signal } : {};
+    if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)), init);
+    else if (WRITES[fn]) req = w.fetch(API_URL, Object.assign(init, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) }));
     else return Promise.reject(new Error('Unknown action'));
-    return req.then(function (res) { return res.text(); }, function () { throw new Error('No connection'); }).then(function (text) {
+    var done = function () { if (timer) w.clearTimeout(timer); };
+    return req.then(function (res) { return res.text(); }).then(function (text) { done(); return text; }, function () { done(); throw new Error('No connection'); }).then(function (text) {
       var j;
       try { j = JSON.parse(text); } catch (e) { throw new Error('Server unavailable'); }
       if (!j || typeof j.ok !== 'boolean') throw new Error('Server unavailable');
@@ -216,11 +222,15 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return new Date(day).toISOString().slice(0, 10);
   }
 
+  // The hall each phone last picked; the server only keeps one shared default.
+  function lastHall() { return cacheGet('hall'); }
+  function rememberHall(unit) { cacheSet('hall', unit); }
+
   function freshStart(cached, nowMs) {
     return cached && cached.boot && cached.boot.serviceDate === serviceDateNY(nowMs) ? cached : null;
   }
 
-  w.Net = { API_URL: API_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, freshStart: freshStart };
+  w.Net = { API_URL: API_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, freshStart: freshStart, lastHall: lastHall, rememberHall: rememberHall };
 })(window);
 </script>
 <script>
@@ -603,7 +613,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
-    if (t.dataset.unit) { call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
+    if (t.dataset.unit) { Net.rememberHall(t.dataset.unit); call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
     if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
@@ -641,7 +651,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   });
 
   function start() {
-    var remembered = S.boot.lastUnit;
+    var remembered = Net.lastHall() || S.boot.lastUnit;
     var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
     setUnit(unit);
   }
@@ -661,18 +671,36 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     // While the saved copy shows, hold other fetches; the start reply carries the fresh current meal.
     if (saved) { S.waitStart = true; useStart(saved); start(); } else $('view').innerHTML = skeleton();
     call('start').then(function (r) {
-      var first = !S.boot;
-      S.waitStart = false;
+      var first = !S.boot || S.reboot;
+      S.waitStart = false; S.reboot = false;
       Net.cacheSet('start', { boot: r.boot, unitOid: r.unitOid, mealName: r.mealName, meal: null });
       S.fresh = {}; useStart(r);
       if (first) start(); else render();
+      preloadToday();
     }, function (e) {
-      S.waitStart = false;
+      S.waitStart = false; S.reboot = false;
       if (S.boot) { toast('Couldn’t refresh. Showing saved menu.'); render(); return; }
       $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot');
     });
   }
   boot();
+
+  // A home-screen app can sit in memory for days. On return, reload for a new service day,
+  // or re-pick the current meal after a long break.
+  var hiddenAt = 0;
+  function resume() {
+    if (!S.boot || window.__BOOT) return;
+    if (Net.serviceDateNY(Date.now()) !== S.date) {
+      S.cache = {}; S.pending = {}; S.fresh = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.reboot = true;
+      boot();
+    } else if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) {
+      S.fresh = {}; S.meal = null; setUnit(S.unit);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) resume(); });
 })();
 </script>
 </body>
