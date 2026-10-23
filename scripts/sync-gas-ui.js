@@ -9,8 +9,8 @@ const NOTE = '<!-- GENERATED from web/index.html by scripts/sync-gas-ui.js — d
 function syncGasUi(html) {
   if (!html.includes(MARKER)) throw new Error('web/index.html is missing the boot marker ' + MARKER);
   const lines = html.replace(MARKER, GAS_BOOT).split('\n')
-    // Manifest and icon paths exist only on Vercel.
-    .filter(l => !/rel="(manifest|apple-touch-icon)"/.test(l));
+    // Manifest and icon paths exist only on Vercel; Apps Script sets its own favicon.
+    .filter(l => !/rel="(manifest|apple-touch-icon|icon)"/.test(l));
   // The note goes after the doctype so the page stays in standards mode.
   lines.splice(1, 0, NOTE);
   return lines.join('\n');

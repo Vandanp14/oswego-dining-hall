@@ -178,7 +178,7 @@ function doGet(e) {
   try { boot = cachedBoot_(); } catch (err) { console.log('boot read failed: ' + err.message); }
   tpl.bootJson = snapshotScriptJson_(boot);
   const out = tpl.evaluate()
-    .setTitle('Food Advisor')
+    .setTitle('Oswego Dining')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   const fav = props_().getProperty('FAVICON_URL');
   if (fav) { try { out.setFaviconUrl(fav); } catch (err) { console.log('favicon rejected: ' + err.message); } }

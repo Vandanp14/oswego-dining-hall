@@ -25,7 +25,8 @@ test('sync injects the boot template and keeps doctype first', () => {
 });
 
 test('sync strips links that only exist on Vercel', () => {
-  const out = syncGasUi('<!doctype html>\n<link rel="manifest" href="/m">\n<link rel="apple-touch-icon" href="/i.png">\n<script>window.__BOOT = null;</script>\n');
+  const out = syncGasUi('<!doctype html>\n<link rel="manifest" href="/m">\n<link rel="apple-touch-icon" href="/i.png">\n<link rel="icon" type="image/png" href="/i.png">\n<script>window.__BOOT = null;</script>\n');
+  assert.ok(!out.includes('rel="icon"'));
   assert.ok(!out.includes('rel="manifest"'));
   assert.ok(!out.includes('apple-touch-icon'));
 });
