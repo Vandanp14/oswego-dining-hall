@@ -146,6 +146,14 @@ function finalizeScope_(st, scopeKey, nowMs) {
 }
 
 function applyMenuJob_(st, job, result, nowMs) {
+  // A future meal whose item list is unchanged keeps its data; only today's meals are always re-fetched.
+  const keys = JSON.stringify(result.occurrences.map(o => o.recordKey));
+  const prevRun = st.runs.find(r => r.scopeKey === job.scopeKey);
+  if (st.today && job.menuDate > st.today && prevRun && prevRun.complete === true && prevRun.expectedJson === keys) {
+    const qj = st.queue.find(j => j.jobKey === job.jobKey);
+    if (qj) completeJob(qj, nowMs);
+    return [];
+  }
   const existing = {};
   st.menuData.forEach(r => { existing[r.recordKey] = r; });
   const occ = result.occurrences.map(o => {
@@ -213,6 +221,7 @@ function workQueue_(store, client, clock, budgetMs, opts) {
   let st;
   try {
     st = loadState_(store);
+    st.today = o.today || null;
     while (iterations < maxIterations && (iterations === 0 || clock.now() - start < budgetMs)) {
       iterations++;
       const batch = claimBatch(st.queue, clock.now(), CONFIG.itemBatch, CONFIG.staleJobMs);

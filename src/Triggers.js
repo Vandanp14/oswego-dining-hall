@@ -128,7 +128,8 @@ function runWorker_() {
   const store = openStore_();
   let remaining = 0;
   try {
-    const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000);
+    const now = nyNow_();
+    const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000, { today: serviceDate(now.iso, now.minutes) });
     remaining = r.remaining;
     if (r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
     if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);

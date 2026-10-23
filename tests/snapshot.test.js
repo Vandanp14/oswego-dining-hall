@@ -21,30 +21,42 @@ function store() {
   });
 }
 
-test('meal payload merges ranks into one trimmed item list', () => {
+test('meal payload uses short keys, merges ranks, and leaves ingredients out', () => {
   const p = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(store(), '2026-10-22', '1', 'Dinner'))));
   assert.strictEqual(p.picks, undefined);
   assert.strictEqual(p.all.length, 3);
-  const b = p.all.find(i => i.itemOid === 'B');
-  assert.strictEqual(b.rank, 1);
-  assert.strictEqual(b.ingredientsRaw, 'chicken');
-  assert.strictEqual(b.sodiumMg, undefined);
-  assert.strictEqual(b.score, undefined);
-  assert.strictEqual(b.status, undefined);
-  assert.strictEqual(b.nutritionStatus, undefined);
-  assert.strictEqual(p.all.find(i => i.itemOid === 'BEEF').rank, undefined);
+  const b = p.all.find(i => i.o === 'B');
+  assert.strictEqual(b.r, 1);
+  assert.strictEqual(b.p, 40);
+  assert.strictEqual(b.i, undefined);
+  assert.strictEqual(b.ingredientsRaw, undefined);
+  assert.strictEqual(b.b, undefined);
+  assert.strictEqual(p.all.find(i => i.o === 'BEEF').b, 'beef');
+  assert.strictEqual(p.all.find(i => i.o === 'BEEF').r, undefined);
   assert.strictEqual(p.coverage.complete, true);
+});
+
+test('ingredients payload maps item ids to text', () => {
+  const m = JSON.parse(JSON.stringify(g.ingredientsPayload_(g.apiMealImpl_(store(), '2026-10-22', '1', 'Dinner'))));
+  assert.strictEqual(m.A, 'chicken');
+  assert.strictEqual(Object.keys(m).length, 3);
+});
+
+test('short keys round-trip through the shared key map', () => {
+  const keys = g.PAYLOAD_KEYS_;
+  assert.strictEqual(keys.itemOid, 'o');
+  assert.strictEqual(new Set(Object.values(keys)).size, Object.keys(keys).length);
 });
 
 test('warm scopes are complete meals for today and tomorrow only', () => {
   assert.deepStrictEqual(Array.from(g.warmScopes_(store(), '2026-10-22')).sort(), ['2026-10-22|1|Dinner', '2026-10-23|1|Dinner']);
 });
 
-test('a 250-item meal payload stays under a 120 KB phone budget', () => {
+test('a 250-item meal payload stays under a 50 KB phone budget', () => {
   const rows = Array.from({ length: 250 }, (_, i) => row('2026-10-22', 'Dinner', 'I' + i, { itemName: 'Grilled Lemon Herb Chicken Breast ' + i, ingredientsRaw: 'COC Chicken Breast 2624, Veg Garlic Chopped (garlic, water), Juice Lime Fresh, Bakery Oil Canola, Spices Cumin, Spices Paprika Smoked, Spices Salt Sea (salt)' }));
   const st = memStore({ MenuData: rows, Runs: [{ scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true }] });
   const size = JSON.stringify(g.mealPayload_(g.apiMealImpl_(st, '2026-10-22', '1', 'Dinner'))).length;
-  assert.ok(size < 120000, 'payload ' + size);
+  assert.ok(size < 50000, 'payload ' + size);
 });
 
 test('inline json is safe inside a script tag', () => {

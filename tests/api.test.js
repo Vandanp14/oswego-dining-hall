@@ -185,3 +185,10 @@ test('redo daily cap uses the New York date passed in', () => {
   assert.match(r.error, /Daily Chef limit/);
   assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 2, today: '2026-10-23' }).error);
 });
+
+test('last hall is remembered only for known halls', () => {
+  const store = seeded();
+  g.apiSetHallImpl_(store, '2');
+  assert.strictEqual(g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 700 }).lastUnit, '2');
+  assert.throws(() => g.apiSetHallImpl_(store, '99'), /Unknown hall/);
+});

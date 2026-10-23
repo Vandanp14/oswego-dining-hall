@@ -150,3 +150,27 @@ test('label cache stores parsed values, not html', () => {
   assert.ok(!('html' in l));
   assert.strictEqual(JSON.parse(l.labelJson).proteinG, 20);
 });
+
+test('an unchanged future meal skips label fetches', () => {
+  const store = memStore();
+  const client = fakeClient();
+  g.enqueueSync_(store, client, '2026-10-21', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }]);
+  g.workQueue_(store, client, clock, 60000, { today: '2026-10-20' });
+  const before = client.calls.label.length;
+  store.save('Labels', []);
+  g.enqueueSync_(store, client, '2026-10-21', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }]);
+  g.workQueue_(store, client, clock, 60000, { today: '2026-10-20' });
+  assert.strictEqual(client.calls.label.length, before);
+  assert.ok(store.tables.Runs.every(r => r.complete === true));
+});
+
+test("today's meal is always fully refreshed", () => {
+  const store = memStore();
+  const client = fakeClient();
+  syncOnce(store, client);
+  const before = client.calls.label.length;
+  store.save('Labels', []);
+  g.enqueueSync_(store, client, '2026-10-22', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }]);
+  g.workQueue_(store, client, clock, 60000, { today: '2026-10-22' });
+  assert.ok(client.calls.label.length > before);
+});

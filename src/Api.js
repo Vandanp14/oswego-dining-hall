@@ -28,7 +28,7 @@ function apiBootstrapImpl_(store, now) {
   return {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
-    mealsByHall, mealsByDate, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
+    mealsByHall, mealsByDate, lastUnit: store.getProp('LAST_UNIT') || null, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
   };
 }
 
@@ -89,6 +89,13 @@ function apiSavePrioritiesImpl_(store, goals) {
   return out;
 }
 
+function apiSetHallImpl_(store, unitOid) {
+  const u = String(unitOid);
+  if (!CONFIG.units.some(x => x.unitOid === u)) throw new Error('Unknown hall');
+  store.setProp('LAST_UNIT', u);
+  return u;
+}
+
 // ---- Client-callable surface (google.script.run) ----
 
 function doGet(e) {
@@ -120,6 +127,13 @@ function doGet(e) {
 
 function apiBootstrap() { return cachedBoot_(); }
 function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
+function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(String(menuDate), String(unitOid), String(mealName)); }
+function apiSetHall(unitOid) {
+  const u = apiSetHallImpl_(openStore_(), unitOid);
+  const boot = getJsonCache_('boot');
+  if (boot) { boot.lastUnit = u; putJsonCache_('boot', boot, 6 * 3600); }
+  return u;
+}
 function apiSavePriorities(goals) {
   const store = openStore_();
   const saved = apiSavePrioritiesImpl_(store, goals);

@@ -1,11 +1,15 @@
 // Fast reads for the phone: a tiny boot payload inlined in the page, and one cached payload per meal.
 // The worker warms both after meals finish or Chef plates change; misses fall back to the sheets.
 
-const MEAL_FIELDS_ = ['itemOid', 'itemName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG',
-  'netCarbsG', 'fatG', 'ingredientsRaw', 'beefStatus', 'beefReason', 'nutritionStatus', 'status'];
+// Short wire names for meal items; the page expands them back with the same map.
+var PAYLOAD_KEYS_ = {
+  itemOid: 'o', itemName: 'n', categoryName: 'c', servingText: 's', caloriesKcal: 'k', proteinG: 'p', totalCarbsG: 't',
+  fiberG: 'f', netCarbsG: 'nc', fatG: 'ft', beefStatus: 'b', beefReason: 'br', nutritionStatus: 'ns', status: 'st',
+  rank: 'r', reasons: 'w',
+};
 
-// Values the client assumes when a field is absent.
-const PAYLOAD_DEFAULTS_ = { status: 'ok', nutritionStatus: 'ok', beefReason: 'no beef detected in ingredients' };
+// Values the page assumes when a field is absent.
+const PAYLOAD_DEFAULTS_ = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'clear', beefReason: 'no beef detected in ingredients' };
 
 // Read-through wrapper so warming many meals loads each sheet once.
 function memoStore_(store) {
@@ -13,18 +17,27 @@ function memoStore_(store) {
   return Object.assign({}, store, { load(name) { if (!memo[name]) memo[name] = store.load(name); return JSON.parse(JSON.stringify(memo[name])); } });
 }
 
-// One item list with pick rank/reasons merged in; empty fields dropped.
+// One item list with pick rank/reasons merged in, short keys, defaults and ingredients left out.
 function mealPayload_(meal) {
   const ranks = {};
   (meal.picks || []).forEach(p => { ranks[p.itemOid] = p; });
   const all = meal.all.map(it => {
+    const src = Object.assign({}, it, ranks[it.itemOid] ? { rank: ranks[it.itemOid].rank, reasons: ranks[it.itemOid].reasons } : {});
     const o = {};
-    MEAL_FIELDS_.forEach(f => { if (it[f] !== null && it[f] !== undefined && it[f] !== '' && PAYLOAD_DEFAULTS_[f] !== it[f]) o[f] = it[f]; });
-    const p = ranks[it.itemOid];
-    if (p) { o.rank = p.rank; o.reasons = p.reasons; }
+    Object.keys(PAYLOAD_KEYS_).forEach(f => {
+      const v = src[f];
+      if (v !== null && v !== undefined && v !== '' && PAYLOAD_DEFAULTS_[f] !== v) o[PAYLOAD_KEYS_[f]] = v;
+    });
     return o;
   });
   return { menuDate: meal.menuDate, unitOid: meal.unitOid, mealName: meal.mealName, all, chef: meal.chef, coverage: meal.coverage };
+}
+
+// Ingredient text per item id, fetched separately so the list itself stays small.
+function ingredientsPayload_(meal) {
+  const out = {};
+  meal.all.forEach(it => { if (it.ingredientsRaw) out[it.itemOid] = it.ingredientsRaw; });
+  return out;
 }
 
 function warmScopes_(store, today) {
@@ -47,7 +60,9 @@ function warmCaches_(store) {
   putJsonCache_('boot', boot, 6 * 3600);
   warmScopes_(s, boot.serviceDate).forEach(scope => {
     const [d, u, m] = scope.split('|');
-    putJsonCache_('meal|' + scope, mealPayload_(apiMealImpl_(s, d, u, m)), 6 * 3600);
+    const meal = apiMealImpl_(s, d, u, m);
+    putJsonCache_('meal|' + scope, mealPayload_(meal), 6 * 3600);
+    putJsonCache_('ingr|' + scope, ingredientsPayload_(meal), 6 * 3600);
   });
   // Expires a bit before the meal entries so the worker re-warms them before they lapse.
   CacheService.getScriptCache().put('warmed', '1', 5 * 3600);
@@ -72,4 +87,13 @@ function fastMeal_(menuDate, unitOid, mealName) {
   const payload = mealPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
   if (payload.coverage.complete) putJsonCache_(key, payload, 6 * 3600);
   return payload;
+}
+
+function fastIngredients_(menuDate, unitOid, mealName) {
+  const key = 'ingr|' + [menuDate, unitOid, mealName].join('|');
+  const hit = getJsonCache_(key);
+  if (hit) return hit;
+  const out = ingredientsPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
+  putJsonCache_(key, out, 6 * 3600);
+  return out;
 }
