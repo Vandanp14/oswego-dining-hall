@@ -39,10 +39,18 @@ const responses = {
     '2026-10-22|1|Dinner': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner')),
     '2026-10-22|2|Lunch': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '2', 'Lunch')),
   },
+  ingredients: {
+    '2026-10-22|1|Breakfast': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Breakfast')),
+    '2026-10-22|1|Lunch': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Lunch')),
+    '2026-10-22|1|Dinner': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner')),
+    '2026-10-22|2|Lunch': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '2', 'Lunch')),
+  },
 };
 const mock = `<script>window.__R=${JSON.stringify(responses)};window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
 apiBootstrap:function(){setTimeout(function(){ok(__R.apiBootstrap)},150)},
 apiMeal:function(d,u,m){setTimeout(function(){var r=__R.meals[[d,u,m].join('|')];r?ok(r):ok({menuDate:d,unitOid:u,mealName:m,picks:[],all:[],chef:null,coverage:{scraped:false,complete:false,discovered:0}})},150)},
+apiIngredients:function(d,u,m){setTimeout(function(){ok(__R.ingredients[[d,u,m].join('|')]||{})},100)},
+apiSetHall:function(){setTimeout(function(){ok({ok:true})},0)},
 apiRedoChef:function(){setTimeout(function(){ok({error:'Try again in 87s'})},300)},
 apiSavePriorities:function(gl){setTimeout(function(){ok({goals:gl})},150)}};return api})()}};</script>`;
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'Index.html'), 'utf8').replace('<head>', '<head>' + mock).replace('<?!= bootJson ?>', 'null');
