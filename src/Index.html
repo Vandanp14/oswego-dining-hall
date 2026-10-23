@@ -18,6 +18,7 @@
   --ease:cubic-bezier(.32,.72,0,1);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -57,9 +58,29 @@ main.fade{animation:fadeIn .15s ease}
 .mac{font-size:13px;color:var(--muted);margin-top:2px}.mac b{color:var(--text);font-weight:600}
 .stn{font-size:12px;color:var(--muted);margin-top:1px}
 .why{font-size:12.5px;color:var(--accent-strong);margin-top:2px;font-weight:500}
-.more{padding:0 16px 12px 60px;font-size:13px;color:var(--muted);display:none}
-.row.open .more{display:block}
-.more dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px}.more dt{color:var(--muted)}.more dd{margin:0;color:var(--text)}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.28);opacity:0;transition:opacity .3s ease}
+.scrim.open{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:640px;max-height:88vh;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);border-radius:14px 14px 0 0;
+  box-shadow:0 -6px 30px rgba(0,0,0,.12);padding-bottom:env(safe-area-inset-bottom);transform:translateY(100%);transition:transform .34s var(--ease);will-change:transform}
+.sheet.open{transform:none}
+.sheet.drag{transition:none}
+.sheet:focus{outline:none}
+.grip{touch-action:none;cursor:grab;flex:none}
+.grabber{width:36px;height:5px;border-radius:3px;background:var(--chev);margin:6px auto 4px}
+.sheet-head{display:flex;align-items:flex-start;gap:12px;padding:6px 16px 14px}
+.sheet-head h2{flex:1;font:700 21px/1.2 var(--display);letter-spacing:-.015em;margin:0}
+.sheet-head .sub{font-size:13px;color:var(--muted);margin-top:3px}
+.done{flex:none;border:0;background:none;color:var(--accent);font-size:16px;font-weight:600;min-height:44px;min-width:44px;margin:-10px -6px 0 0;padding:0 6px}
+.sheet-body{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 24px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:var(--r);padding:10px 6px;text-align:center}.stat b{display:block;font-size:22px;font-weight:700;letter-spacing:-.02em}.stat span{font-size:12px;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;font-size:15px;position:relative}
+.kv+.kv::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.kv span:last-child{color:var(--muted);text-align:right}
+.kv .ok{color:var(--accent-strong)!important}.kv .bad{color:var(--beef)!important}
+.sec{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;margin:0 16px 6px}
+.ing-box{padding:12px 16px;font-size:14px;color:var(--text2);line-height:1.5}
+html.locked,html.locked body{overflow:hidden}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:1px;letter-spacing:.01em}
 .tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--unk-soft);color:var(--unk)}
 .banner{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-bottom:12px;background:var(--card);color:var(--text2)}
@@ -97,7 +118,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
 .note{font-size:13px;color:var(--muted);margin:8px 16px 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:rgba(30,30,32,.92);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:500;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 </head>
@@ -111,6 +132,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
+  <div class="grip" id="grip"><div class="grabber"></div><div class="sheet-head"><div style="flex:1"><h2 id="sheetTitle"></h2><div class="sub" id="sheetSub"></div></div><button class="done" data-close>Done</button></div></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
 <nav id="tabs">
   <button data-tab="picks" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
@@ -180,7 +206,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 <script>
 (function () {
   'use strict';
-  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
+  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, shown: {}, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -268,13 +294,89 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
     if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + it.rank + '</div>' : '';
-    return '<div class="row" data-card><button class="item">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
+    var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
+    S.shown[scope + '|' + it.itemOid] = it;
+    return '<div class="row"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
       (opts && opts.ranked ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
-      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button>' +
-      '<div class="more"><dl class="num"><dt>Serving</dt><dd>' + esc(it.servingText || '—') + '</dd><dt>Fat</dt><dd>' + n(it.fatG, 'g') +
-      '</dd><dt>Carbs</dt><dd>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</dd><dt>Station</dt><dd>' + esc(it.categoryName || it.courseName || '—') +
-      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || (it.beefStatus === 'clear' ? 'No beef detected in ingredients' : '—')) + '</dd></dl><div class="ing" data-scope="' + esc(opts && opts.scope || scopeKey(S.date, S.unit, S.meal)) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(opts && opts.scope || scopeKey(S.date, S.unit, S.meal), it.itemOid) + '</div></div></div>';
+      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
   }
+
+  // ---- Food details sheet ----
+  var sheet = { el: null, from: null, y: 0, drag: null };
+
+  function sheetContent(it, scope) {
+    var beef = it.beefStatus === 'beef' ? 'bad' : it.beefStatus === 'clear' ? 'ok' : '';
+    var beefText = it.beefStatus === 'beef' ? 'Contains beef' : it.beefStatus === 'clear' ? 'No beef found' : 'Unverified';
+    return '<div class="stats num"><div class="stat"><b>' + n(it.proteinG, 'g') + '</b><span>protein</span></div><div class="stat"><b>' + n(it.netCarbsG, 'g') + '</b><span>net carbs</span></div><div class="stat"><b>' + n(it.caloriesKcal) + '</b><span>cal</span></div></div>' +
+      '<div class="group num"><div class="kv"><span>Fat</span><span>' + n(it.fatG, 'g') + '</span></div><div class="kv"><span>Carbs</span><span>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</span></div>' +
+      '<div class="kv"><span>Beef check</span><span class="' + beef + '">' + beefText + '</span></div>' +
+      (it.beefReason && it.beefStatus !== 'clear' ? '<div class="kv"><span>Why</span><span>' + esc(it.beefReason) + '</span></div>' : '') + '</div>' +
+      '<div class="sec">Ingredients</div><div class="group"><div class="ing ing-box" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(scope, it.itemOid) + '</div></div>';
+  }
+
+  function setSheetY(y) { sheet.y = y; $('sheet').style.transform = y ? 'translateY(' + y + 'px)' : ''; }
+
+  function openSheet(it, scope) {
+    var el = $('sheet');
+    sheet.from = document.activeElement;
+    $('sheetTitle').textContent = it.itemName;
+    $('sheetSub').textContent = [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · ');
+    $('sheetBody').innerHTML = sheetContent(it, scope);
+    $('sheetBody').scrollTop = 0;
+    $('scrim').hidden = false; el.hidden = false; setSheetY(0);
+    document.documentElement.classList.add('locked');
+    void el.offsetWidth;
+    $('scrim').classList.add('open'); el.classList.add('open');
+    el.focus();
+    // Back gesture / browser back closes the sheet instead of leaving the app.
+    if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
+  }
+
+  function hideSheet() {
+    var el = $('sheet');
+    if (el.hidden) return;
+    el.classList.remove('open', 'drag'); $('scrim').classList.remove('open'); setSheetY(0);
+    document.documentElement.classList.remove('locked');
+    setTimeout(function () { if (!el.classList.contains('open')) { el.hidden = true; $('scrim').hidden = true; } }, 340);
+    if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
+  }
+
+  function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
+  window.addEventListener('popstate', hideSheet);
+
+  // Drag the grabber or header down to dismiss; the sheet tracks the finger 1:1 and honours a quick flick.
+  $('grip').addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button')) return;
+    $('grip').setPointerCapture(e.pointerId);
+    sheet.drag = { y0: e.clientY, t: e.timeStamp, last: e.clientY, lt: e.timeStamp, v: 0 };
+    $('sheet').classList.add('drag');
+  });
+  $('grip').addEventListener('pointermove', function (e) {
+    var d = sheet.drag; if (!d) return;
+    var dy = e.clientY - d.y0, dt = e.timeStamp - d.lt;
+    if (dt > 0) d.v = (e.clientY - d.last) / dt;
+    d.last = e.clientY; d.lt = e.timeStamp;
+    setSheetY(dy > 0 ? dy : -Math.sqrt(-dy) * 2); // resists upward pulls
+  });
+  function endDrag() {
+    var d = sheet.drag; if (!d) return;
+    sheet.drag = null; $('sheet').classList.remove('drag');
+    if (sheet.y > 80 || d.v > 0.5) closeSheet(); else setSheetY(0);
+  }
+  $('grip').addEventListener('pointerup', endDrag);
+  $('grip').addEventListener('pointercancel', endDrag);
+  $('scrim').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) {
+    if ($('sheet').hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key === 'Tab') {
+      var f = Array.prototype.filter.call($('sheet').querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled; });
+      if (!f.length) { e.preventDefault(); return; }
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === $('sheet'))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
 
   var CHEV = '<svg class="chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -417,6 +519,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
 
   function render() {
+    S.shown = {};
     renderHeader();
     var v = $('view');
     if (S.tab === 'prio') { v.innerHTML = viewPrio(); return; }
@@ -456,7 +559,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.dataset.unit) { call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
     if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
-    if (t.classList.contains('item')) { t.closest('[data-card]').classList.toggle('open'); return; }
+    if (t.hasAttribute('data-close')) { closeSheet(); return; }
+    if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
     if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
     if (t.dataset.retry) { if (!S.boot) { boot(); return; } S.pending = {}; S.fresh = {}; render(); return; }
     if (t.hasAttribute('data-redo')) {
