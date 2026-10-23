@@ -3,7 +3,10 @@
 
 function geminiGenerate_(request, httpFn, apiKey, models, acceptFn) {
   const errors = [];
+  const trail = [];
+  const note = (model, result, t0) => { trail.push({ model, result, ms: Date.now() - t0 }); };
   for (const model of models) {
+    const t0 = Date.now();
     const res = httpFn({
       method: 'post',
       url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
@@ -14,12 +17,15 @@ function geminiGenerate_(request, httpFn, apiKey, models, acceptFn) {
       },
     });
     if (res.code === 401 || res.code === 403) throw new Error('Gemini key rejected (' + res.code + ')');
-    if (res.code !== 200) { errors.push(model + ': ' + res.code); continue; }
+    if (res.code !== 200) { note(model, String(res.code), t0); errors.push(model + ': ' + res.code); continue; }
     let text = '';
     try { text = JSON.parse(res.body).candidates[0].content.parts.map(p => p.text || '').join(''); } catch (e) { text = ''; }
-    if (!text) { errors.push(model + ': empty'); continue; }
-    if (acceptFn && !acceptFn(text)) { errors.push(model + ': unusable output'); continue; }
-    return { text, model };
+    if (!text) { note(model, 'empty', t0); errors.push(model + ': empty'); continue; }
+    if (acceptFn && !acceptFn(text)) { note(model, 'unusable', t0); errors.push(model + ': unusable output'); continue; }
+    note(model, 'ok', t0);
+    return { text, model, trail };
   }
-  throw new Error('Gemini models exhausted (' + errors.join(', ') + ')');
+  const err = new Error('Gemini models exhausted (' + errors.join(', ') + ')');
+  err.trail = trail;
+  throw err;
 }

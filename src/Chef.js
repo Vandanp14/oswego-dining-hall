@@ -34,7 +34,7 @@ function generateChef_(store, scopeKey, deps) {
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
-  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', status: 'ok', error: '' };
+  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', status: 'ok', error: '', trail: '' };
 
   if (mode === 'none') {
     rec.status = 'empty';
@@ -45,9 +45,9 @@ function generateChef_(store, scopeKey, deps) {
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
       const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg).ok);
       const v = validateChefOutput(out.text, byId, cfg);
-      Object.assign(rec, { model: out.model, title: v.title, itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals) });
+      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), title: v.title, itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals) });
     } catch (e) {
-      Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200) });
+      Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
     }
   }
 
@@ -58,7 +58,7 @@ function generateChef_(store, scopeKey, deps) {
     if (rec.status === 'error') {
       const fails = Number((prev && prev.failCount) || 0) + 1;
       const backoff = { failCount: fails, nextTryAt: deps.nowMs + Math.min(6 * 3600 * 1000, CHEF_BACKOFF_MS_ * Math.pow(2, fails - 1)), lastError: rec.error };
-      row = prev && prev.status === 'ok' ? Object.assign({}, prev, backoff) : Object.assign({}, rec, backoff, { generatedAt: deps.nowMs });
+      row = prev && prev.status === 'ok' ? Object.assign({}, prev, backoff, { trail: rec.trail }) : Object.assign({}, rec, backoff, { generatedAt: deps.nowMs });
     } else {
       row = Object.assign({}, rec, { generatedAt: deps.nowMs, forUpdatedAt: run.updatedAt, goalsVersion: goalsVersion_(store), failCount: 0, nextTryAt: 0, lastError: '' });
     }
@@ -68,6 +68,11 @@ function generateChef_(store, scopeKey, deps) {
     store.save('ChefPicks', picks);
   });
   return rec;
+}
+
+// "model:result 1234ms > …", so a slow or failing model shows up in ?health=1.
+function trailText_(trail) {
+  return (trail || []).map(t => t.model + ':' + t.result + ' ' + t.ms + 'ms').join(' > ');
 }
 
 // Automatic generation for due meals, spaced minGapMs apart, inside the time budget.
