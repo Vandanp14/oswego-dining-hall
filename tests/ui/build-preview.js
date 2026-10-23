@@ -1,4 +1,4 @@
-// Builds tests/ui/preview.html: src/Index.html with a mocked google.script.run backed by the real Api impl + fixture items.
+// Builds tests/ui/preview.html: web/index.html with a mocked google.script.run backed by the real Api impl + fixture items.
 const fs = require('fs');
 const path = require('path');
 const { loadGas, fixture } = require('../load');
@@ -48,11 +48,12 @@ const responses = {
 };
 const mock = `<script>window.__R=${JSON.stringify(responses)};window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
 apiBootstrap:function(){setTimeout(function(){ok(__R.apiBootstrap)},150)},
+apiStart:function(){setTimeout(function(){ok({boot:__R.apiBootstrap,unitOid:'1',mealName:'Breakfast',meal:__R.meals['2026-10-22|1|Breakfast']})},150)},
 apiMeal:function(d,u,m){setTimeout(function(){var r=__R.meals[[d,u,m].join('|')];r?ok(r):ok({menuDate:d,unitOid:u,mealName:m,picks:[],all:[],chef:null,coverage:{scraped:false,complete:false,discovered:0}})},150)},
 apiIngredients:function(d,u,m){setTimeout(function(){ok(__R.ingredients[[d,u,m].join('|')]||{})},100)},
 apiSetHall:function(){setTimeout(function(){ok({ok:true})},0)},
 apiRedoChef:function(){setTimeout(function(){ok({error:'Try again in 87s'})},300)},
 apiSavePriorities:function(gl){setTimeout(function(){ok({goals:gl})},150)}};return api})()}};</script>`;
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'Index.html'), 'utf8').replace('<head>', '<head>' + mock).replace('<?!= bootJson ?>', 'null');
+const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'index.html'), 'utf8').replace('<head>', '<head>' + mock);
 fs.writeFileSync(path.join(__dirname, 'preview.html'), html);
 console.log('wrote preview.html, picks:', responses.meals['2026-10-22|1|Breakfast'].all.filter(i => i.rank).length);

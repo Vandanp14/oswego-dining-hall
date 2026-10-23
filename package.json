@@ -1,5 +1,9 @@
 {
   "name": "oswego-food-advisor",
   "private": true,
-  "scripts": { "test": "node --test \"tests/*.test.js\"" }
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "sync:gas": "node scripts/sync-gas-ui.js",
+    "preview": "node tests/ui/build-preview.js"
+  }
 }

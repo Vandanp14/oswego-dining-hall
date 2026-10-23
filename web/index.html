@@ -1,0 +1,478 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<style>
+:root{
+  --canvas:#050506;--s1:#121214;--s2:#1A1A1E;--s3:#232328;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --text:#F4F4F5;--muted:#8A8A93;--dim:#5E5E66;
+  --go:#3DDC84;--go-ink:#04140A;--go-soft:#13291D;
+  --beef:#FF5A5A;--beef-soft:#2A1214;--warn:#A1A1AA;--warn-soft:#1E1E22;
+  --r:14px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.4 var(--font);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--canvas) 85%,transparent);padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}
+.kicker{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 26px/1.15 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.02em;margin:2px 0 12px}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{flex:1;min-height:40px;border:0;background:none;color:var(--muted);font:500 14px/1 var(--font);border-radius:9px}
+.seg button.on{background:var(--s3);color:var(--text);font-weight:600}
+.chips{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:18px;background:var(--s1);border:1px solid var(--line);color:var(--muted);font:500 13px/1 var(--font)}
+.chip.on{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:650}
+main{padding:6px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px;width:100%;text-align:left;color:inherit;font:inherit;background:none;border:0}
+.rank{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px;background:var(--s3);color:#D4D4D8}
+.rank.top{background:var(--go);color:var(--go-ink)}.rank.good{background:var(--go-soft);color:var(--go)}
+.nm{font-weight:600;font-size:15px;line-height:1.25}
+.mac{font-size:13px;color:var(--muted);margin-top:3px}.mac b{color:var(--text);font-weight:600}
+.stn{font-size:11.5px;color:var(--dim);margin-top:1px}
+.why{font-size:12px;color:var(--go);margin-top:3px}
+.more{padding:0 12px 12px 60px;font-size:13px;color:var(--muted);display:none}
+.card.open .more{display:block}
+.more dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px}.more dt{color:var(--dim)}.more dd{margin:0;color:var(--text)}
+.tag{display:inline-block;font-size:11px;font-weight:650;padding:3px 7px;border-radius:6px;margin-left:6px;vertical-align:1px}
+.tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--warn-soft);color:var(--warn)}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px;background:var(--s2);border:1px solid var(--line);color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:40px 12px}.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:var(--s2);color:var(--text);font:600 15px/1 var(--font)}
+.btn.go{background:var(--go);border-color:var(--go);color:var(--go-ink)}
+.btn:disabled{opacity:.5}
+.skel{height:64px;border-radius:var(--r);margin-bottom:8px;background:linear-gradient(90deg,var(--s1),var(--s2),var(--s1));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:rgba(12,12,14,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;min-height:48px;border:0;background:none;color:var(--dim);font:500 11.5px/1.2 var(--font);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:22px;height:22px}
+nav button.on{color:var(--text)}
+.chef-hero{padding:16px}.chef-title{font:700 20px/1.2 var(--font);letter-spacing:-.01em;margin:4px 0 12px}
+.chef-row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.chef-row span:last-child{color:var(--go);font-weight:700}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.tot{background:var(--s2);border-radius:10px;padding:8px;text-align:center}.tot b{display:block;font-size:17px}.tot span{font-size:11px;color:var(--muted)}
+.search{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--text);font:15px var(--font);margin-bottom:8px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--text);font:14px var(--font);-webkit-appearance:none}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}.field:first-child{border-top:0}
+.field input{width:110px;min-height:40px;text-align:right;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--s2);color:var(--text);font:600 16px var(--font)}
+.row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
+.note{font-size:13px;color:var(--muted);margin-top:14px;line-height:1.5}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--s3);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14px;z-index:9;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker num" id="dateLine">Loading…</div>
+  <h1 id="title">Go for these</h1>
+  <div id="hallBar"></div>
+  <div class="chips" id="mealBar"></div>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast"></div>
+<nav id="tabs">
+  <button data-tab="picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4 10-10"/></svg>Picks</button>
+  <button data-tab="chef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 14a4 4 0 1 1 2-7.5A4 4 0 0 1 16 6.5 4 4 0 1 1 18 14v5H6z"/></svg>Chef</button>
+  <button data-tab="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>All Foods</button>
+  <button data-tab="prio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Priorities</button>
+</nav>
+<script>window.__BOOT = null;</script>
+<script id="net">
+// Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it calls the /exec JSON API.
+(function (w) {
+  'use strict';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec';
+  var READS = { start: 'start', apiBootstrap: 'bootstrap', apiMeal: 'meal', apiIngredients: 'ingredients' };
+  var WRITES = { apiSetHall: 'setHall', apiSavePriorities: 'savePriorities', apiRedoChef: 'redoChef' };
+  var PREFIX = 'fa1:';
+
+  function viaGas(fn, args) {
+    return new Promise(function (resolve, reject) {
+      var r = w.google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e && e.message ? e : new Error(String(e))); });
+      r[fn === 'start' ? 'apiStart' : fn].apply(r, args);
+    });
+  }
+
+  function viaFetch(fn, args) {
+    var req;
+    if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)));
+    else if (WRITES[fn]) req = w.fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) });
+    else return Promise.reject(new Error('Unknown action'));
+    return req.then(function (res) { return res.text(); }, function () { throw new Error('No connection'); }).then(function (text) {
+      var j;
+      try { j = JSON.parse(text); } catch (e) { throw new Error('Server unavailable'); }
+      if (!j || typeof j.ok !== 'boolean') throw new Error('Server unavailable');
+      if (!j.ok) throw new Error(j.error || 'Something went wrong.');
+      return j.data;
+    });
+  }
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return w.google && w.google.script && w.google.script.run ? viaGas(fn, args) : viaFetch(fn, args);
+  }
+
+  function cacheGet(key) {
+    try { var s = w.localStorage.getItem(PREFIX + key); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+  function cacheSet(key, value) {
+    try { w.localStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch (e) { /* private mode or full: run without the cache */ }
+  }
+
+  // New York calendar date, with nights before 3 a.m. counted as the previous service day.
+  function serviceDateNY(nowMs) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(nowMs)).forEach(function (x) { p[x.type] = x.value; });
+    var day = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
+    if (Number(p.hour) * 60 + Number(p.minute) < 180) day -= 86400000;
+    return new Date(day).toISOString().slice(0, 10);
+  }
+
+  function freshStart(cached, nowMs) {
+    return cached && cached.boot && cached.boot.serviceDate === serviceDateNY(nowMs) ? cached : null;
+  }
+
+  w.Net = { API_URL: API_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, freshStart: freshStart };
+})(window);
+</script>
+<script>
+(function () {
+  'use strict';
+  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
+  var call = Net.call;
+
+  // Today's meals saved on the phone so a reopen paints at once; one key, replaced each service day.
+  function saveMeal(k, raw) {
+    if (!S.date || k.indexOf(S.date + '|') !== 0) return;
+    var saved = Net.cacheGet('meals');
+    if (!saved || saved.date !== S.date) saved = { date: S.date, byScope: {} };
+    saved.byScope[k] = raw;
+    Net.cacheSet('meals', saved);
+  }
+  function savedMeal(k) {
+    var saved = Net.cacheGet('meals');
+    var raw = saved && saved.date === S.date && saved.byScope[k];
+    return raw ? expandMeal(raw) : null;
+  }
+  function keep(k, raw) {
+    saveMeal(k, JSON.parse(JSON.stringify(raw)));
+    var m = expandMeal(raw);
+    if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; } else S.pending[k] = m;
+    return m;
+  }
+
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
+
+  function pickMeal(meals, minutes) {
+    if (!meals || !meals.length) return null;
+    var t = minutes < (S.boot.rollover || 180) ? minutes + 1440 : minutes;
+    for (var i = 0; i < meals.length; i++) { var end = S.boot.mealEnds[meals[i]]; if (end === undefined || t < end) return meals[i]; }
+    return meals[meals.length - 1];
+  }
+
+  function fmtDate(iso) {
+    var d = new Date(iso + 'T12:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function mealsFor(unit) { return (S.boot.mealsByHall[unit] || []); }
+  function mealsOn(date, unit) { var d = (S.boot.mealsByDate || {})[date]; return (d && d[unit]) || (date === S.date ? mealsFor(unit) : []); }
+  function norm(meal) {
+    if (meal && !meal.picks && meal.all) meal.picks = meal.all.filter(function (i) { return i.rank; }).sort(function (a, b) { return a.rank - b.rank; });
+    return meal;
+  }
+  function expandMeal(meal) {
+    if (!meal || !meal.all || !S.boot || !S.boot.keys) return norm(meal);
+    var reverse = {};
+    Object.keys(S.boot.keys).forEach(function (key) { reverse[S.boot.keys[key]] = key; });
+    var defaults = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'clear', beefReason: 'no beef detected in ingredients' };
+    meal.all = meal.all.map(function (short) {
+      var item = {};
+      Object.keys(short).forEach(function (key) { item[reverse[key] || key] = short[key]; });
+      Object.keys(defaults).forEach(function (key) { if (item[key] === undefined) item[key] = defaults[key]; });
+      return item;
+    });
+    return norm(meal);
+  }
+  function nyMinutes() {
+    try {
+      var p = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit' }).split(':');
+      return (Number(p[0]) % 24) * 60 + Number(p[1]);
+    } catch (e) { return S.boot.minutes; }
+  }
+  function renderHeader() {
+    var b = S.boot;
+    var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+    $('dateLine').textContent = fmtDate(S.date) + updated;
+    $('title').textContent = { picks: 'Go for these', chef: 'Chef', all: 'All Foods', prio: 'Priorities' }[S.tab];
+    var showSel = S.tab !== 'prio';
+    $('hallBar').innerHTML = showSel ? '<div class="seg">' + b.halls.map(function (h) {
+      return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '">' + esc(h.hallName) + '</button>';
+    }).join('') + '</div>' : '';
+    var meals = mealsFor(S.unit);
+    $('mealBar').innerHTML = showSel && S.tab !== 'all' ? meals.map(function (m) {
+      return '<button class="chip' + (m === S.meal ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
+    }).join('') : '';
+  }
+
+  function itemCard(it, i, opts) {
+    var tags = '';
+    if (it.beefStatus === 'beef') tags += '<span class="tag beef">Beef</span>';
+    else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
+    if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
+    var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + it.rank + '</div>' : '';
+    return '<div class="card" data-card><button class="item">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
+      (opts && opts.ranked ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
+      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div></button>' +
+      '<div class="more"><dl class="num"><dt>Serving</dt><dd>' + esc(it.servingText || '—') + '</dd><dt>Fat</dt><dd>' + n(it.fatG, 'g') +
+      '</dd><dt>Carbs</dt><dd>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</dd><dt>Station</dt><dd>' + esc(it.categoryName || it.courseName || '—') +
+      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || (it.beefStatus === 'clear' ? 'No beef detected in ingredients' : '—')) + '</dd></dl><div class="ing" data-scope="' + esc(opts && opts.scope || scopeKey(S.date, S.unit, S.meal)) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(opts && opts.scope || scopeKey(S.date, S.unit, S.meal), it.itemOid) + '</div></div></div>';
+  }
+
+  function ingredientText(scope, oid) {
+    if (S.ingr[scope] && S.ingr[scope][oid]) return esc(S.ingr[scope][oid]);
+    return S.ingr[scope] ? 'No ingredient list from the dining site.' : 'Loading ingredients…';
+  }
+  function fillIngredients(scope) {
+    var els = document.querySelectorAll('.ing[data-scope="' + scope.replace(/"/g, '\\"') + '"]');
+    Array.prototype.forEach.call(els, function (el) { el.textContent = S.ingr[scope][el.getAttribute('data-oid')] || 'No ingredient list from the dining site.'; });
+  }
+  function loadIngredients(date, unit, meal) {
+    var k = scopeKey(date, unit, meal);
+    if (S.ingr[k] || S.ingrInflight[k]) return;
+    S.ingrInflight[k] = true;
+    call('apiIngredients', date, unit, meal).then(function (items) {
+      S.ingr[k] = items || {}; delete S.ingrInflight[k]; fillIngredients(k);
+    }, function () { S.ingr[k] = {}; delete S.ingrInflight[k]; fillIngredients(k); });
+  }
+
+  function skeleton() { return '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>'; }
+
+  function coverageBanner(meal) {
+    if (!meal.coverage.scraped) return '';
+    if (!meal.coverage.complete) return '<div class="banner">Still loading this menu from the dining site (' + meal.coverage.discovered + ' items found so far). Results may be incomplete.</div>';
+    return '';
+  }
+
+  function errorView(err, retry) {
+    return '<div class="empty"><b>Couldn’t load</b>' + esc(err && err.message || 'Something went wrong.') + '<div style="margin-top:14px"><button class="btn" data-retry="' + retry + '">Retry</button></div></div>';
+  }
+
+  function viewPicks(meal) {
+    if (!S.meal) return '<div class="empty"><b>No meals listed</b>The dining site has no menu for this hall today.</div>';
+    if (!meal.coverage.scraped) return '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
+    var html = coverageBanner(meal);
+    if (!meal.picks.length) return html + '<div class="empty"><b>Nothing verified to pick</b>No beef-free items with full nutrition on this menu.<div style="margin-top:14px"><button class="btn go" data-goto="chef">Ask the Chef</button></div></div>';
+    return html + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true, scope: scopeKey(S.date, S.unit, S.meal) }); }).join('');
+  }
+
+  function viewChef(meal) {
+    if (!S.meal) return '<div class="empty"><b>No meals listed</b>Nothing to cook with today.</div>';
+    var c = meal.chef;
+    var redo = '<div class="row-btns"><button class="btn" data-redo>Redo</button></div>';
+    if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.' + redo + '</div>';
+    if (c.status === 'empty' || c.mode === 'none') return '<div class="empty"><b>Nothing verified on this menu yet</b>The Chef only uses beef-free items with full nutrition.</div>';
+    if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + redo + '</div>';
+    var t = c.totals || {};
+    return coverageBanner(meal) + '<div class="card chef-hero"><div class="kicker">' + (c.mode === 'mix' ? 'Mix & match' : 'Best of today') + '</div>' +
+      '<div class="chef-title">' + esc(c.title) + '</div>' +
+      c.items.map(function (i) { return '<div class="chef-row"><span>' + esc(i.itemName) + '</span><span class="num">×' + i.servings + '</span></div>'; }).join('') +
+      '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
+      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>' + redo;
+  }
+
+  function viewAll(meals) {
+    var f = S.allFilter;
+    var dates = S.boot.dates.length ? S.boot.dates : [S.date];
+    var mealOpts = mealsOn(f.date, S.unit);
+    var ctrl = '<input class="search" id="q" placeholder="Search foods" value="' + esc(f.q) + '">' +
+      '<div class="filters"><select id="fDate">' + dates.map(function (d) { return '<option value="' + d + '"' + (d === f.date ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select>' +
+      '<select id="fMeal">' + mealOpts.map(function (m) { return '<option' + (m === f.meal ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
+      '<select id="fStatus" style="grid-column:span 2">' + [['all', 'All foods'], ['clear', 'No beef detected'], ['beef', 'Beef'], ['unknown', 'Unverified']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<select id="fSort" style="grid-column:span 2">' + [['score', 'Sort: nutrition match'], ['name', 'Sort: name']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    if (!meals) return ctrl + skeleton();
+    if (meals.error) return ctrl + errorView(meals.error, 'all');
+    var q = f.q.trim().toLowerCase();
+    var list = meals.all.filter(function (it) { return (f.status === 'all' || it.beefStatus === f.status) && (!q || String(it.itemName).toLowerCase().indexOf(q) !== -1); });
+    list.sort(function (a, b) {
+      if (f.sort === 'score') {
+        var aScore = typeof a.nutritionScore === 'number' && isFinite(a.nutritionScore) ? a.nutritionScore : null;
+        var bScore = typeof b.nutritionScore === 'number' && isFinite(b.nutritionScore) ? b.nutritionScore : null;
+        if (aScore === null && bScore !== null) return 1;
+        if (bScore === null && aScore !== null) return -1;
+        if (aScore !== null && bScore !== null && aScore !== bScore) return bScore - aScore;
+      }
+      return String(a.itemName).localeCompare(String(b.itemName));
+    });
+    var shown = list.slice(0, S.allPage * 50);
+    return ctrl + '<div class="kicker num" style="margin:4px 0 8px">' + list.length + ' items</div>' +
+      (list.length ? shown.map(function (it) { return itemCard(it, 0, { scope: scopeKey(f.date, S.unit, f.meal) }); }).join('') : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
+      (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
+  }
+
+  function viewPrio() {
+    var g = S.boot.goals;
+    var rows = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['netCarbs', 'Net carbs', 'g'], ['fat', 'Fat', 'g']];
+    return '<div class="card">' + rows.map(function (r) {
+      return '<label class="field"><span>' + r[1] + ' <span style="color:var(--dim)">' + r[2] + ' / day</span></span><input class="num" inputmode="numeric" id="g_' + r[0] + '" value="' + esc(g[r[0]]) + '"></label>';
+    }).join('') + '</div><div class="row-btns"><button class="btn" data-reset>Reset</button><button class="btn go" data-save>Save</button></div>' +
+      '<p class="note">Beef is always kept out of Picks and Chef. Items whose ingredients can’t be checked are marked Unverified and also kept out. Everything still shows in All Foods.</p>' +
+      '<p class="note">Net carbs = total carbs − fiber. Numbers are per serving as listed by the dining site.</p>';
+  }
+
+  function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
+
+  function visibleScope() { return S.tab === 'all' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
+  function preloadToday() {
+    if (S.preloading) return;
+    S.preloading = true;
+    var queue = [];
+    Object.keys(S.boot.mealsByHall || {}).forEach(function (unit) {
+      (S.boot.mealsByHall[unit] || []).forEach(function (meal) { queue.push([S.date, unit, meal]); });
+    });
+    function next() {
+      if (!queue.length) { S.preloading = false; return; }
+      var args = queue.shift(), k = scopeKey(args[0], args[1], args[2]);
+      if (S.cache[k] || S.pending[k]) { loadIngredients(args[0], args[1], args[2]); next(); return; }
+      call('apiMeal', args[0], args[1], args[2]).then(function (m) {
+        keep(k, m);
+        S.fresh[k] = true; loadIngredients(args[0], args[1], args[2]);
+        if (k === visibleScope()) render();
+        next();
+      }, function (e) { S.pending[k] = { error: e }; S.fresh[k] = true; if (k === visibleScope()) render(); next(); });
+    }
+    next();
+  }
+
+  // Shows the session memory copy and refreshes once for the current page session.
+  function mealFor(date, unit, meal) {
+    if (!meal) return null;
+    var k = scopeKey(date, unit, meal);
+    var have = S.cache[k] || S.pending[k];
+    if (!have && (have = savedMeal(k))) S.pending[k] = have;
+    if (have) loadIngredients(date, unit, meal);
+    if (!S.fresh[k] && !S.inflight[k] && !S.waitStart) {
+      S.inflight[k] = true;
+      call('apiMeal', date, unit, meal).then(function (m) {
+        S.inflight[k] = false; S.fresh[k] = true;
+        keep(k, m);
+        loadIngredients(date, unit, meal);
+        if (k === visibleScope()) render();
+        if (k === scopeKey(S.date, S.unit, S.meal)) preloadToday();
+      }, function (e) { S.inflight[k] = false; S.fresh[k] = true; if (!have) S.pending[k] = { error: e }; if (k === visibleScope()) render(); });
+    }
+    return have;
+  }
+
+  function render() {
+    renderHeader();
+    var v = $('view');
+    if (S.tab === 'prio') { v.innerHTML = viewPrio(); return; }
+    if (S.tab === 'all') {
+      var f = S.allFilter;
+      if (!f.date) f.date = S.date;
+      if (!f.meal || mealsOn(f.date, S.unit).indexOf(f.meal) === -1) f.meal = mealsOn(f.date, S.unit)[0] || null;
+      v.innerHTML = f.meal ? viewAll(mealFor(f.date, S.unit, f.meal)) : viewAll({ all: [] });
+      return;
+    }
+    if (!S.meal) { v.innerHTML = S.tab === 'picks' ? viewPicks(null) : viewChef(null); return; }
+    var meal = mealFor(S.date, S.unit, S.meal);
+    if (!meal) { v.innerHTML = skeleton(); return; }
+    if (meal.error) { v.innerHTML = errorView(meal.error, 'meal'); return; }
+    v.innerHTML = S.tab === 'picks' ? viewPicks(meal) : viewChef(meal);
+  }
+
+  function setUnit(u) {
+    S.unit = u;
+    var meals = mealsFor(u);
+    S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, nyMinutes());
+    S.allPage = 1;
+    render();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); return; }
+    if (t.dataset.unit) { call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
+    if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
+    if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
+    if (t.classList.contains('item')) { t.closest('[data-card]').classList.toggle('open'); return; }
+    if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
+    if (t.dataset.retry) { if (!S.boot) { boot(); return; } S.pending = {}; S.fresh = {}; render(); return; }
+    if (t.hasAttribute('data-redo')) {
+      t.disabled = true; t.textContent = 'Asking the Chef…';
+      call('apiRedoChef', S.date, S.unit, S.meal).then(function (r) {
+        if (r && r.error) { toast(r.error); render(); return; }
+        var rk = scopeKey(S.date, S.unit, S.meal); S.cache[rk] = expandMeal(r); S.pending[rk] = null; loadIngredients(S.date, S.unit, S.meal); render();
+      }, function (err) { toast(err.message); render(); });
+      return;
+    }
+    if (t.hasAttribute('data-reset')) { ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { $('g_' + k).value = S.boot.defaults[k]; }); return; }
+    if (t.hasAttribute('data-save')) {
+      var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
+      t.disabled = true;
+      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; S.cache = {}; S.pending = {}; S.fresh = {}; Net.cacheSet('meals', null); toast('Saved. Picks and Chef will use these.'); render(); },
+        function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'q') { S.allFilter.q = e.target.value; S.allPage = 1; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener('change', function (e) {
+    var f = S.allFilter;
+    if (e.target.id === 'fDate') { f.date = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fMeal') { f.meal = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fStatus') { f.status = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fSort') { f.sort = e.target.value; S.allPage = 1; render(); }
+  });
+
+  function start() {
+    var remembered = S.boot.lastUnit;
+    var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
+    setUnit(unit);
+  }
+
+  function useBoot(b) { S.boot = b; S.date = b.serviceDate; }
+
+  // Seeds the first meal from a start payload so it shows without a second round trip.
+  function useStart(r) {
+    useBoot(r.boot);
+    if (r.meal && r.mealName) { var k = scopeKey(S.date, r.unitOid, r.mealName); keep(k, r.meal); S.fresh[k] = true; }
+  }
+
+  // Apps Script inlines the boot payload. On Vercel the page paints the copy saved on the phone, then refreshes in one call.
+  function boot() {
+    if (window.__BOOT) { useBoot(window.__BOOT); start(); return; }
+    var saved = Net.freshStart(Net.cacheGet('start'), Date.now());
+    // While the saved copy shows, hold other fetches; the start reply carries the fresh current meal.
+    if (saved) { S.waitStart = true; useStart(saved); start(); } else $('view').innerHTML = skeleton();
+    call('start').then(function (r) {
+      var first = !S.boot;
+      S.waitStart = false;
+      Net.cacheSet('start', { boot: r.boot, unitOid: r.unitOid, mealName: r.mealName, meal: null });
+      S.fresh = {}; useStart(r);
+      if (first) start(); else render();
+    }, function (e) {
+      S.waitStart = false;
+      if (S.boot) { toast('Couldn’t refresh. Showing saved menu.'); render(); return; }
+      $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot');
+    });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

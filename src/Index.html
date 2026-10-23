@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- GENERATED from web/index.html by scripts/sync-gas-ui.js — do not edit -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -84,6 +85,65 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
   <button data-tab="prio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Priorities</button>
 </nav>
 <script>window.__BOOT = <?!= bootJson ?>;</script>
+<script id="net">
+// Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it calls the /exec JSON API.
+(function (w) {
+  'use strict';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec';
+  var READS = { start: 'start', apiBootstrap: 'bootstrap', apiMeal: 'meal', apiIngredients: 'ingredients' };
+  var WRITES = { apiSetHall: 'setHall', apiSavePriorities: 'savePriorities', apiRedoChef: 'redoChef' };
+  var PREFIX = 'fa1:';
+
+  function viaGas(fn, args) {
+    return new Promise(function (resolve, reject) {
+      var r = w.google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e && e.message ? e : new Error(String(e))); });
+      r[fn === 'start' ? 'apiStart' : fn].apply(r, args);
+    });
+  }
+
+  function viaFetch(fn, args) {
+    var req;
+    if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)));
+    else if (WRITES[fn]) req = w.fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) });
+    else return Promise.reject(new Error('Unknown action'));
+    return req.then(function (res) { return res.text(); }, function () { throw new Error('No connection'); }).then(function (text) {
+      var j;
+      try { j = JSON.parse(text); } catch (e) { throw new Error('Server unavailable'); }
+      if (!j || typeof j.ok !== 'boolean') throw new Error('Server unavailable');
+      if (!j.ok) throw new Error(j.error || 'Something went wrong.');
+      return j.data;
+    });
+  }
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return w.google && w.google.script && w.google.script.run ? viaGas(fn, args) : viaFetch(fn, args);
+  }
+
+  function cacheGet(key) {
+    try { var s = w.localStorage.getItem(PREFIX + key); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+  function cacheSet(key, value) {
+    try { w.localStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch (e) { /* private mode or full: run without the cache */ }
+  }
+
+  // New York calendar date, with nights before 3 a.m. counted as the previous service day.
+  function serviceDateNY(nowMs) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(nowMs)).forEach(function (x) { p[x.type] = x.value; });
+    var day = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
+    if (Number(p.hour) * 60 + Number(p.minute) < 180) day -= 86400000;
+    return new Date(day).toISOString().slice(0, 10);
+  }
+
+  function freshStart(cached, nowMs) {
+    return cached && cached.boot && cached.boot.serviceDate === serviceDateNY(nowMs) ? cached : null;
+  }
+
+  w.Net = { API_URL: API_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, freshStart: freshStart };
+})(window);
+</script>
 <script>
 (function () {
   'use strict';
@@ -91,12 +151,26 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
-  function call(fn) {
-    var args = Array.prototype.slice.call(arguments, 1);
-    return new Promise(function (resolve, reject) {
-      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e && e.message ? e : new Error(String(e))); });
-      r[fn].apply(r, args);
-    });
+  var call = Net.call;
+
+  // Today's meals saved on the phone so a reopen paints at once; one key, replaced each service day.
+  function saveMeal(k, raw) {
+    if (!S.date || k.indexOf(S.date + '|') !== 0) return;
+    var saved = Net.cacheGet('meals');
+    if (!saved || saved.date !== S.date) saved = { date: S.date, byScope: {} };
+    saved.byScope[k] = raw;
+    Net.cacheSet('meals', saved);
+  }
+  function savedMeal(k) {
+    var saved = Net.cacheGet('meals');
+    var raw = saved && saved.date === S.date && saved.byScope[k];
+    return raw ? expandMeal(raw) : null;
+  }
+  function keep(k, raw) {
+    saveMeal(k, JSON.parse(JSON.stringify(raw)));
+    var m = expandMeal(raw);
+    if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; } else S.pending[k] = m;
+    return m;
   }
 
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
@@ -273,8 +347,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
       var args = queue.shift(), k = scopeKey(args[0], args[1], args[2]);
       if (S.cache[k] || S.pending[k]) { loadIngredients(args[0], args[1], args[2]); next(); return; }
       call('apiMeal', args[0], args[1], args[2]).then(function (m) {
-        m = expandMeal(m);
-        if (m.coverage && m.coverage.complete) S.cache[k] = m; else S.pending[k] = m;
+        keep(k, m);
         S.fresh[k] = true; loadIngredients(args[0], args[1], args[2]);
         if (k === visibleScope()) render();
         next();
@@ -288,12 +361,13 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (!meal) return null;
     var k = scopeKey(date, unit, meal);
     var have = S.cache[k] || S.pending[k];
+    if (!have && (have = savedMeal(k))) S.pending[k] = have;
     if (have) loadIngredients(date, unit, meal);
-    if (!S.fresh[k] && !S.inflight[k]) {
+    if (!S.fresh[k] && !S.inflight[k] && !S.waitStart) {
       S.inflight[k] = true;
       call('apiMeal', date, unit, meal).then(function (m) {
-        m = expandMeal(m); S.inflight[k] = false; S.fresh[k] = true;
-        if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; } else S.pending[k] = m;
+        S.inflight[k] = false; S.fresh[k] = true;
+        keep(k, m);
         loadIngredients(date, unit, meal);
         if (k === visibleScope()) render();
         if (k === scopeKey(S.date, S.unit, S.meal)) preloadToday();
@@ -350,7 +424,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (t.hasAttribute('data-save')) {
       var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
       t.disabled = true;
-      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; S.cache = {}; S.pending = {}; S.fresh = {}; toast('Saved. Picks and Chef will use these.'); render(); },
+      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; S.cache = {}; S.pending = {}; S.fresh = {}; Net.cacheSet('meals', null); toast('Saved. Picks and Chef will use these.'); render(); },
         function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
     }
   });
@@ -374,12 +448,29 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
 
   function useBoot(b) { S.boot = b; S.date = b.serviceDate; }
 
-  // The page arrives with today's halls and meals inlined; meals then load from the warm cache.
+  // Seeds the first meal from a start payload so it shows without a second round trip.
+  function useStart(r) {
+    useBoot(r.boot);
+    if (r.meal && r.mealName) { var k = scopeKey(S.date, r.unitOid, r.mealName); keep(k, r.meal); S.fresh[k] = true; }
+  }
+
+  // Apps Script inlines the boot payload. On Vercel the page paints the copy saved on the phone, then refreshes in one call.
   function boot() {
     if (window.__BOOT) { useBoot(window.__BOOT); start(); return; }
-    $('view').innerHTML = skeleton();
-    call('apiBootstrap').then(function (b) { var first = !S.boot; useBoot(b); if (first) start(); else render(); },
-      function (e) { if (!S.boot) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); } });
+    var saved = Net.freshStart(Net.cacheGet('start'), Date.now());
+    // While the saved copy shows, hold other fetches; the start reply carries the fresh current meal.
+    if (saved) { S.waitStart = true; useStart(saved); start(); } else $('view').innerHTML = skeleton();
+    call('start').then(function (r) {
+      var first = !S.boot;
+      S.waitStart = false;
+      Net.cacheSet('start', { boot: r.boot, unitOid: r.unitOid, mealName: r.mealName, meal: null });
+      S.fresh = {}; useStart(r);
+      if (first) start(); else render();
+    }, function (e) {
+      S.waitStart = false;
+      if (S.boot) { toast('Couldn’t refresh. Showing saved menu.'); render(); return; }
+      $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot');
+    });
   }
   boot();
 })();
