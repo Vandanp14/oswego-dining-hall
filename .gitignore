@@ -9,3 +9,4 @@ Gemini_API.md
 docs/
 oswego_agent_handoff/
 .vercel/
+.playwright-mcp/
