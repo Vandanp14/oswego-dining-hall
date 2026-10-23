@@ -96,6 +96,9 @@ function dailySync_() {
   withLease_(store, clock, 2 * 60 * 1000, 6 * 60 * 1000, ms => Utilities.sleep(ms),
     () => pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000));
   logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today);
+  const log = store.load('RunLog');
+  if (log.length > 500) store.save('RunLog', log.slice(-500));
+  rebuildSnapshot_(store);
   scheduleKick_();
 }
 
@@ -125,6 +128,7 @@ function runWorker_() {
   try {
     const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000);
     remaining = r.remaining;
+    if (r.mealsCompleted.length) rebuildSnapshot_(store);
     if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
   } catch (err) {
     logRun_('error', 'Worker scrape: ' + err.message);
@@ -135,7 +139,7 @@ function runWorker_() {
   if (!key || left < 20000 || !acquireLease_(store, Date.now(), left + 30000, 'CHEF_LEASE')) return;
   try {
     const n = chefTick_(store, { httpFn: gasHttp_, apiKey: key }, clock, left - 15000, ms => Utilities.sleep(ms));
-    if (n) logRun_('info', 'Chef planned ' + n + ' meals');
+    if (n) { logRun_('info', 'Chef planned ' + n + ' meals'); rebuildSnapshot_(store); }
   } catch (err) {
     logRun_('error', 'Worker chef: ' + err.message);
   } finally {

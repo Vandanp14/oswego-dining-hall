@@ -26,7 +26,7 @@ function apiBootstrapImpl_(store, now) {
   });
   const updated = store.load('Runs').reduce((m, r) => Math.max(m, Number(r.updatedAt) || 0), 0);
   return {
-    serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds,
+    serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
     mealsByHall, mealsByDate, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
   };
@@ -99,9 +99,14 @@ function doGet(e) {
     const queue = openStore_().load('ScrapeQueue');
     const states = {};
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });
-    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
+    const log = openStore_().load('RunLog').slice(-12).map(l => [String(l.at).slice(0, 24), l.level, l.message]);
+    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs, log, lease: props_().getProperty('WORKER_LEASE'), triggers: ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction()) })).setMimeType(ContentService.MimeType.JSON);
   }
-  const out = HtmlService.createHtmlOutputFromFile('Index')
+  const tpl = HtmlService.createTemplateFromFile('Index');
+  let snap = null;
+  try { snap = currentSnapshot_(); } catch (err) { console.log('snapshot read failed: ' + err.message); }
+  tpl.snapJson = snapshotScriptJson_(snap);
+  const out = tpl.evaluate()
     .setTitle('Food Advisor')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   const fav = props_().getProperty('FAVICON_URL');
@@ -110,6 +115,7 @@ function doGet(e) {
 }
 
 function apiBootstrap() { return apiBootstrapImpl_(openStore_(), nyNow_()); }
+function apiSnapshot() { return currentSnapshot_() || rebuildSnapshot_(); }
 function apiMeal(menuDate, unitOid, mealName) {
   const store = openStore_();
   const args = [String(menuDate), String(unitOid), String(mealName)];
@@ -120,8 +126,15 @@ function apiMeal(menuDate, unitOid, mealName) {
   const key = ['meal', scopeKey, run.updatedAt, chef.generatedAt || 0, chef.nextTryAt || 0, goalsVersion_(store)].join('|').slice(0, 240);
   return cachedJson_(key, 6 * 3600, () => apiMealImpl_(store, args[0], args[1], args[2]));
 }
-function apiSavePriorities(goals) { return apiSavePrioritiesImpl_(openStore_(), goals); }
+function apiSavePriorities(goals) {
+  const store = openStore_();
+  const saved = apiSavePrioritiesImpl_(store, goals);
+  return { goals: saved, snapshot: rebuildSnapshot_(store) };
+}
 function apiRedoChef(menuDate, unitOid, mealName) {
-  return apiRedoChefImpl_(openStore_(), String(menuDate), String(unitOid), String(mealName),
+  const store = openStore_();
+  const r = apiRedoChefImpl_(store, String(menuDate), String(unitOid), String(mealName),
     { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
+  if (!r.error) rebuildSnapshot_(store);
+  return r;
 }

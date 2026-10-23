@@ -14,6 +14,7 @@ var SHEET_HEADERS = {
   ChefPicks: ['scopeKey', 'menuDate', 'unitOid', 'mealName', 'mode', 'model', 'title', 'itemsJson', 'totalsJson',
     'generatedAt', 'status', 'error', 'forUpdatedAt', 'goalsVersion', 'failCount', 'nextTryAt', 'lastError', 'manualAt'],
   RunLog: ['at', 'level', 'message'],
+  Snapshot: ['part', 'text'],
 };
 
 // Every cell is stored as plain text; these fields are restored to numbers/booleans on load.
@@ -21,7 +22,7 @@ var FIELD_TYPES_ = (function () {
   const t = {};
   ['caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'scrapedAt', 'attempts',
     'lastAttempt', 'fetchedAt', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt',
-    'generatedAt', 'forUpdatedAt', 'failCount', 'nextTryAt', 'manualAt'].forEach(k => { t[k] = 'number'; });
+    'generatedAt', 'forUpdatedAt', 'failCount', 'nextTryAt', 'manualAt', 'part'].forEach(k => { t[k] = 'number'; });
   t.complete = 'boolean';
   ['menuDate', 'unitOid', 'menuOid', 'courseOid', 'itemOid', 'recordKey', 'scopeKey', 'jobKey', 'contextKey', 'goalsVersion',
     'servingText', 'servingUnit', 'itemName'].forEach(k => { t[k] = 'string'; });

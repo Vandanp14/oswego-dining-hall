@@ -40,11 +40,13 @@ const responses = {
     '2026-10-22|2|Lunch': g.apiMealImpl_(store, '2026-10-22', '2', 'Lunch'),
   },
 };
+responses.snapshot = g.buildSnapshot_(store, { iso: '2026-10-22', minutes: 8 * 60, ms: 1 });
 const mock = `<script>window.__R=${JSON.stringify(responses)};window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
 apiBootstrap:function(){setTimeout(function(){ok(__R.apiBootstrap)},150)},
+apiSnapshot:function(){setTimeout(function(){ok(__R.snapshot)},150)},
 apiMeal:function(d,u,m){setTimeout(function(){var r=__R.meals[[d,u,m].join('|')];r?ok(r):ok({menuDate:d,unitOid:u,mealName:m,picks:[],all:[],chef:null,coverage:{scraped:false,complete:false,discovered:0}})},150)},
 apiRedoChef:function(){setTimeout(function(){ok({error:'Try again in 87s'})},300)},
-apiSavePriorities:function(gl){setTimeout(function(){ok(gl)},150)}};return api})()}};</script>`;
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'Index.html'), 'utf8').replace('<head>', '<head>' + mock);
+apiSavePriorities:function(gl){setTimeout(function(){__R.snapshot.boot.goals=gl;ok({goals:gl,snapshot:__R.snapshot})},150)}};return api})()}};</script>`;
+const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'Index.html'), 'utf8').replace('<head>', '<head>' + mock).replace('<?!= snapJson ?>', 'null');
 fs.writeFileSync(path.join(__dirname, 'preview.html'), html);
 console.log('wrote preview.html, picks:', responses.meals['2026-10-22|1|Breakfast'].picks.length);
