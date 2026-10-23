@@ -1,0 +1,5 @@
+{
+  "name": "oswego-food-advisor",
+  "private": true,
+  "scripts": { "test": "node --test tests/" }
+}
