@@ -179,11 +179,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
 
   // Weak campus Wi-Fi can hang a request for minutes; give up and say so instead.
+  // Chef redo calls Gemini, falling back through several models, and often runs 20-30 s.
   var TIMEOUT_MS = 15000;
+  var SLOW_MS = { apiRedoChef: 90000 };
 
   function viaFetch(fn, args) {
     var req, ctl = w.AbortController ? new w.AbortController() : null;
-    var timer = ctl ? w.setTimeout(function () { ctl.abort(); }, TIMEOUT_MS) : null;
+    var timer = ctl ? w.setTimeout(function () { ctl.abort(); }, SLOW_MS[fn] || TIMEOUT_MS) : null;
     var init = ctl ? { signal: ctl.signal } : {};
     if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)), init);
     else if (WRITES[fn]) req = w.fetch(API_URL, Object.assign(init, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) }));
