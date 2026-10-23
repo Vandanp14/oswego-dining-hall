@@ -52,3 +52,10 @@ test('every classification has a reason', () => {
   assert.ok(cls('Chef Special').beefReason.length > 0);
   assert.ok(cls('Corned Beef', 'beef').beefReason.includes('beef'));
 });
+
+test('non-beef steaks are not beef', () => {
+  assert.strictEqual(status('BBQ Grilled Portobello Steak', 'portobello mushroom, bbq sauce'), 'clear');
+  assert.strictEqual(status('Tuna Steak', 'tuna, oil'), 'clear');
+  assert.strictEqual(status('Steak Fries', 'potatoes, oil'), 'clear');
+  assert.strictEqual(status('Steak and Cheese Sub', 'bread, cheese'), 'beef');
+});

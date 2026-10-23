@@ -3,7 +3,9 @@
 
 const BEEF_RULES_VERSION = 'b1';
 
-const BEEF_TERMS = [/\bbeef\b(?!steak)/i, /\bbovine\b/i, /\bveal\b/i, /\bbrisket\b/i, /\bsteak\b/i];
+const BEEF_TERMS = [/\bbeef\b(?!steak)/i, /\bbovine\b/i, /\bveal\b/i, /\bbrisket\b/i];
+const STEAK = /\bsteaks?\b(?! fries)/i;
+const NON_BEEF_STEAK = /\b(portobello|mushroom|cauliflower|tofu|tuna|salmon|swordfish|fish|ham|turkey|pork|chicken)\b/i;
 const BURGER_TERMS = /\b(cheese)?burgers?\b|\bhamburgers?\b|\bpatty\b|\bpatties\b/i;
 const NON_BEEF_BURGER = /\b(turkey|veggie|vegetable|black bean|bean|chicken|salmon|fish|impossible|plant[- ]based|beyond|portobello|mushroom|tofu|falafel)\b/i;
 const UNNAMED_MEATS = /\b(sausages?|hot ?dogs?|franks?|frankfurters?|meatballs?|gyros?|salami|bologna|kielbasa)\b/i;
@@ -34,6 +36,7 @@ function classifyBeef(item) {
     const m = re.exec(both);
     if (m) return { beefStatus: 'beef', beefReason: 'mentions "' + m[0].toLowerCase() + '"' };
   }
+  if (STEAK.test(name) && !NON_BEEF_STEAK.test(name)) return { beefStatus: 'beef', beefReason: 'mentions "steak"' };
   const burger = BURGER_TERMS.exec(name);
   if (burger && !NON_BEEF_BURGER.test(name)) return { beefStatus: 'beef', beefReason: 'burger: "' + burger[0].toLowerCase() + '"' };
 
