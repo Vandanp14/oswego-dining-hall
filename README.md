@@ -34,9 +34,3 @@ The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern T
 - Run `npm test` to run the test suite.
 - The app itself runs on Google Apps Script, Google Sheets, and Gemini. There are no local runtime dependencies.
 - Store the Gemini key in Apps Script Script Properties as `GEMINI_API_KEY`. Keep it out of source code and browser code.
-
-## Project notes
-
-- [`docs/superpowers/specs/2026-10-22-oswego-food-advisor-design.md`](docs/superpowers/specs/2026-10-22-oswego-food-advisor-design.md) — product design and requirements.
-- [`oswego_agent_handoff/AGENT_HANDOFF.md`](oswego_agent_handoff/AGENT_HANDOFF.md) — NetNutrition research and original code audit.
-- [`docs/HANDOFF_CODEX.md`](docs/HANDOFF_CODEX.md) — project rules and a deployment handoff written before the latest release.

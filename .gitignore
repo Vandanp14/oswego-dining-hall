@@ -2,3 +2,9 @@
 .DS_Store
 .superpowers/
 tests/ui/preview.html
+
+# Internal research and project notes (keep local; do not publish)
+AGENT_HANDOFF.md
+Gemini_API.md
+docs/
+oswego_agent_handoff/
