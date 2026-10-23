@@ -87,7 +87,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
 <script>
 (function () {
   'use strict';
-  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
+  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -226,11 +226,22 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     var ctrl = '<input class="search" id="q" placeholder="Search foods" value="' + esc(f.q) + '">' +
       '<div class="filters"><select id="fDate">' + dates.map(function (d) { return '<option value="' + d + '"' + (d === f.date ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select>' +
       '<select id="fMeal">' + mealOpts.map(function (m) { return '<option' + (m === f.meal ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
-      '<select id="fStatus" style="grid-column:span 2">' + [['all', 'All foods'], ['clear', 'No beef detected'], ['beef', 'Beef'], ['unknown', 'Unverified']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+      '<select id="fStatus" style="grid-column:span 2">' + [['all', 'All foods'], ['clear', 'No beef detected'], ['beef', 'Beef'], ['unknown', 'Unverified']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<select id="fSort" style="grid-column:span 2">' + [['score', 'Sort: nutrition match'], ['name', 'Sort: name']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
     if (!meals) return ctrl + skeleton();
     if (meals.error) return ctrl + errorView(meals.error, 'all');
     var q = f.q.trim().toLowerCase();
     var list = meals.all.filter(function (it) { return (f.status === 'all' || it.beefStatus === f.status) && (!q || String(it.itemName).toLowerCase().indexOf(q) !== -1); });
+    list.sort(function (a, b) {
+      if (f.sort === 'score') {
+        var aScore = typeof a.nutritionScore === 'number' && isFinite(a.nutritionScore) ? a.nutritionScore : null;
+        var bScore = typeof b.nutritionScore === 'number' && isFinite(b.nutritionScore) ? b.nutritionScore : null;
+        if (aScore === null && bScore !== null) return 1;
+        if (bScore === null && aScore !== null) return -1;
+        if (aScore !== null && bScore !== null && aScore !== bScore) return bScore - aScore;
+      }
+      return String(a.itemName).localeCompare(String(b.itemName));
+    });
     var shown = list.slice(0, S.allPage * 50);
     return ctrl + '<div class="kicker num" style="margin:4px 0 8px">' + list.length + ' items</div>' +
       (list.length ? shown.map(function (it) { return itemCard(it, 0, { scope: scopeKey(f.date, S.unit, f.meal) }); }).join('') : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
@@ -352,6 +363,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (e.target.id === 'fDate') { f.date = e.target.value; S.allPage = 1; render(); }
     if (e.target.id === 'fMeal') { f.meal = e.target.value; S.allPage = 1; render(); }
     if (e.target.id === 'fStatus') { f.status = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fSort') { f.sort = e.target.value; S.allPage = 1; render(); }
   });
 
   function start() {
