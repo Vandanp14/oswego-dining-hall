@@ -99,8 +99,7 @@ function doGet(e) {
     const queue = openStore_().load('ScrapeQueue');
     const states = {};
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });
-    const log = openStore_().load('RunLog').slice(-12).map(l => [String(l.at).slice(0, 24), l.level, l.message]);
-    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs, log, lease: props_().getProperty('WORKER_LEASE'), triggers: ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction()) })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
   }
   const tpl = HtmlService.createTemplateFromFile('Index');
   let snap = null;
@@ -115,7 +114,8 @@ function doGet(e) {
 }
 
 function apiBootstrap() { return apiBootstrapImpl_(openStore_(), nyNow_()); }
-function apiSnapshot() { return currentSnapshot_() || rebuildSnapshot_(); }
+// Read-only for visitors: on a miss, build in memory without saving (the worker persists snapshots).
+function apiSnapshot() { return currentSnapshot_() || buildSnapshot_(openStore_(), nyNow_()); }
 function apiMeal(menuDate, unitOid, mealName) {
   const store = openStore_();
   const args = [String(menuDate), String(unitOid), String(mealName)];
@@ -129,7 +129,9 @@ function apiMeal(menuDate, unitOid, mealName) {
 function apiSavePriorities(goals) {
   const store = openStore_();
   const saved = apiSavePrioritiesImpl_(store, goals);
-  return { goals: saved, snapshot: rebuildSnapshot_(store) };
+  // Persist at most once a minute; otherwise return an in-memory build.
+  const persist = acquireLease_(store, Date.now(), 60 * 1000, 'SNAPSHOT_SAVE_LEASE');
+  return { goals: saved, snapshot: persist ? rebuildSnapshot_(store) : buildSnapshot_(store, nyNow_()) };
 }
 function apiRedoChef(menuDate, unitOid, mealName) {
   const store = openStore_();
