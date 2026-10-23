@@ -192,3 +192,8 @@ test('last hall is remembered only for known halls', () => {
   assert.strictEqual(g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 700 }).lastUnit, '2');
   assert.throws(() => g.apiSetHallImpl_(store, '99'), /Unknown hall/);
 });
+
+test('bootstrap includes goal limits', () => {
+  const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.goalLimits)), JSON.parse(JSON.stringify(g.CONFIG.goalLimits)));
+});

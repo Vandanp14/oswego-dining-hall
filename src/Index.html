@@ -114,7 +114,19 @@ nav button.on .o{display:none}nav button.on .f{display:block}
 select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;border:0;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238E8E93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/11px;color:var(--text);font:15px var(--font);-webkit-appearance:none;appearance:none}
 .count{font-size:13px;color:var(--muted);margin:2px 4px 8px;text-transform:uppercase;letter-spacing:.02em}
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;min-height:48px;position:relative}.field+.field::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
-.field input{width:100px;min-height:36px;text-align:right;padding:0 10px;border-radius:8px;border:0;background:var(--bg);color:var(--text);font:600 16px var(--font)}
+.field label{font-size:16px}.field .unit{font-size:13px;color:var(--muted);margin-left:6px}
+.stp{display:flex;align-items:center;gap:10px}
+.field input{width:64px;min-height:36px;text-align:right;padding:0 6px;border-radius:8px;border:0;background:transparent;color:var(--text);font:600 17px var(--font)}
+.field input:focus{background:var(--bg);outline:none}
+.steps{display:flex;background:#EEEEF0;border-radius:8px}
+.steps button{position:relative;width:44px;height:32px;border:0;background:none;color:var(--text);font-size:20px;font-weight:500;line-height:1;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.steps button::after{content:"";position:absolute;inset:-6px 0}
+.steps button+button{border-left:.5px solid var(--chev)}
+.steps button:first-child{border-radius:8px 0 0 8px}.steps button:last-child{border-radius:0 8px 8px 0}
+.steps button:active{background:#D8D8DC}
+.btn.link{background:none;color:var(--accent);font-weight:500;font-size:15px}
+.btn.link:active{opacity:.5;background:none}
+.row-btns .btn.go{width:100%}
 .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
 .note{font-size:13px;color:var(--muted);margin:8px 16px 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:rgba(30,30,32,.92);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:500;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
@@ -464,15 +476,42 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
   }
 
+  var GOALS = [['calories', 'Calories', 'kcal', 50], ['protein', 'Protein', 'g', 5], ['netCarbs', 'Net carbs', 'g', 5], ['fat', 'Fat', 'g', 5]];
+  var LIMITS = { calories: 6000, protein: 400, netCarbs: 500, fat: 300 };
+
   function viewPrio() {
     var g = S.boot.goals;
-    var rows = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['netCarbs', 'Net carbs', 'g'], ['fat', 'Fat', 'g']];
-    return '<div class="group">' + rows.map(function (r) {
-      return '<label class="field"><span>' + r[1] + ' <span style="color:var(--dim)">' + r[2] + ' / day</span></span><input class="num" inputmode="numeric" id="g_' + r[0] + '" value="' + esc(g[r[0]]) + '"></label>';
-    }).join('') + '</div><div class="row-btns"><button class="btn" data-reset>Reset</button><button class="btn go" data-save>Save</button></div>' +
+    return '<div class="sec" style="margin-top:4px">Daily goals</div><div class="group">' + GOALS.map(function (r) {
+      return '<div class="field"><label for="g_' + r[0] + '">' + r[1] + '<span class="unit">' + r[2] + '</span></label><div class="stp">' +
+        '<input class="num" inputmode="numeric" enterkeyhint="done" id="g_' + r[0] + '" value="' + esc(g[r[0]]) + '">' +
+        '<span class="steps"><button data-step="' + r[0] + '" data-dir="-1" aria-label="Decrease ' + r[1] + '">−</button><button data-step="' + r[0] + '" data-dir="1" aria-label="Increase ' + r[1] + '">+</button></span></div></div>';
+    }).join('') + '</div>' +
       '<p class="note">Beef is always kept out of Picks and Chef. Items whose ingredients can’t be checked are marked Unverified and also kept out. Everything still shows in All Foods.</p>' +
-      '<p class="note">Net carbs = total carbs − fiber. Numbers are per serving as listed by the dining site.</p>';
+      '<p class="note">Net carbs = total carbs − fiber. Numbers are per serving as listed by the dining site.</p>' +
+      '<div class="row-btns" style="margin-top:20px"><button class="btn go" data-save disabled>Save</button></div>' +
+      '<div style="text-align:center;margin-top:4px"><button class="btn link" data-reset>Reset to defaults</button></div>';
   }
+
+  function goalLimit(k) { return (S.boot.goalLimits || LIMITS)[k]; }
+  function updateSave() {
+    var b = document.querySelector('[data-save]');
+    if (b) b.disabled = !GOALS.some(function (r) { return Number($('g_' + r[0]).value) !== Number(S.boot.goals[r[0]]); });
+  }
+  function stepGoal(k, dir) {
+    var r = GOALS.filter(function (x) { return x[0] === k; })[0], el = $('g_' + k);
+    var v = Number(el.value); if (!isFinite(v)) v = S.boot.goals[k];
+    el.value = Math.max(1, Math.min(goalLimit(k), Math.round(v) + dir * r[3]));
+    updateSave();
+  }
+  // Press and hold a − / + to keep stepping, like an iOS stepper.
+  var hold = null;
+  function stopHold() { if (hold) { clearTimeout(hold.t); clearInterval(hold.i); hold = null; } }
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('[data-step]'); if (!b) return;
+    stopHold(); stepGoal(b.dataset.step, Number(b.dataset.dir));
+    hold = { t: setTimeout(function () { hold.i = setInterval(function () { stepGoal(b.dataset.step, Number(b.dataset.dir)); }, 80); }, 400) };
+  });
+  ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (ev) { window.addEventListener(ev, stopHold, true); });
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
@@ -571,7 +610,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       }, function (err) { toast(err.message); render(); });
       return;
     }
-    if (t.hasAttribute('data-reset')) { ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { $('g_' + k).value = S.boot.defaults[k]; }); return; }
+    if (t.dataset.step) { if (e.detail === 0) stepGoal(t.dataset.step, Number(t.dataset.dir)); return; } // keyboard; pointers step on pointerdown
+    if (t.hasAttribute('data-reset')) { GOALS.forEach(function (r) { $('g_' + r[0]).value = S.boot.defaults[r[0]]; }); updateSave(); return; }
     if (t.hasAttribute('data-save')) {
       var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
       t.disabled = true;
@@ -581,6 +621,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   });
 
   document.addEventListener('input', function (e) {
+    if (e.target.id && e.target.id.indexOf('g_') === 0) { updateSave(); return; }
     if (e.target.id === 'q') { S.allFilter.q = e.target.value; S.allPage = 1; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
   document.addEventListener('change', function (e) {
