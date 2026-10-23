@@ -83,11 +83,11 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
   <button data-tab="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>All Foods</button>
   <button data-tab="prio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Priorities</button>
 </nav>
-<script>window.__SNAP = <?!= snapJson ?>;</script>
+<script>window.__BOOT = <?!= bootJson ?>;</script>
 <script>
 (function () {
   'use strict';
-  var S = { pending: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, loading: false, error: null };
+  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, loading: false, error: null };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -124,12 +124,20 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (meal && !meal.picks && meal.all) meal.picks = meal.all.filter(function (i) { return i.rank; }).sort(function (a, b) { return a.rank - b.rank; });
     return meal;
   }
-  function applySnap(snap) {
-    S.boot = snap.boot; S.date = snap.boot.serviceDate; S.cache = {};
-    Object.keys(snap.meals || {}).forEach(function (k) { S.cache[k] = norm(snap.meals[k]); });
-    store.set('snap', snap);
+  // Meals viewed on this phone, newest last, so reopening renders instantly.
+  function savedMeal(k) { var m = store.get('m|' + k); return m && m.all ? m : null; }
+  function saveMeal(k, m) {
+    var idx = (store.get('mealIdx') || []).filter(function (x) { return x !== k; });
+    idx.push(k);
+    while (idx.length > 12) { try { localStorage.removeItem('fa.m|' + idx.shift()); } catch (e) {} }
+    store.set('m|' + k, m); store.set('mealIdx', idx);
   }
-
+  function nyMinutes() {
+    try {
+      var p = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit' }).split(':');
+      return (Number(p[0]) % 24) * 60 + Number(p[1]);
+    } catch (e) { return S.boot.minutes; }
+  }
   function renderHeader() {
     var b = S.boot;
     var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
@@ -156,7 +164,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
       (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div></button>' +
       '<div class="more"><dl class="num"><dt>Serving</dt><dd>' + esc(it.servingText || '—') + '</dd><dt>Fat</dt><dd>' + n(it.fatG, 'g') +
       '</dd><dt>Carbs</dt><dd>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</dd><dt>Station</dt><dd>' + esc(it.categoryName || it.courseName || '—') +
-      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || '—') + '</dd></dl>' + (it.ingredientsRaw ? '<div>' + esc(it.ingredientsRaw) + '</div>' : '<div>No ingredient list from the dining site.</div>') + '</div></div>';
+      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || (it.beefStatus === 'clear' ? 'No beef detected in ingredients' : '—')) + '</dd></dl>' + (it.ingredientsRaw ? '<div>' + esc(it.ingredientsRaw) + '</div>' : '<div>No ingredient list from the dining site.</div>') + '</div></div>';
   }
 
   function skeleton() { return '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>'; }
@@ -224,11 +232,20 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
-  function loadMeal(date, unit, meal, force) {
+  // Shows what we have (session or phone copy) and refreshes once per session in the background.
+  function mealFor(date, unit, meal) {
+    if (!meal) return null;
     var k = scopeKey(date, unit, meal);
-    if (!meal) return Promise.resolve(null);
-    if (S.cache[k] && !force) return Promise.resolve(S.cache[k]);
-    return call('apiMeal', date, unit, meal).then(function (m) { norm(m); if (m.coverage && m.coverage.complete) S.cache[k] = m; else S.pending[k] = m; return m; });
+    var have = S.cache[k] || S.pending[k] || norm(savedMeal(k));
+    if (!S.fresh[k] && !S.inflight[k]) {
+      S.inflight[k] = true;
+      call('apiMeal', date, unit, meal).then(function (m) {
+        norm(m); S.inflight[k] = false; S.fresh[k] = true;
+        if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; saveMeal(k, m); } else S.pending[k] = m;
+        render();
+      }, function (e) { S.inflight[k] = false; S.fresh[k] = true; if (!have) S.pending[k] = { error: e }; render(); });
+    }
+    return have;
   }
 
   function render() {
@@ -239,28 +256,20 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
       var f = S.allFilter;
       if (!f.date) f.date = S.date;
       if (!f.meal || mealsOn(f.date, S.unit).indexOf(f.meal) === -1) f.meal = mealsOn(f.date, S.unit)[0] || null;
-      var k = scopeKey(f.date, S.unit, f.meal);
-      var have = S.cache[k] || S.pending[k];
-      v.innerHTML = viewAll(have || null);
-      if (!have && f.meal) loadMeal(f.date, S.unit, f.meal).then(render, function (e) { S.pending[k] = { error: e }; render(); });
-      if (!f.meal) v.innerHTML = viewAll({ all: [] });
+      v.innerHTML = f.meal ? viewAll(mealFor(f.date, S.unit, f.meal)) : viewAll({ all: [] });
       return;
     }
     if (!S.meal) { v.innerHTML = S.tab === 'picks' ? viewPicks(null) : viewChef(null); return; }
-    var key = scopeKey(S.date, S.unit, S.meal);
-    var meal = S.cache[key] || S.pending[key];
-    if (!meal) {
-      v.innerHTML = skeleton();
-      loadMeal(S.date, S.unit, S.meal).then(render, function (e) { v.innerHTML = errorView(e, 'meal'); });
-      return;
-    }
+    var meal = mealFor(S.date, S.unit, S.meal);
+    if (!meal) { v.innerHTML = skeleton(); return; }
+    if (meal.error) { v.innerHTML = errorView(meal.error, 'meal'); return; }
     v.innerHTML = S.tab === 'picks' ? viewPicks(meal) : viewChef(meal);
   }
 
   function setUnit(u) {
     S.unit = u; store.set('unit', u);
     var meals = mealsFor(u);
-    S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, S.boot.minutes);
+    S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, nyMinutes());
     S.allPage = 1;
     render();
   }
@@ -274,12 +283,12 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.classList.contains('item')) { t.closest('[data-card]').classList.toggle('open'); return; }
     if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
-    if (t.dataset.retry) { if (!S.boot) { boot(); return; } S.pending = {}; render(); return; }
+    if (t.dataset.retry) { if (!S.boot) { boot(); return; } S.pending = {}; S.fresh = {}; render(); return; }
     if (t.hasAttribute('data-redo')) {
       t.disabled = true; t.textContent = 'Asking the Chef…';
       call('apiRedoChef', S.date, S.unit, S.meal).then(function (r) {
         if (r && r.error) { toast(r.error); render(); return; }
-        S.cache[scopeKey(S.date, S.unit, S.meal)] = norm(r); render();
+        var rk = scopeKey(S.date, S.unit, S.meal); S.cache[rk] = norm(r); saveMeal(rk, r); render();
       }, function (err) { toast(err.message); render(); });
       return;
     }
@@ -287,7 +296,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (t.hasAttribute('data-save')) {
       var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
       t.disabled = true;
-      call('apiSavePriorities', goals).then(function (r) { applySnap(r.snapshot); S.pending = {}; toast('Saved. Picks and Chef will use these.'); render(); },
+      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; store.set('boot', S.boot); S.cache = {}; S.pending = {}; S.fresh = {}; toast('Saved. Picks and Chef will use these.'); render(); },
         function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
     }
   });
@@ -308,12 +317,14 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     setUnit(unit);
   }
 
-  // Today's data arrives inlined in the page. Without it, show the copy saved on this phone and refresh.
+  function useBoot(b) { S.boot = b; S.date = b.serviceDate; store.set('boot', b); }
+
+  // The page arrives with today's halls and meals inlined; meals then load from the warm cache.
   function boot() {
-    if (window.__SNAP) { applySnap(window.__SNAP); start(); return; }
-    var cached = store.get('snap');
-    if (cached && cached.boot) { applySnap(cached); start(); } else { $('view').innerHTML = skeleton(); }
-    call('apiSnapshot').then(function (snap) { applySnap(snap); start(); },
+    if (window.__BOOT) { useBoot(window.__BOOT); start(); return; }
+    var cached = store.get('boot');
+    if (cached && cached.halls) { useBoot(cached); start(); } else { $('view').innerHTML = skeleton(); }
+    call('apiBootstrap').then(function (b) { var first = !S.boot; useBoot(b); if (first) start(); else render(); },
       function (e) { if (!S.boot) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); } });
   }
   boot();

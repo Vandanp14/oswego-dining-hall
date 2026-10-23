@@ -101,10 +101,15 @@ function doGet(e) {
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });
     return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
   }
+  if (e && e.parameter && e.parameter.meal) {
+    const [d, u, m] = String(e.parameter.meal).split('|');
+    return ContentService.createTextOutput(JSON.stringify(fastMeal_(d, u, m))).setMimeType(ContentService.MimeType.JSON);
+  }
+  // The page carries only the small boot payload; each meal loads from the warm cache afterwards.
   const tpl = HtmlService.createTemplateFromFile('Index');
-  let snap = null;
-  try { snap = currentSnapshot_(); } catch (err) { console.log('snapshot read failed: ' + err.message); }
-  tpl.snapJson = snapshotScriptJson_(snap);
+  let boot = null;
+  try { boot = cachedBoot_(); } catch (err) { console.log('boot read failed: ' + err.message); }
+  tpl.bootJson = snapshotScriptJson_(boot);
   const out = tpl.evaluate()
     .setTitle('Food Advisor')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
@@ -113,30 +118,21 @@ function doGet(e) {
   return out;
 }
 
-function apiBootstrap() { return apiBootstrapImpl_(openStore_(), nyNow_()); }
-// Read-only for visitors: on a miss, build in memory without saving (the worker persists snapshots).
-function apiSnapshot() { return currentSnapshot_() || buildSnapshot_(openStore_(), nyNow_()); }
-function apiMeal(menuDate, unitOid, mealName) {
-  const store = openStore_();
-  const args = [String(menuDate), String(unitOid), String(mealName)];
-  const scopeKey = args.join('|');
-  const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
-  if (!run || run.complete !== true) return apiMealImpl_(store, args[0], args[1], args[2]);
-  const chef = store.load('ChefPicks').find(c => c.scopeKey === scopeKey) || {};
-  const key = ['meal', scopeKey, run.updatedAt, chef.generatedAt || 0, chef.nextTryAt || 0, goalsVersion_(store)].join('|').slice(0, 240);
-  return cachedJson_(key, 6 * 3600, () => apiMealImpl_(store, args[0], args[1], args[2]));
-}
+function apiBootstrap() { return cachedBoot_(); }
+function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
 function apiSavePriorities(goals) {
   const store = openStore_();
   const saved = apiSavePrioritiesImpl_(store, goals);
-  // Persist at most once a minute; otherwise return an in-memory build.
-  const persist = acquireLease_(store, Date.now(), 60 * 1000, 'SNAPSHOT_SAVE_LEASE');
-  return { goals: saved, snapshot: persist ? rebuildSnapshot_(store) : buildSnapshot_(store, nyNow_()) };
+  // Re-warm at most once a minute; the worker also re-warms when Chef replans.
+  if (acquireLease_(store, Date.now(), 60 * 1000, 'WARM_LEASE')) warmCaches_(store);
+  return { goals: saved };
 }
 function apiRedoChef(menuDate, unitOid, mealName) {
   const store = openStore_();
   const r = apiRedoChefImpl_(store, String(menuDate), String(unitOid), String(mealName),
     { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
-  if (!r.error) rebuildSnapshot_(store);
-  return r;
+  if (r.error) return r;
+  const payload = mealPayload_(r);
+  putJsonCache_('meal|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
+  return payload;
 }

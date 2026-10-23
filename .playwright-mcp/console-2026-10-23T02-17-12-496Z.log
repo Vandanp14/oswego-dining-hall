@@ -1,0 +1,15 @@
+[      62ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:8765/favicon.ico:0
+[     459ms] TypeError: Cannot create property '2026-10-22|1|Dinner' on boolean 'false'
+    at mealFor (http://127.0.0.1:8765/preview.html:245:20)
+    at render (http://127.0.0.1:8765/preview.html:267:16)
+    at setUnit (http://127.0.0.1:8765/preview.html:278:5)
+    at start (http://127.0.0.1:8765/preview.html:321:5)
+    at http://127.0.0.1:8765/preview.html:331:90
+[   33357ms] TypeError: Cannot create property '2026-10-22|1|Dinner' on boolean 'false'
+    at mealFor (http://127.0.0.1:8765/preview.html:245:20)
+    at render (http://127.0.0.1:8765/preview.html:267:16)
+    at setUnit (http://127.0.0.1:8765/preview.html:278:5)
+    at start (http://127.0.0.1:8765/preview.html:321:5)
+    at boot (http://127.0.0.1:8765/preview.html:330:52)
+    at http://127.0.0.1:8765/preview.html:334:3
+    at http://127.0.0.1:8765/preview.html:335:3

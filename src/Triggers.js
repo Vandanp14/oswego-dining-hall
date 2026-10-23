@@ -53,6 +53,8 @@ function setup() {
   }
   const oldLog = ss.getSheetByName('RunLog');
   if (oldLog && String(oldLog.getRange(1, 1).getValue()) !== 'at') oldLog.setName('RunLog_v1_backup');
+  const snapSheet = ss.getSheetByName('Snapshot');
+  if (snapSheet) ss.deleteSheet(snapSheet);
   Object.keys(SHEET_HEADERS).forEach(sheet_);
   if (!props.getProperty('FAVICON_URL')) {
     try { props.setProperty('FAVICON_URL', uploadFavicon_()); } catch (err) { console.log('Favicon skipped: ' + err.message); }
@@ -98,7 +100,7 @@ function dailySync_() {
   logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today);
   const log = store.load('RunLog');
   if (log.length > 500) store.save('RunLog', log.slice(-500));
-  rebuildSnapshot_(store);
+  warmCaches_(store);
   scheduleKick_();
 }
 
@@ -128,7 +130,7 @@ function runWorker_() {
   try {
     const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000);
     remaining = r.remaining;
-    if (r.mealsCompleted.length) rebuildSnapshot_(store);
+    if (r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
     if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
   } catch (err) {
     logRun_('error', 'Worker scrape: ' + err.message);
@@ -139,7 +141,7 @@ function runWorker_() {
   if (!key || left < 20000 || !acquireLease_(store, Date.now(), left + 30000, 'CHEF_LEASE')) return;
   try {
     const n = chefTick_(store, { httpFn: gasHttp_, apiKey: key }, clock, left - 15000, ms => Utilities.sleep(ms));
-    if (n) { logRun_('info', 'Chef planned ' + n + ' meals'); rebuildSnapshot_(store); }
+    if (n) { logRun_('info', 'Chef planned ' + n + ' meals'); warmCaches_(store); }
   } catch (err) {
     logRun_('error', 'Worker chef: ' + err.message);
   } finally {
@@ -151,6 +153,8 @@ function runWorker_() {
 function resetData() {
   requireOwner_();
   const ss = spreadsheet_();
+  const snapSheet = ss.getSheetByName('Snapshot');
+  if (snapSheet) ss.deleteSheet(snapSheet);
   ['MenuData', 'ScrapeQueue', 'Labels', 'Runs', 'ChefPicks', 'RunLog'].forEach(name => {
     const old = ss.getSheetByName(name);
     if (old) ss.deleteSheet(old);

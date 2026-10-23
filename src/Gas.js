@@ -17,24 +17,25 @@ function nyNow_() {
 
 function props_() { return PropertiesService.getScriptProperties(); }
 
-// JSON cache with chunking (CacheService values max 100 KB). Returns compute() result, cached for ttlSec.
-function cachedJson_(key, ttlSec, compute) {
-  const cache = CacheService.getScriptCache();
-  const head = cache.get(key);
-  if (head) {
-    const n = Number(head);
-    const parts = cache.getAll(Array.from({ length: n }, (_, i) => key + ':' + i));
-    const chunks = Array.from({ length: n }, (_, i) => parts[key + ':' + i]);
-    if (chunks.every(c => c !== undefined && c !== null)) return JSON.parse(chunks.join(''));
-  }
-  const value = compute();
+// Chunked JSON in the script cache (values max 100 KB each). Silently skips values over ~900 KB.
+function putJsonCache_(key, value, ttlSec) {
   try {
     const text = JSON.stringify(value);
     const size = 90000;
     const map = {};
-    for (let i = 0; i * size < text.length; i++) map[key + ':' + i] = text.slice(i * size, (i + 1) * size);
-    map[key] = String(Object.keys(map).length);
-    if (text.length < 9 * size) cache.putAll(map, ttlSec);
-  } catch (e) { console.log('cache skipped: ' + e.message); }
-  return value;
+    let n = 0;
+    for (; n * size < text.length; n++) map[key + ':' + n] = text.slice(n * size, (n + 1) * size);
+    map[key] = String(n);
+    if (n <= 9) CacheService.getScriptCache().putAll(map, ttlSec);
+  } catch (e) { console.log('cache put skipped: ' + e.message); }
+}
+
+function getJsonCache_(key) {
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get(key) || 0);
+  if (!n) return null;
+  const parts = cache.getAll(Array.from({ length: n }, (_, i) => key + ':' + i));
+  const chunks = Array.from({ length: n }, (_, i) => parts[key + ':' + i]);
+  if (!chunks.every(c => c)) return null;
+  try { return JSON.parse(chunks.join('')); } catch (e) { return null; }
 }
