@@ -12,6 +12,24 @@ function requireTrigger_(e) {
   if (!ok) throw new Error('Trigger only');
 }
 
+// Uploads the favicon with the Drive REST API so only the drive.file scope is needed, then shares it by link.
+function uploadFavicon_() {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const create = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=media', {
+    method: 'post', contentType: 'image/png', payload: Utilities.base64Decode(FAVICON_PNG_B64_), headers: auth, muteHttpExceptions: true,
+  });
+  if (create.getResponseCode() !== 200) throw new Error('upload ' + create.getResponseCode());
+  const id = JSON.parse(create.getContentText()).id;
+  UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, {
+    method: 'patch', contentType: 'application/json', payload: JSON.stringify({ name: 'food-advisor-favicon.png' }), headers: auth, muteHttpExceptions: true,
+  });
+  const share = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/permissions', {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify({ role: 'reader', type: 'anyone' }), headers: auth, muteHttpExceptions: true,
+  });
+  if (share.getResponseCode() !== 200) throw new Error('share ' + share.getResponseCode());
+  return 'https://drive.google.com/uc?export=view&id=' + id + '&format=png';
+}
+
 const HANDLERS_ = ['startDailySync', 'firstSync', 'worker', 'runDaily', 'continueBatch'];
 
 function deleteTriggers_() {
@@ -38,9 +56,7 @@ function setup() {
   Object.keys(SHEET_HEADERS).forEach(sheet_);
   deleteTriggers_();
   if (!props.getProperty('FAVICON_URL')) {
-    const file = DriveApp.createFile(Utilities.newBlob(Utilities.base64Decode(FAVICON_PNG_B64_), 'image/png', 'food-advisor-favicon.png'));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    props.setProperty('FAVICON_URL', 'https://drive.google.com/uc?export=view&id=' + file.getId() + '&format=png');
+    try { props.setProperty('FAVICON_URL', uploadFavicon_()); } catch (err) { console.log('Favicon skipped: ' + err.message); }
   }
   console.log('Setup done. Sheet: ' + ss.getUrl() + '. GEMINI_API_KEY set: ' + !!props.getProperty('GEMINI_API_KEY'));
 }
