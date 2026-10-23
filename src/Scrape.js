@@ -27,14 +27,14 @@ function withLease_(store, clock, ttlMs, waitMs, sleepFn, fn) {
   try { return fn(); } finally { releaseLease_(store); }
 }
 
-// Menu jobs for every listed menu dated fromISO or later.
-function planSync(client, fromISO, units) {
+// Menu jobs for every listed menu dated fromISO through toISO (no upper bound when toISO is omitted).
+function planSync(client, fromISO, units, toISO) {
   const jobs = [];
   client.start();
   (units || CONFIG.units).forEach(u => {
     const unit = client.selectUnit(u.unitOid);
     const hallName = unit.hallName || u.hallName;
-    unit.menus.filter(m => m.menuDate >= fromISO).forEach(m => jobs.push({
+    unit.menus.filter(m => m.menuDate >= fromISO && (!toISO || m.menuDate <= toISO)).forEach(m => jobs.push({
       jobKey: 'menu|' + m.menuOid, kind: 'menu', contextKey: 'menu|' + m.menuOid, state: 'pending', attempts: 0,
       lastAttempt: 0, lastError: '', unitOid: u.unitOid, hallName, menuDate: m.menuDate, mealName: m.mealName,
       menuOid: m.menuOid, scopeKey: scopeKeyOf_(m.menuDate, u.unitOid, m.mealName),
@@ -43,10 +43,10 @@ function planSync(client, fromISO, units) {
   return jobs;
 }
 
-// opts: {leaseWaitMs, sleepFn, clock}
+// opts: {leaseWaitMs, sleepFn, clock, toISO}
 function enqueueSync_(store, client, fromISO, nowMs, units, opts) {
   const o = opts || {};
-  const menuJobs = planSync(client, fromISO, units);
+  const menuJobs = planSync(client, fromISO, units, o.toISO);
   const clock = o.clock || { now: () => nowMs };
   const r = withLease_(store, clock, 5 * 60 * 1000, o.leaseWaitMs === undefined ? 6 * 60 * 1000 : o.leaseWaitMs, o.sleepFn, () => {
     const queue = store.load('ScrapeQueue').filter(j => !(j.state === 'done' && j.menuDate < fromISO));
@@ -249,9 +249,27 @@ function workQueue_(store, client, clock, budgetMs, opts) {
   return { processed, remaining, mealsCompleted };
 }
 
-// Drops menu data dated before cutoffISO, finished jobs for old dates, and labels older than labelCutoffMs.
-function pruneStore_(store, cutoffISO, labelCutoffMs) {
-  ['MenuData', 'Runs', 'ChefPicks'].forEach(t => store.save(t, pruneBefore(store.load(t), cutoffISO)));
-  store.save('ScrapeQueue', store.load('ScrapeQueue').filter(j => !(j.menuDate < cutoffISO && (j.state === 'done' || j.state === 'permanent_error'))));
+// Keeps menu dates cutoffISO through lastISO (no upper bound when lastISO is omitted): drops older menu data and
+// finished jobs, everything dated after lastISO (pending jobs too), and labels older than labelCutoffMs.
+function pruneStore_(store, cutoffISO, labelCutoffMs, lastISO) {
+  const beyond = o => !!(lastISO && o.menuDate && String(o.menuDate) > lastISO);
+  ['MenuData', 'Runs', 'ChefPicks'].forEach(t => store.save(t, pruneBefore(store.load(t), cutoffISO).filter(o => !beyond(o))));
+  store.save('ScrapeQueue', store.load('ScrapeQueue').filter(j => !beyond(j) && !(j.menuDate < cutoffISO && (j.state === 'done' || j.state === 'permanent_error'))));
   store.save('Labels', store.load('Labels').filter(l => Number(l.fetchedAt) >= labelCutoffMs));
 }
+
+// UrlFetch calls per New York day, kept in Script Properties and added once per run.
+function fetchesToday_(store, day) {
+  return store.getProp('FETCH_DAY') === day ? Number(store.getProp('FETCH_COUNT') || 0) : 0;
+}
+
+function addFetches_(store, day, n) {
+  return store.withLock(() => {
+    const total = fetchesToday_(store, day) + n;
+    store.setProp('FETCH_DAY', day);
+    store.setProp('FETCH_COUNT', total);
+    return total;
+  });
+}
+
+function scrapeAllowed_(store, day) { return fetchesToday_(store, day) < CONFIG.scrapeFetchBudget; }

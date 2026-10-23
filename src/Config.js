@@ -23,4 +23,8 @@ var CONFIG = {
   staleJobMs: 10 * 60 * 1000,
   parserVersion: 'p3',
   workBudgetMs: 4.5 * 60 * 1000,
+  // Scrape today and tomorrow only; the student never looks further ahead.
+  syncDays: 2,
+  // Apps Script allows ~20,000 UrlFetch calls a day; scraping stops here so Chef keeps the rest.
+  scrapeFetchBudget: 17000,
 };

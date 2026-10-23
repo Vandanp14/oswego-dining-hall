@@ -174,3 +174,51 @@ test("today's meal is always fully refreshed", () => {
   g.workQueue_(store, client, clock, 60000, { today: '2026-10-22' });
   assert.ok(client.calls.label.length > before);
 });
+
+test('planSync stops at the last date when one is given', () => {
+  const units = [{ unitOid: '2', hallName: 'Cooper Dining Hall' }];
+  assert.deepStrictEqual(Array.from(g.planSync(fakeClient(), '2026-10-21', units, '2026-10-21'), j => j.menuOid), ['OLD']);
+  assert.deepStrictEqual(Array.from(g.planSync(fakeClient(), '2026-10-21', units), j => j.menuOid), ['OLD', 'M1']);
+});
+
+test('enqueueSync_ queues only menus inside the window', () => {
+  const store = memStore();
+  g.enqueueSync_(store, fakeClient(), '2026-10-21', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }], { toISO: '2026-10-21' });
+  assert.deepStrictEqual(store.tables.ScrapeQueue.map(j => j.menuOid), ['OLD']);
+});
+
+test('pruneStore_ also drops everything after the last kept date, pending jobs included', () => {
+  const store = memStore({
+    MenuData: [{ recordKey: 'a', menuDate: '2026-10-23' }, { recordKey: 'b', menuDate: '2026-10-24' }, { recordKey: 'c', menuDate: '2026-10-25' }],
+    Runs: [{ scopeKey: '2026-10-24|1|Lunch', menuDate: '2026-10-24' }, { scopeKey: '2026-10-30|1|Lunch', menuDate: '2026-10-30' }],
+    ChefPicks: [{ scopeKey: '2026-10-31|1|Dinner', menuDate: '2026-10-31' }],
+    ScrapeQueue: [{ jobKey: 'j', state: 'pending', menuDate: '2026-10-26' }, { jobKey: 'k', state: 'pending', menuDate: '2026-10-24' }],
+    Labels: [],
+  });
+  g.pruneStore_(store, '2026-10-20', 0, '2026-10-24');
+  assert.deepStrictEqual(store.tables.MenuData.map(r => r.recordKey), ['a', 'b']);
+  assert.deepStrictEqual(store.tables.Runs.map(r => r.menuDate), ['2026-10-24']);
+  assert.strictEqual(store.tables.ChefPicks.length, 0);
+  assert.deepStrictEqual(store.tables.ScrapeQueue.map(j => j.jobKey), ['k']);
+});
+
+test('fetch counter adds up per day and resets on a new day', () => {
+  const store = memStore();
+  g.addFetches_(store, '2026-10-23', 100);
+  g.addFetches_(store, '2026-10-23', 50);
+  assert.strictEqual(g.fetchesToday_(store, '2026-10-23'), 150);
+  assert.strictEqual(g.fetchesToday_(store, '2026-10-24'), 0);
+  g.addFetches_(store, '2026-10-24', 7);
+  assert.strictEqual(g.fetchesToday_(store, '2026-10-24'), 7);
+});
+
+test('scraping pauses once the daily fetch budget is used, leaving the rest for Chef', () => {
+  const store = memStore();
+  const cap = g.CONFIG.scrapeFetchBudget;
+  assert.ok(cap >= 15000 && cap <= 18000);
+  g.addFetches_(store, '2026-10-23', cap - 1);
+  assert.strictEqual(g.scrapeAllowed_(store, '2026-10-23'), true);
+  g.addFetches_(store, '2026-10-23', 1);
+  assert.strictEqual(g.scrapeAllowed_(store, '2026-10-23'), false);
+  assert.strictEqual(g.scrapeAllowed_(store, '2026-10-24'), true);
+});

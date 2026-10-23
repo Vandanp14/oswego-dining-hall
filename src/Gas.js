@@ -1,9 +1,20 @@
 // Apps Script adapters. The only file besides Store/Triggers/Api that touches GAS globals.
 
+// Fetches made in this execution; flushFetches_ adds them to the day's total once per run.
+var FETCHES_ = 0;
+
+function flushFetches_(store) {
+  const n = FETCHES_;
+  FETCHES_ = 0;
+  if (!n) return;
+  try { addFetches_(store, nyNow_().iso, n); } catch (e) { console.log('fetch count skipped: ' + e.message); }
+}
+
 function gasHttp_(req) {
   const opts = { method: req.method, headers: req.headers, muteHttpExceptions: true, followRedirects: false };
   if (req.payload) { opts.payload = req.payload; opts.contentType = 'application/x-www-form-urlencoded'; }
   if (req.json) { opts.payload = JSON.stringify(req.json); opts.contentType = 'application/json'; }
+  FETCHES_++;
   const res = UrlFetchApp.fetch(req.url, opts);
   return { code: res.getResponseCode(), headers: res.getAllHeaders(), body: res.getContentText() };
 }
