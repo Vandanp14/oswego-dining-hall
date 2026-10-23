@@ -19,5 +19,8 @@ var CONFIG = {
     { unitOid: '3', hallName: 'Pathfinder Dining Hall' },
   ],
   labelCacheMs: 20 * 3600 * 1000,
+  itemBatch: 40,
+  staleJobMs: 10 * 60 * 1000,
+  parserVersion: 'p2',
   workBudgetMs: 4.5 * 60 * 1000,
 };
