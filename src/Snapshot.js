@@ -72,7 +72,7 @@ function warmCaches_(store) {
 function cachedBoot_() {
   const now = nyNow_();
   let boot = getJsonCache_('boot');
-  if (!boot || !boot.keys || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
+  if (!boot || !boot.keys || boot.keys.nutritionScore !== PAYLOAD_KEYS_.nutritionScore || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
     boot = apiBootstrapImpl_(openStore_(), now);
     putJsonCache_('boot', boot, 6 * 3600);
   }
