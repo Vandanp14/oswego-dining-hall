@@ -15,22 +15,26 @@ Beef and items with unknown ingredients stay out of Picks and Chef. They still a
 
 ## How it works
 
-The menus come from SUNY Oswego’s NetNutrition site. Apps Script collects menu and nutrition data, saves it in Google Sheets, and serves the phone interface. Gemini helps build Chef suggestions from eligible menu items.
+The menus come from SUNY Oswego’s NetNutrition site. Apps Script collects menu and nutrition data, saves it in Google Sheets, and answers the phone page’s JSON requests. The page itself is a static site on Vercel, so it opens without Google’s Apps Script banner and can be added to the iPhone home screen as an app. Gemini helps build Chef suggestions from eligible menu items.
 
 ```mermaid
 flowchart LR
   NN[NetNutrition] --> GAS[Apps Script scraper]
   GAS --> SHEETS[(Google Sheets)]
-  SHEETS --> APP[Phone web app]
+  SHEETS --> GAS
+  APP[Phone page on Vercel] -->|JSON API| GAS
   GAS -->|eligible items| GEMINI[Gemini API]
   GEMINI -->|suggestion| GAS
 ```
 
-The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern Time. It keeps session state in memory; it does not save app data in the phone’s browser storage.
+The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern Time. The phone keeps today’s last menu in browser storage so the app opens instantly, then refreshes it in the background.
 
 ## Development
 
 - Requires Node.js 22 for local tests.
 - Run `npm test` to run the test suite.
-- The app itself runs on Google Apps Script, Google Sheets, and Gemini. There are no local runtime dependencies.
+- The backend runs on Google Apps Script, Google Sheets, and Gemini. The front end is one static page, `web/index.html`, with no build step.
+- `src/Index.html` is generated from `web/index.html` so the old Apps Script link shows the same UI. Run `npm run sync:gas` after changing the page, then `clasp push` and `clasp deploy -i <deployment id>`.
+- Deploy the page with `vercel deploy --prod` (Vercel serves `web/`; see `vercel.json`).
+- `npm run preview` builds `tests/ui/preview.html`, the page wired to fixture data, for local checks.
 - Store the Gemini key in Apps Script Script Properties as `GEMINI_API_KEY`. Keep it out of source code and browser code.
