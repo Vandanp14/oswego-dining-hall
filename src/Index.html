@@ -1,17 +1,307 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#155c3b"><style>
-*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:0;background:#f5f7f5;color:#15241a}header{background:#155c3b;color:white;padding:23px 16px}h1{font-size:24px;margin:0 0 6px}header small{color:#e0eee5}main{max-width:760px;margin:auto;padding:14px 14px 90px}.targets{display:grid;grid-template-columns:1fr 1fr;gap:10px}.target,.food{background:white;border:1px solid #e0e5e1;border-radius:13px;padding:14px;margin:8px 0}.target strong{font-size:25px;display:block}.sub{color:#637367;font-size:12px}nav{position:fixed;bottom:0;width:100%;display:flex;background:white;border-top:1px solid #ddd;justify-content:space-evenly;padding:9px 6px max(10px,env(safe-area-inset-bottom))}nav button{border:0;background:white;color:#245b40;padding:10px 14px;font-size:14px}nav button.current{font-weight:bold;border-bottom:3px solid #245b40}input,select{width:100%;padding:11px;border:1px solid #ced8d0;border-radius:10px;margin:5px 0;background:white;font-size:15px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}.controls input{grid-column:span 2}.food h3{margin:0 0 8px;font-size:17px}.meta{font-size:13px;color:#566c5e}.flag{display:inline-block;padding:5px 8px;border-radius:20px;font-size:12px;font-weight:bold;background:#fff0d9;color:#92600b}.beef{background:#ffe4e4;color:#a12020}section[hidden]{display:none}.warning{background:#fff0d9;border-radius:12px;padding:13px;font-size:13px;color:#735009}details{font-size:13px;margin-top:10px}summary{color:#17603c;cursor:pointer}
-</style></head><body><header><h1>Oswego Food Advisor</h1><small>Personalized dining hall recommendations</small></header><main>
-<section id="forYou"><div id="targets" class="targets"></div><h2>For You</h2><div class="controls"><select id="hall"><option value="">All halls</option></select><select id="meal"><option value="">All meals</option></select><input id="day" type="date"></div><div id="recommendations"></div></section>
-<section id="catalog" hidden><h2>All Foods</h2><input id="search" placeholder="Search foods"><div class="controls"><select id="catalogHall"><option value="">All halls</option></select><select id="diet"><option value="">All items</option><option value="beef">Contains beef</option><option value="unknown">Unverified ingredients</option><option value="clear">No beef detected</option></select></div><p id="count" class="sub"></p><div id="allFoods"></div></section>
-<section id="settings" hidden><h2>Nutrition targets</h2><p class="sub">Change these at any time. There is no food logging.</p><div id="fields"></div><button id="reset">Reset defaults</button></section>
-</main><nav><button data-page="forYou" class="current">For You</button><button data-page="catalog">All Foods</button><button data-page="settings">Settings</button></nav><script>
-const defaults={calories:1400,protein:160,netCarbs:50,fat:62};let goals={...defaults,...JSON.parse(localStorage.getItem('goals')||'{}')},foods=[],warning='';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function nutr(f){return f.carbs===null||f.fiber===null?null:Math.max(0,f.carbs-f.fiber)}
-function safe(f){return f.beefStatus==='clear'&&nutr(f)!==null&&f.calories!==null&&f.protein!==null&&f.fat!==null}
-function score(f){return 3*f.protein-2.5*nutr(f)-.03*f.calories-.2*f.fat-(nutr(f)>goals.netCarbs?200:0)-(f.calories>goals.calories?150:0)}
-function card(f){const state=f.beefStatus==='beef'?'Contains beef':f.beefStatus==='clear'?'No beef detected':'Ingredients unverified';return `<div class="food"><h3>${esc(f.name||'Unnamed item')}</h3><span class="flag ${f.beefStatus==='beef'?'beef':''}">${state}</span><p><b>${f.protein??'?'}g</b> protein · <b>${nutr(f)??'?'}g</b> net carbs · <b>${f.calories??'?'} kcal</b> · ${f.fat??'?'}g fat</p><p class="meta">${esc(f.hall)} · ${esc(f.meal)} · ${esc(f.date)} · ${esc(f.serving)}</p><details><summary>Nutrition and ingredients</summary><p>Total carbs: ${f.carbs??'?'}g · Fiber: ${f.fiber??'?'}g · Sodium: ${f.sodium??'?'}mg</p><p><b>Ingredients:</b> ${esc(f.ingredients||'Not yet collected')}</p></details></div>`}
-function opts(id,vals,label){const n=$(id),prev=n.value;n.innerHTML=`<option value="">All ${label}</option>`+[...new Set(vals)].filter(Boolean).sort().map(s=>`<option>${esc(s)}</option>`).join('');n.value=prev}
-function render(){ $('targets').innerHTML=Object.entries({calories:'kcal',protein:'g protein',netCarbs:'g net carbs',fat:'g fat'}).map(([k,v])=>`<div class="target"><span class="sub">Daily target</span><strong>${goals[k]}</strong><span class="sub">${v}</span></div>`).join('');opts('hall',foods.map(f=>f.hall),'halls');opts('catalogHall',foods.map(f=>f.hall),'halls');opts('meal',foods.map(f=>f.meal),'meals');if(!$('day').value&&foods.length){const dates=foods.map(f=>f.date).filter(Boolean).sort();$('day').value=dates[0]||''}const rec=foods.filter(f=>safe(f)&&(!$('hall').value||f.hall===$('hall').value)&&(!$('meal').value||f.meal===$('meal').value)&&(!$('day').value||f.date===$('day').value)).sort((a,b)=>score(b)-score(a));$('recommendations').innerHTML=`<p class="warning">${esc(warning||'Only ingredient-verified foods appear here. Check dining staff before relying on ingredient flags.')}</p>`+(rec.length?rec.map(card).join(''):'<p class="sub">No verified recommendations yet. Scraper ingredient extraction must be completed first.</p>');const q=$('search').value.toLowerCase();const all=foods.filter(f=>(!q||f.name.toLowerCase().includes(q))&&(!$('catalogHall').value||f.hall===$('catalogHall').value)&&(!$('diet').value||f.beefStatus===$('diet').value));$('count').textContent=all.length+' items';$('allFoods').innerHTML=all.slice(0,500).map(card).join('')||'<p>No matching items.</p>'}
-function settings(){ $('fields').innerHTML=Object.entries(goals).map(([k,v])=>`<p><label>${esc(k)} <input data-goal="${k}" type="number" min="0" value="${v}"></label></p>`).join('');document.querySelectorAll('[data-goal]').forEach(x=>x.onchange=()=>{goals[x.dataset.goal]=Math.max(0,Number(x.value)||0);localStorage.setItem('goals',JSON.stringify(goals));render()})}
-for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==b.dataset.page);document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('current',x===b))};for(const id of ['hall','meal','day','catalogHall','diet','search'])$(id).addEventListener('input',render);$('reset').onclick=()=>{goals={...defaults};localStorage.removeItem('goals');settings();render()};settings();render();if(window.google?.script?.run)google.script.run.withSuccessHandler(x=>{foods=x.items;warning=x.warning||'';render()}).withFailureHandler(e=>{warning=e.message;render()}).advisorFoods();
-</script></body></html>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<style>
+:root{
+  --canvas:#050506;--s1:#121214;--s2:#1A1A1E;--s3:#232328;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --text:#F4F4F5;--muted:#8A8A93;--dim:#5E5E66;
+  --go:#3DDC84;--go-ink:#04140A;--go-soft:#13291D;
+  --beef:#FF5A5A;--beef-soft:#2A1214;--warn:#A1A1AA;--warn-soft:#1E1E22;
+  --r:14px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.4 var(--font);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--canvas) 85%,transparent);padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}
+.kicker{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 26px/1.15 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.02em;margin:2px 0 12px}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{flex:1;min-height:40px;border:0;background:none;color:var(--muted);font:500 14px/1 var(--font);border-radius:9px}
+.seg button.on{background:var(--s3);color:var(--text);font-weight:600}
+.chips{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:18px;background:var(--s1);border:1px solid var(--line);color:var(--muted);font:500 13px/1 var(--font)}
+.chip.on{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:650}
+main{padding:6px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px;width:100%;text-align:left;color:inherit;font:inherit;background:none;border:0}
+.rank{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px;background:var(--s3);color:#D4D4D8}
+.rank.top{background:var(--go);color:var(--go-ink)}.rank.good{background:var(--go-soft);color:var(--go)}
+.nm{font-weight:600;font-size:15px;line-height:1.25}
+.mac{font-size:13px;color:var(--muted);margin-top:3px}.mac b{color:var(--text);font-weight:600}
+.stn{font-size:11.5px;color:var(--dim);margin-top:1px}
+.why{font-size:12px;color:var(--go);margin-top:3px}
+.more{padding:0 12px 12px 60px;font-size:13px;color:var(--muted);display:none}
+.card.open .more{display:block}
+.more dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px}.more dt{color:var(--dim)}.more dd{margin:0;color:var(--text)}
+.tag{display:inline-block;font-size:11px;font-weight:650;padding:3px 7px;border-radius:6px;margin-left:6px;vertical-align:1px}
+.tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--warn-soft);color:var(--warn)}
+.banner{border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px;background:var(--s2);border:1px solid var(--line);color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:40px 12px}.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:var(--s2);color:var(--text);font:600 15px/1 var(--font)}
+.btn.go{background:var(--go);border-color:var(--go);color:var(--go-ink)}
+.btn:disabled{opacity:.5}
+.skel{height:64px;border-radius:var(--r);margin-bottom:8px;background:linear-gradient(90deg,var(--s1),var(--s2),var(--s1));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:rgba(12,12,14,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;min-height:48px;border:0;background:none;color:var(--dim);font:500 11.5px/1.2 var(--font);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:22px;height:22px}
+nav button.on{color:var(--text)}
+.chef-hero{padding:16px}.chef-title{font:700 20px/1.2 var(--font);letter-spacing:-.01em;margin:4px 0 12px}
+.chef-row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.chef-row span:last-child{color:var(--go);font-weight:700}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.tot{background:var(--s2);border-radius:10px;padding:8px;text-align:center}.tot b{display:block;font-size:17px}.tot span{font-size:11px;color:var(--muted)}
+.search{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--text);font:15px var(--font);margin-bottom:8px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--text);font:14px var(--font);-webkit-appearance:none}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}.field:first-child{border-top:0}
+.field input{width:110px;min-height:40px;text-align:right;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--s2);color:var(--text);font:600 16px var(--font)}
+.row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
+.note{font-size:13px;color:var(--muted);margin-top:14px;line-height:1.5}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--s3);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14px;z-index:9;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker num" id="dateLine">Loading…</div>
+  <h1 id="title">Go for these</h1>
+  <div id="hallBar"></div>
+  <div class="chips" id="mealBar"></div>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast"></div>
+<nav id="tabs">
+  <button data-tab="picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4 10-10"/></svg>Picks</button>
+  <button data-tab="chef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 14a4 4 0 1 1 2-7.5A4 4 0 0 1 16 6.5 4 4 0 1 1 18 14v5H6z"/></svg>Chef</button>
+  <button data-tab="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>All Foods</button>
+  <button data-tab="prio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Priorities</button>
+</nav>
+<script>
+(function () {
+  'use strict';
+  var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, loading: false, error: null };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem('fa.' + k)); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem('fa.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e && e.message ? e : new Error(String(e))); });
+      r[fn].apply(r, args);
+    });
+  }
+
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
+
+  function pickMeal(meals, minutes) {
+    if (!meals || !meals.length) return null;
+    var t = minutes < 180 ? minutes + 1440 : minutes;
+    for (var i = 0; i < meals.length; i++) { var end = S.boot.mealEnds[meals[i]]; if (end === undefined || t < end) return meals[i]; }
+    return meals[meals.length - 1];
+  }
+
+  function fmtDate(iso) {
+    var d = new Date(iso + 'T12:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function mealsFor(unit) { return (S.boot.mealsByHall[unit] || []); }
+
+  function renderHeader() {
+    var b = S.boot;
+    var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+    $('dateLine').textContent = fmtDate(S.date) + updated;
+    $('title').textContent = { picks: 'Go for these', chef: 'Chef', all: 'All Foods', prio: 'Priorities' }[S.tab];
+    var showSel = S.tab !== 'prio';
+    $('hallBar').innerHTML = showSel ? '<div class="seg">' + b.halls.map(function (h) {
+      return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '">' + esc(h.hallName) + '</button>';
+    }).join('') + '</div>' : '';
+    var meals = mealsFor(S.unit);
+    $('mealBar').innerHTML = showSel && S.tab !== 'all' ? meals.map(function (m) {
+      return '<button class="chip' + (m === S.meal ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
+    }).join('') : '';
+  }
+
+  function itemCard(it, i, opts) {
+    var tags = '';
+    if (it.beefStatus === 'beef') tags += '<span class="tag beef">Beef</span>';
+    else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
+    if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
+    var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + it.rank + '</div>' : '';
+    return '<div class="card" data-card><button class="item">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
+      (opts && opts.ranked ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
+      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div></button>' +
+      '<div class="more"><dl class="num"><dt>Serving</dt><dd>' + esc(it.servingText || '—') + '</dd><dt>Fat</dt><dd>' + n(it.fatG, 'g') +
+      '</dd><dt>Carbs</dt><dd>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</dd><dt>Station</dt><dd>' + esc(it.categoryName || it.courseName || '—') +
+      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || '—') + '</dd></dl>' + (it.ingredientsRaw ? '<div>' + esc(it.ingredientsRaw) + '</div>' : '<div>No ingredient list from the dining site.</div>') + '</div></div>';
+  }
+
+  function skeleton() { return '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>'; }
+
+  function coverageBanner(meal) {
+    if (!meal.coverage.scraped) return '';
+    if (!meal.coverage.complete) return '<div class="banner">Still loading this menu from the dining site (' + meal.coverage.discovered + ' items found so far). Results may be incomplete.</div>';
+    return '';
+  }
+
+  function errorView(err, retry) {
+    return '<div class="empty"><b>Couldn’t load</b>' + esc(err && err.message || 'Something went wrong.') + '<div style="margin-top:14px"><button class="btn" data-retry="' + retry + '">Retry</button></div></div>';
+  }
+
+  function viewPicks(meal) {
+    if (!S.meal) return '<div class="empty"><b>No meals listed</b>The dining site has no menu for this hall today.</div>';
+    if (!meal.coverage.scraped) return '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
+    var html = coverageBanner(meal);
+    if (!meal.picks.length) return html + '<div class="empty"><b>Nothing verified to pick</b>No beef-free items with full nutrition on this menu.<div style="margin-top:14px"><button class="btn go" data-goto="chef">Ask the Chef</button></div></div>';
+    return html + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true }); }).join('');
+  }
+
+  function viewChef(meal) {
+    if (!S.meal) return '<div class="empty"><b>No meals listed</b>Nothing to cook with today.</div>';
+    var c = meal.chef;
+    var redo = '<div class="row-btns"><button class="btn" data-redo>Redo</button></div>';
+    if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.' + redo + '</div>';
+    if (c.status === 'empty' || c.mode === 'none') return '<div class="empty"><b>Nothing verified on this menu yet</b>The Chef only uses beef-free items with full nutrition.</div>';
+    if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + redo + '</div>';
+    var t = c.totals || {};
+    return coverageBanner(meal) + '<div class="card chef-hero"><div class="kicker">' + (c.mode === 'mix' ? 'Mix & match' : 'Best of today') + '</div>' +
+      '<div class="chef-title">' + esc(c.title) + '</div>' +
+      c.items.map(function (i) { return '<div class="chef-row"><span>' + esc(i.itemName) + '</span><span class="num">×' + i.servings + '</span></div>'; }).join('') +
+      '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
+      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>' + redo;
+  }
+
+  function viewAll(meals) {
+    var f = S.allFilter;
+    var dates = S.boot.dates.length ? S.boot.dates : [S.date];
+    var mealOpts = mealsFor(S.unit);
+    var ctrl = '<input class="search" id="q" placeholder="Search foods" value="' + esc(f.q) + '">' +
+      '<div class="filters"><select id="fDate">' + dates.map(function (d) { return '<option value="' + d + '"' + (d === f.date ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select>' +
+      '<select id="fMeal">' + mealOpts.map(function (m) { return '<option' + (m === f.meal ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
+      '<select id="fStatus" style="grid-column:span 2">' + [['all', 'All foods'], ['clear', 'No beef detected'], ['beef', 'Beef'], ['unknown', 'Unverified']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    if (!meals) return ctrl + skeleton();
+    if (meals.error) return ctrl + errorView(meals.error, 'all');
+    var q = f.q.trim().toLowerCase();
+    var list = meals.all.filter(function (it) { return (f.status === 'all' || it.beefStatus === f.status) && (!q || String(it.itemName).toLowerCase().indexOf(q) !== -1); });
+    var shown = list.slice(0, S.allPage * 50);
+    return ctrl + '<div class="kicker num" style="margin:4px 0 8px">' + list.length + ' items</div>' +
+      (list.length ? shown.map(function (it) { return itemCard(it); }).join('') : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
+      (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
+  }
+
+  function viewPrio() {
+    var g = S.boot.goals;
+    var rows = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['netCarbs', 'Net carbs', 'g'], ['fat', 'Fat', 'g']];
+    return '<div class="card">' + rows.map(function (r) {
+      return '<label class="field"><span>' + r[1] + ' <span style="color:var(--dim)">' + r[2] + ' / day</span></span><input class="num" inputmode="numeric" id="g_' + r[0] + '" value="' + esc(g[r[0]]) + '"></label>';
+    }).join('') + '</div><div class="row-btns"><button class="btn" data-reset>Reset</button><button class="btn go" data-save>Save</button></div>' +
+      '<p class="note">Beef is always kept out of Picks and Chef. Items whose ingredients can’t be checked are marked Unverified and also kept out. Everything still shows in All Foods.</p>' +
+      '<p class="note">Net carbs = total carbs − fiber. Numbers are per serving as listed by the dining site.</p>';
+  }
+
+  function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
+
+  function loadMeal(date, unit, meal, force) {
+    var k = scopeKey(date, unit, meal);
+    if (!meal) return Promise.resolve(null);
+    if (S.cache[k] && !force) return Promise.resolve(S.cache[k]);
+    return call('apiMeal', date, unit, meal).then(function (m) { S.cache[k] = m; return m; });
+  }
+
+  function render() {
+    renderHeader();
+    var v = $('view');
+    if (S.tab === 'prio') { v.innerHTML = viewPrio(); return; }
+    if (S.tab === 'all') {
+      var f = S.allFilter;
+      if (!f.date) f.date = S.date;
+      if (!f.meal || mealsFor(S.unit).indexOf(f.meal) === -1) f.meal = S.meal;
+      var k = scopeKey(f.date, S.unit, f.meal);
+      v.innerHTML = viewAll(S.cache[k] || null);
+      if (!S.cache[k] && f.meal) loadMeal(f.date, S.unit, f.meal).then(render, function (e) { S.cache[k] = { error: e }; render(); });
+      if (!f.meal) v.innerHTML = viewAll({ all: [] });
+      return;
+    }
+    if (!S.meal) { v.innerHTML = S.tab === 'picks' ? viewPicks(null) : viewChef(null); return; }
+    var key = scopeKey(S.date, S.unit, S.meal);
+    var meal = S.cache[key];
+    if (!meal) {
+      v.innerHTML = skeleton();
+      loadMeal(S.date, S.unit, S.meal).then(render, function (e) { v.innerHTML = errorView(e, 'meal'); });
+      return;
+    }
+    v.innerHTML = S.tab === 'picks' ? viewPicks(meal) : viewChef(meal);
+  }
+
+  function setUnit(u) {
+    S.unit = u; store.set('unit', u);
+    var meals = mealsFor(u);
+    S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, S.boot.minutes);
+    S.allPage = 1;
+    render();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); return; }
+    if (t.dataset.unit) return setUnit(t.dataset.unit);
+    if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
+    if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
+    if (t.classList.contains('item')) { t.closest('[data-card]').classList.toggle('open'); return; }
+    if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
+    if (t.dataset.retry) { S.cache = {}; render(); return; }
+    if (t.hasAttribute('data-redo')) {
+      t.disabled = true; t.textContent = 'Asking the Chef…';
+      call('apiRedoChef', S.date, S.unit, S.meal).then(function (r) {
+        if (r && r.error) { toast(r.error); render(); return; }
+        S.cache[scopeKey(S.date, S.unit, S.meal)] = r; render();
+      }, function (err) { toast(err.message); render(); });
+      return;
+    }
+    if (t.hasAttribute('data-reset')) { ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { $('g_' + k).value = S.boot.defaults[k]; }); return; }
+    if (t.hasAttribute('data-save')) {
+      var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
+      t.disabled = true;
+      call('apiSavePriorities', goals).then(function (saved) { S.boot.goals = saved; S.cache = {}; toast('Saved. Picks and Chef will use these.'); render(); },
+        function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'q') { S.allFilter.q = e.target.value; S.allPage = 1; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener('change', function (e) {
+    var f = S.allFilter;
+    if (e.target.id === 'fDate') { f.date = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fMeal') { f.meal = e.target.value; S.allPage = 1; render(); }
+    if (e.target.id === 'fStatus') { f.status = e.target.value; S.allPage = 1; render(); }
+  });
+
+  function boot() {
+    $('view').innerHTML = skeleton();
+    call('apiBootstrap').then(function (b) {
+      S.boot = b; S.date = b.serviceDate;
+      var saved = store.get('unit');
+      var unit = b.halls.some(function (h) { return h.unitOid === saved; }) ? saved : b.halls[0].unitOid;
+      setUnit(unit);
+    }, function (e) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); });
+  }
+  document.addEventListener('click', function (e) { var t = e.target.closest('[data-retry="boot"]'); if (t) boot(); });
+  boot();
+})();
+</script>
+</body>
+</html>

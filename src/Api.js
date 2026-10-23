@@ -52,6 +52,8 @@ function apiMealImpl_(store, menuDate, unitOid, mealName) {
 function apiRedoChefImpl_(store, menuDate, unitOid, mealName, deps) {
   const cfg = CONFIG.chef;
   const scopeKey = [menuDate, unitOid, mealName].join('|');
+  const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
+  if (!run || run.complete !== true) return { error: 'No menu loaded for that meal yet.' };
   const day = new Date(deps.nowMs).toISOString().slice(0, 10);
   const prev = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
   const wait = prev ? Number(prev.manualAt || 0) + cfg.redoCooldownMs - deps.nowMs : 0;
@@ -75,8 +77,10 @@ function apiSavePrioritiesImpl_(store, goals) {
     if (!isFinite(v) || v <= 0 || v > CONFIG.goalLimits[k]) throw new Error('Invalid ' + k);
     out[k] = Math.round(v);
   });
+  const before = goalsFrom_(store);
   store.setProp('GOALS', JSON.stringify(out));
-  store.load('Runs').length && store.save('Runs', store.load('Runs').map(r => Object.assign(r, { chefStale: true })));
+  const changed = Object.keys(out).some(k => Number(before[k]) !== out[k]);
+  if (changed) store.save('Runs', store.load('Runs').map(r => Object.assign(r, { chefStale: true })));
   return out;
 }
 

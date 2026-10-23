@@ -118,3 +118,21 @@ test('bootstrap lists meals per hall for the service date', () => {
   assert.deepStrictEqual(Array.from(b.mealsByHall['1']), ['Dinner']);
   assert.strictEqual(b.goals.calories, 1400);
 });
+
+test('redo rejects unknown meals without spending the daily cap', () => {
+  const store = seeded();
+  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000 };
+  const r = g.apiRedoChefImpl_(store, '2099-01-01', '1', 'Dinner', deps);
+  assert.match(r.error, /No menu/);
+  assert.strictEqual(store.getProp('REDO_COUNT'), null);
+  assert.strictEqual((store.tables.ChefPicks || []).length, 0);
+});
+
+test('saving unchanged priorities does not mark chef stale', () => {
+  const store = seeded();
+  store.save('Runs', store.load('Runs').map(r => Object.assign(r, { chefStale: false })));
+  g.apiSavePrioritiesImpl_(store, { calories: 1400, protein: 160, netCarbs: 50, fat: 62 });
+  assert.strictEqual(store.load('Runs')[0].chefStale, false);
+  g.apiSavePrioritiesImpl_(store, { calories: 1500, protein: 160, netCarbs: 50, fat: 62 });
+  assert.strictEqual(store.load('Runs')[0].chefStale, true);
+});
