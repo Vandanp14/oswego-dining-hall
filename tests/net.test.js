@@ -150,3 +150,15 @@ test('phone remembers the last hall', () => {
   Net.rememberHall('2');
   assert.strictEqual(Net.lastHall(), '2');
 });
+
+test('Chef redo waits long enough for Gemini fallbacks', async () => {
+  const armed = [];
+  const { Net } = load({
+    fetch: () => new Promise(() => {}),
+    extra: { AbortController, setTimeout: (fn, ms) => { armed.push(ms); return 1; }, clearTimeout: () => {} },
+  });
+  Net.call('apiRedoChef', '2026-10-30', '2', 'Dinner');
+  Net.call('apiMeal', '2026-10-30', '2', 'Dinner');
+  assert.ok(armed[0] >= 60000, 'redo timeout ' + armed[0] + 'ms is shorter than a slow Chef run (~25s)');
+  assert.ok(armed[1] <= 20000, 'reads keep the short timeout');
+});
