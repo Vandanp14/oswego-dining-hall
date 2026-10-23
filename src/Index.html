@@ -87,15 +87,10 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
 <script>
 (function () {
   'use strict';
-  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, loading: false, error: null };
+  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null }, allPage: 1, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
-  var store = {
-    get: function (k) { try { return JSON.parse(localStorage.getItem('fa.' + k)); } catch (e) { return null; } },
-    set: function (k, v) { try { localStorage.setItem('fa.' + k, JSON.stringify(v)); } catch (e) {} }
-  };
-
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
@@ -124,13 +119,18 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (meal && !meal.picks && meal.all) meal.picks = meal.all.filter(function (i) { return i.rank; }).sort(function (a, b) { return a.rank - b.rank; });
     return meal;
   }
-  // Meals viewed on this phone, newest last, so reopening renders instantly.
-  function savedMeal(k) { var m = store.get('m|' + k); return m && m.all ? m : null; }
-  function saveMeal(k, m) {
-    var idx = (store.get('mealIdx') || []).filter(function (x) { return x !== k; });
-    idx.push(k);
-    while (idx.length > 12) { try { localStorage.removeItem('fa.m|' + idx.shift()); } catch (e) {} }
-    store.set('m|' + k, m); store.set('mealIdx', idx);
+  function expandMeal(meal) {
+    if (!meal || !meal.all || !S.boot || !S.boot.keys) return norm(meal);
+    var reverse = {};
+    Object.keys(S.boot.keys).forEach(function (key) { reverse[S.boot.keys[key]] = key; });
+    var defaults = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'clear', beefReason: 'no beef detected in ingredients' };
+    meal.all = meal.all.map(function (short) {
+      var item = {};
+      Object.keys(short).forEach(function (key) { item[reverse[key] || key] = short[key]; });
+      Object.keys(defaults).forEach(function (key) { if (item[key] === undefined) item[key] = defaults[key]; });
+      return item;
+    });
+    return norm(meal);
   }
   function nyMinutes() {
     try {
@@ -164,7 +164,24 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
       (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div></button>' +
       '<div class="more"><dl class="num"><dt>Serving</dt><dd>' + esc(it.servingText || '—') + '</dd><dt>Fat</dt><dd>' + n(it.fatG, 'g') +
       '</dd><dt>Carbs</dt><dd>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</dd><dt>Station</dt><dd>' + esc(it.categoryName || it.courseName || '—') +
-      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || (it.beefStatus === 'clear' ? 'No beef detected in ingredients' : '—')) + '</dd></dl>' + (it.ingredientsRaw ? '<div>' + esc(it.ingredientsRaw) + '</div>' : '<div>No ingredient list from the dining site.</div>') + '</div></div>';
+      '</dd><dt>Beef check</dt><dd>' + esc(it.beefReason || (it.beefStatus === 'clear' ? 'No beef detected in ingredients' : '—')) + '</dd></dl><div class="ing" data-scope="' + esc(opts && opts.scope || scopeKey(S.date, S.unit, S.meal)) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(opts && opts.scope || scopeKey(S.date, S.unit, S.meal), it.itemOid) + '</div></div></div>';
+  }
+
+  function ingredientText(scope, oid) {
+    if (S.ingr[scope] && S.ingr[scope][oid]) return esc(S.ingr[scope][oid]);
+    return S.ingr[scope] ? 'No ingredient list from the dining site.' : 'Loading ingredients…';
+  }
+  function fillIngredients(scope) {
+    var els = document.querySelectorAll('.ing[data-scope="' + scope.replace(/"/g, '\\"') + '"]');
+    Array.prototype.forEach.call(els, function (el) { el.textContent = S.ingr[scope][el.getAttribute('data-oid')] || 'No ingredient list from the dining site.'; });
+  }
+  function loadIngredients(date, unit, meal) {
+    var k = scopeKey(date, unit, meal);
+    if (S.ingr[k] || S.ingrInflight[k]) return;
+    S.ingrInflight[k] = true;
+    call('apiIngredients', date, unit, meal).then(function (items) {
+      S.ingr[k] = items || {}; delete S.ingrInflight[k]; fillIngredients(k);
+    }, function () { S.ingr[k] = {}; delete S.ingrInflight[k]; fillIngredients(k); });
   }
 
   function skeleton() { return '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>'; }
@@ -184,7 +201,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (!meal.coverage.scraped) return '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
     var html = coverageBanner(meal);
     if (!meal.picks.length) return html + '<div class="empty"><b>Nothing verified to pick</b>No beef-free items with full nutrition on this menu.<div style="margin-top:14px"><button class="btn go" data-goto="chef">Ask the Chef</button></div></div>';
-    return html + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true }); }).join('');
+    return html + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true, scope: scopeKey(S.date, S.unit, S.meal) }); }).join('');
   }
 
   function viewChef(meal) {
@@ -216,7 +233,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     var list = meals.all.filter(function (it) { return (f.status === 'all' || it.beefStatus === f.status) && (!q || String(it.itemName).toLowerCase().indexOf(q) !== -1); });
     var shown = list.slice(0, S.allPage * 50);
     return ctrl + '<div class="kicker num" style="margin:4px 0 8px">' + list.length + ' items</div>' +
-      (list.length ? shown.map(function (it) { return itemCard(it); }).join('') : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
+      (list.length ? shown.map(function (it) { return itemCard(it, 0, { scope: scopeKey(f.date, S.unit, f.meal) }); }).join('') : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
       (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
   }
 
@@ -232,18 +249,44 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
-  // Shows what we have (session or phone copy) and refreshes once per session in the background.
+  function visibleScope() { return S.tab === 'all' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
+  function preloadToday() {
+    if (S.preloading) return;
+    S.preloading = true;
+    var queue = [];
+    Object.keys(S.boot.mealsByHall || {}).forEach(function (unit) {
+      (S.boot.mealsByHall[unit] || []).forEach(function (meal) { queue.push([S.date, unit, meal]); });
+    });
+    function next() {
+      if (!queue.length) { S.preloading = false; return; }
+      var args = queue.shift(), k = scopeKey(args[0], args[1], args[2]);
+      if (S.cache[k] || S.pending[k]) { loadIngredients(args[0], args[1], args[2]); next(); return; }
+      call('apiMeal', args[0], args[1], args[2]).then(function (m) {
+        m = expandMeal(m);
+        if (m.coverage && m.coverage.complete) S.cache[k] = m; else S.pending[k] = m;
+        S.fresh[k] = true; loadIngredients(args[0], args[1], args[2]);
+        if (k === visibleScope()) render();
+        next();
+      }, function () { S.fresh[k] = true; next(); });
+    }
+    next();
+  }
+
+  // Shows the session memory copy and refreshes once for the current page session.
   function mealFor(date, unit, meal) {
     if (!meal) return null;
     var k = scopeKey(date, unit, meal);
-    var have = S.cache[k] || S.pending[k] || norm(savedMeal(k));
+    var have = S.cache[k] || S.pending[k];
+    if (have) loadIngredients(date, unit, meal);
     if (!S.fresh[k] && !S.inflight[k]) {
       S.inflight[k] = true;
       call('apiMeal', date, unit, meal).then(function (m) {
-        norm(m); S.inflight[k] = false; S.fresh[k] = true;
-        if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; saveMeal(k, m); } else S.pending[k] = m;
-        render();
-      }, function (e) { S.inflight[k] = false; S.fresh[k] = true; if (!have) S.pending[k] = { error: e }; render(); });
+        m = expandMeal(m); S.inflight[k] = false; S.fresh[k] = true;
+        if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; } else S.pending[k] = m;
+        loadIngredients(date, unit, meal);
+        if (k === visibleScope()) render();
+        if (k === scopeKey(S.date, S.unit, S.meal)) preloadToday();
+      }, function (e) { S.inflight[k] = false; S.fresh[k] = true; if (!have) S.pending[k] = { error: e }; if (k === visibleScope()) render(); });
     }
     return have;
   }
@@ -267,7 +310,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
   }
 
   function setUnit(u) {
-    S.unit = u; store.set('unit', u);
+    S.unit = u;
     var meals = mealsFor(u);
     S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, nyMinutes());
     S.allPage = 1;
@@ -278,7 +321,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     var t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); return; }
-    if (t.dataset.unit) return setUnit(t.dataset.unit);
+    if (t.dataset.unit) { call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
     if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.classList.contains('item')) { t.closest('[data-card]').classList.toggle('open'); return; }
@@ -288,7 +331,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
       t.disabled = true; t.textContent = 'Asking the Chef…';
       call('apiRedoChef', S.date, S.unit, S.meal).then(function (r) {
         if (r && r.error) { toast(r.error); render(); return; }
-        var rk = scopeKey(S.date, S.unit, S.meal); S.cache[rk] = norm(r); saveMeal(rk, r); render();
+        var rk = scopeKey(S.date, S.unit, S.meal); S.cache[rk] = expandMeal(r); S.pending[rk] = null; loadIngredients(S.date, S.unit, S.meal); render();
       }, function (err) { toast(err.message); render(); });
       return;
     }
@@ -296,7 +339,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
     if (t.hasAttribute('data-save')) {
       var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
       t.disabled = true;
-      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; store.set('boot', S.boot); S.cache = {}; S.pending = {}; S.fresh = {}; toast('Saved. Picks and Chef will use these.'); render(); },
+      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; S.cache = {}; S.pending = {}; S.fresh = {}; toast('Saved. Picks and Chef will use these.'); render(); },
         function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
     }
   });
@@ -312,18 +355,17 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
   });
 
   function start() {
-    var saved = store.get('unit');
-    var unit = S.boot.halls.some(function (h) { return h.unitOid === saved; }) ? saved : S.boot.halls[0].unitOid;
+    var remembered = S.boot.lastUnit;
+    var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
     setUnit(unit);
   }
 
-  function useBoot(b) { S.boot = b; S.date = b.serviceDate; store.set('boot', b); }
+  function useBoot(b) { S.boot = b; S.date = b.serviceDate; }
 
   // The page arrives with today's halls and meals inlined; meals then load from the warm cache.
   function boot() {
     if (window.__BOOT) { useBoot(window.__BOOT); start(); return; }
-    var cached = store.get('boot');
-    if (cached && cached.halls) { useBoot(cached); start(); } else { $('view').innerHTML = skeleton(); }
+    $('view').innerHTML = skeleton();
     call('apiBootstrap').then(function (b) { var first = !S.boot; useBoot(b); if (first) start(); else render(); },
       function (e) { if (!S.boot) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); } });
   }

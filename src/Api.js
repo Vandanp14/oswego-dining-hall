@@ -28,7 +28,7 @@ function apiBootstrapImpl_(store, now) {
   return {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
-    mealsByHall, mealsByDate, lastUnit: store.getProp('LAST_UNIT') || null, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
+    mealsByHall, mealsByDate, lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
   };
 }
 
