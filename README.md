@@ -2,7 +2,7 @@
 
 I built this app to answer one question while I’m at SUNY Oswego: **what can I eat at this meal that fits my goals?** It works in a phone browser and uses the dining hall menu for the selected hall and meal.
 
-[Open the app](https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec)
+[Open the app](https://oswego-dining.vercel.app) — on iPhone, tap Share → Add to Home Screen to install it like an app. The original [Apps Script link](https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec) still works.
 
 ## What it does
 
