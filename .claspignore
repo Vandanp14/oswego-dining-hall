@@ -1,0 +1,7 @@
+oswego_agent_handoff/**
+**/*.md
+**/.DS_Store
+.superpowers/**
+.env
+tests/**
+docs/**
