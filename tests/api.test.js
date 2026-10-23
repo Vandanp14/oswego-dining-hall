@@ -233,3 +233,7 @@ test('redo reads the MenuData sheet once (each full read costs ~10s on Sheets)',
   assert.ok(r.all.length > 0);
   assert.strictEqual(menuReads, 1);
 });
+
+test('sync covers today and tomorrow only', () => {
+  assert.strictEqual(g.CONFIG.syncDays, 2);
+});

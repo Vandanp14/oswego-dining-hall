@@ -168,7 +168,9 @@ function doGet(e) {
     const queue = openStore_().load('ScrapeQueue');
     const states = {};
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });
-    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
+    const day = nyNow_().iso;
+    const fetches = { day, count: fetchesToday_(openStore_(), day), scrapeBudget: CONFIG.scrapeFetchBudget };
+    return ContentService.createTextOutput(JSON.stringify({ queue: states, fetches, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
   }
   if (e && e.parameter && e.parameter.meal) {
     const [d, u, m] = String(e.parameter.meal).split('|');
@@ -208,6 +210,7 @@ function apiRedoChef(menuDate, unitOid, mealName) {
   const store = openStore_();
   const r = apiRedoChefImpl_(store, String(menuDate), String(unitOid), String(mealName),
     { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
+  flushFetches_(store);
   if (r.error) return r;
   const payload = mealPayload_(r);
   putJsonCache_('meal3|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);

@@ -94,10 +94,17 @@ function dailySync_() {
   const store = openStore_();
   const today = serviceDate(now.iso, now.minutes);
   const clock = { now: () => Date.now() };
-  const n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms, null, { clock, leaseWaitMs: 6 * 60 * 1000, sleepFn: ms => Utilities.sleep(ms) });
+  const last = addDaysISO(today, CONFIG.syncDays - 1);
+  // Prune first: it needs no fetches, so it still runs when the UrlFetch quota is spent.
   withLease_(store, clock, 2 * 60 * 1000, 6 * 60 * 1000, ms => Utilities.sleep(ms),
-    () => pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000));
-  logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today);
+    () => pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000, last));
+  let n;
+  try {
+    n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms, null, { clock, toISO: last, leaseWaitMs: 6 * 60 * 1000, sleepFn: ms => Utilities.sleep(ms) });
+  } finally {
+    flushFetches_(store);
+  }
+  logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today + ' to ' + last);
   const log = store.load('RunLog');
   if (log.length > 500) store.save('RunLog', log.slice(-500));
   warmCaches_(store);
@@ -129,13 +136,19 @@ function runWorker_() {
   let remaining = 0;
   try {
     const now = nyNow_();
-    const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000, { today: serviceDate(now.iso, now.minutes) });
-    remaining = r.remaining;
-    if (r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
-    if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
+    if (scrapeAllowed_(store, now.iso)) {
+      const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000, { today: serviceDate(now.iso, now.minutes) });
+      remaining = r.remaining;
+      if (r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
+      if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
+    } else if (store.getProp('FETCH_PAUSED_DAY') !== now.iso) {
+      store.setProp('FETCH_PAUSED_DAY', now.iso);
+      logRun_('warn', 'Scrape paused: daily fetch budget reached (' + fetchesToday_(store, now.iso) + ' fetches)');
+    }
   } catch (err) {
     logRun_('error', 'Worker scrape: ' + err.message);
   }
+  flushFetches_(store);
   if (remaining > 0) scheduleKick_();
   const key = props_().getProperty('GEMINI_API_KEY');
   const left = 5.3 * 60 * 1000 - (Date.now() - started);
@@ -146,6 +159,7 @@ function runWorker_() {
   } catch (err) {
     logRun_('error', 'Worker chef: ' + err.message);
   } finally {
+    flushFetches_(store);
     releaseLease_(store, 'CHEF_LEASE');
   }
 }
