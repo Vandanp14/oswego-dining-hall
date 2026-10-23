@@ -1,0 +1,23 @@
+// Project configuration. Pure: no Apps Script globals.
+
+var CONFIG = {
+  root: 'https://netnutrition.cbord.com',
+  path: '/nn-prod/oswego',
+  timeZone: 'America/New_York',
+  goals: { calories: 1400, protein: 160, netCarbs: 50, fat: 62 },
+  goalLimits: { calories: 6000, protein: 400, netCarbs: 500, fat: 300 },
+  retentionDays: 3,
+  serviceDayRolloverMinutes: 180,
+  // Meal end times (minutes after midnight) used when picking the current meal.
+  mealEnds: { 'Breakfast': 630, 'Brunch': 840, 'Lunch': 930, 'Dinner': 1200, 'Late Night': 1620 },
+  rank: { protein: 3, proteinPer100: 2, netCarbs: 2.5, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
+  chef: { topN: 10, goodMin: 3, goodScore: 40, mealShare: 1 / 3, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50 },
+  geminiModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
+  units: [
+    { unitOid: '1', hallName: 'Lakeside Dining Hall' },
+    { unitOid: '2', hallName: 'Cooper Dining Hall' },
+    { unitOid: '3', hallName: 'Pathfinder Dining Hall' },
+  ],
+  labelCacheMs: 20 * 3600 * 1000,
+  workBudgetMs: 4.5 * 60 * 1000,
+};
