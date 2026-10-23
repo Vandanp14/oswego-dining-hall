@@ -131,7 +131,7 @@ function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(S
 function apiSetHall(unitOid) {
   const u = apiSetHallImpl_(openStore_(), unitOid);
   const boot = getJsonCache_('boot');
-  if (boot) { boot.lastUnit = u; putJsonCache_('boot', boot, 6 * 3600); }
+  if (boot) { boot.lastUnit = u; boot.keys = PAYLOAD_KEYS_; putJsonCache_('boot', boot, 6 * 3600); }
   return u;
 }
 function apiSavePriorities(goals) {
@@ -147,6 +147,6 @@ function apiRedoChef(menuDate, unitOid, mealName) {
     { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
   if (r.error) return r;
   const payload = mealPayload_(r);
-  putJsonCache_('meal|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
+  putJsonCache_('meal2|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
   return payload;
 }

@@ -61,8 +61,8 @@ function warmCaches_(store) {
   warmScopes_(s, boot.serviceDate).forEach(scope => {
     const [d, u, m] = scope.split('|');
     const meal = apiMealImpl_(s, d, u, m);
-    putJsonCache_('meal|' + scope, mealPayload_(meal), 6 * 3600);
-    putJsonCache_('ingr|' + scope, ingredientsPayload_(meal), 6 * 3600);
+    putJsonCache_('meal2|' + scope, mealPayload_(meal), 6 * 3600);
+    putJsonCache_('ingr2|' + scope, ingredientsPayload_(meal), 6 * 3600);
   });
   // Expires a bit before the meal entries so the worker re-warms them before they lapse.
   CacheService.getScriptCache().put('warmed', '1', 5 * 3600);
@@ -72,7 +72,7 @@ function warmCaches_(store) {
 function cachedBoot_() {
   const now = nyNow_();
   let boot = getJsonCache_('boot');
-  if (!boot || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
+  if (!boot || !boot.keys || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
     boot = apiBootstrapImpl_(openStore_(), now);
     putJsonCache_('boot', boot, 6 * 3600);
   }
@@ -81,7 +81,7 @@ function cachedBoot_() {
 }
 
 function fastMeal_(menuDate, unitOid, mealName) {
-  const key = 'meal|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'meal2|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const payload = mealPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
@@ -90,7 +90,7 @@ function fastMeal_(menuDate, unitOid, mealName) {
 }
 
 function fastIngredients_(menuDate, unitOid, mealName) {
-  const key = 'ingr|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'ingr2|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const out = ingredientsPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
