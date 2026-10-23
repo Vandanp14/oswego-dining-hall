@@ -32,10 +32,10 @@ function apiBootstrapImpl_(store, now) {
   };
 }
 
-function apiMealImpl_(store, menuDate, unitOid, mealName) {
+function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   const scopeKey = [menuDate, unitOid, mealName].join('|');
   const goals = goalsFrom_(store);
-  const rows = liveRows_(store, scopeKey);
+  const rows = preloadedRows || liveRows_(store, scopeKey);
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
   const chefRow = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
   const picks = rankItems(rows.filter(r => r.status === 'ok'), goals)
@@ -76,8 +76,10 @@ function apiRedoChefImpl_(store, menuDate, unitOid, mealName, deps) {
     return null;
   });
   if (gate) return gate;
-  const rec = generateChef_(store, scopeKey, Object.assign({}, deps, { manual: true }));
-  return rec.status === 'error' ? { error: 'Chef is busy right now. Your last plate is kept.' } : apiMealImpl_(store, menuDate, unitOid, mealName);
+  // A full MenuData read takes ~10s on Sheets, so read it once for both Chef and the reply.
+  const rows = liveRows_(store, scopeKey);
+  const rec = generateChef_(store, scopeKey, Object.assign({}, deps, { manual: true, rows }));
+  return rec.status === 'error' ? { error: 'Chef is busy right now. Your last plate is kept.' } : apiMealImpl_(store, menuDate, unitOid, mealName, rows);
 }
 
 function apiSavePrioritiesImpl_(store, goals) {

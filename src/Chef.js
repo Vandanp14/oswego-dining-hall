@@ -30,7 +30,7 @@ function chefDue_(store, nowMs) {
 function generateChef_(store, scopeKey, deps) {
   const cfg = CONFIG.chef;
   const goals = goalsFrom_(store);
-  const ranked = rankItems(liveRows_(store, scopeKey).filter(r => r.status === 'ok'), goals);
+  const ranked = rankItems((deps.rows || liveRows_(store, scopeKey)).filter(r => r.status === 'ok'), goals);
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
