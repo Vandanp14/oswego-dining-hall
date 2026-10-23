@@ -267,7 +267,7 @@ select{width:100%;min-height:44px;padding:0 10px;border-radius:12px;border:1px s
         S.fresh[k] = true; loadIngredients(args[0], args[1], args[2]);
         if (k === visibleScope()) render();
         next();
-      }, function () { S.fresh[k] = true; next(); });
+      }, function (e) { S.pending[k] = { error: e }; S.fresh[k] = true; if (k === visibleScope()) render(); next(); });
     }
     next();
   }
