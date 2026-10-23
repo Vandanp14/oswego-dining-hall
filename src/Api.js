@@ -162,7 +162,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.health === '1') {
     const runs = openStore_().load('Runs');
     const summary = runs.map(r => pick_(r, ['scopeKey', 'hallName', 'complete', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt']));
-    const chefs = openStore_().load('ChefPicks').map(c => pick_(c, ['scopeKey', 'mode', 'status', 'model', 'failCount']));
+    const chefs = openStore_().load('ChefPicks').map(c => pick_(c, ['scopeKey', 'mode', 'status', 'model', 'failCount', 'trail']));
     const queue = openStore_().load('ScrapeQueue');
     const states = {};
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });

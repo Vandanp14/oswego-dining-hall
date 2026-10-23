@@ -197,3 +197,27 @@ test('bootstrap includes goal limits', () => {
   const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(b.goalLimits)), JSON.parse(JSON.stringify(g.CONFIG.goalLimits)));
 });
+
+test('geminiGenerate reports each model tried, with result and time', () => {
+  let n = 0;
+  const http = req => (++n === 1 ? { code: 429, headers: {}, body: '{}' } : geminiOk(['A'])(req));
+  const r = g.geminiGenerate_({ prompt: 'p', schema: {} }, http, 'K', g.CONFIG.geminiModels);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.trail.map(t => [t.model, t.result]))), [['gemini-3.8-flash', '429'], ['gemini-3.5-flash-lite', 'ok']]);
+  assert.ok(r.trail.every(t => typeof t.ms === 'number' && t.ms >= 0));
+});
+
+test('generateChef saves the model trail for diagnosis', () => {
+  const store = seeded();
+  let n = 0;
+  const http = req => (++n === 1 ? { code: 503, headers: {}, body: '{}' } : geminiOk(['B'])(req));
+  g.generateChef_(store, SCOPE, { httpFn: http, apiKey: 'K', nowMs: 5 });
+  const pick = store.load('ChefPicks').find(p => p.scopeKey === SCOPE);
+  assert.match(pick.trail, /^gemini-3\.8-flash:503 \d+ms > gemini-3\.5-flash-lite:ok \d+ms$/);
+});
+
+test('generateChef saves the trail when every model fails', () => {
+  const store = seeded();
+  g.generateChef_(store, SCOPE, { httpFn: () => ({ code: 503, headers: {}, body: '' }), apiKey: 'K', nowMs: 5 });
+  const pick = store.load('ChefPicks').find(p => p.scopeKey === SCOPE);
+  assert.strictEqual(pick.trail.split(' > ').length, 3);
+});

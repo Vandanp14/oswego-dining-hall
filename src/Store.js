@@ -12,7 +12,7 @@ var SHEET_HEADERS = {
   Runs: ['scopeKey', 'menuDate', 'unitOid', 'hallName', 'mealName', 'complete', 'discovered', 'nutritionOk', 'ingredientsOk',
     'beef', 'clear', 'unknown', 'errors', 'updatedAt', 'expectedJson'],
   ChefPicks: ['scopeKey', 'menuDate', 'unitOid', 'mealName', 'mode', 'model', 'title', 'itemsJson', 'totalsJson',
-    'generatedAt', 'status', 'error', 'forUpdatedAt', 'goalsVersion', 'failCount', 'nextTryAt', 'lastError', 'manualAt'],
+    'generatedAt', 'status', 'error', 'forUpdatedAt', 'goalsVersion', 'failCount', 'nextTryAt', 'lastError', 'manualAt', 'trail'],
   RunLog: ['at', 'level', 'message'],
 };
 
