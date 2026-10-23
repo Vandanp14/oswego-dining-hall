@@ -1,0 +1,120 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { loadGas } = require('./load');
+const { memStore } = require('./memStore');
+
+const g = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js']);
+const SCOPE = '2026-10-22|1|Dinner';
+
+const row = (id, extra) => Object.assign({
+  recordKey: '2026-10-22|1|M|' + id, scopeKey: SCOPE, menuDate: '2026-10-22', hallName: 'Lakeside Dining Hall', unitOid: '1',
+  mealName: 'Dinner', menuOid: 'M', courseOid: '', categoryName: 'Entree', itemOid: id, itemName: 'Item ' + id, servingText: '1 ea',
+  caloriesKcal: 200, proteinG: 25, totalCarbsG: 3, fiberG: 1, netCarbsG: 2, fatG: 6, ingredientsRaw: 'chicken',
+  beefStatus: 'clear', beefReason: 'no beef detected in ingredients', nutritionStatus: 'ok', ingredientStatus: 'ok', status: 'ok',
+}, extra);
+
+function seeded(complete = true) {
+  return memStore({
+    MenuData: [row('A'), row('B', { proteinG: 30 }), row('C', { proteinG: 28 }), row('D', { proteinG: 26 }),
+      row('BEEF', { itemName: 'Corned Beef', beefStatus: 'beef', beefReason: 'mentions "beef"' }),
+      row('GONE', { status: 'removed' })],
+    Runs: [{ scopeKey: SCOPE, menuDate: '2026-10-22', unitOid: '1', hallName: 'Lakeside Dining Hall', mealName: 'Dinner', complete, discovered: 6, nutritionOk: 6, ingredientsOk: 6, updatedAt: 1, chefStale: true }],
+  });
+}
+
+const geminiOk = (ids, calls) => req => {
+  calls && calls.push(req.url);
+  const text = JSON.stringify({ title: 'Protein plate', items: ids.map(i => ({ itemOid: i, servings: 1 })) });
+  return { code: 200, headers: {}, body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }) };
+};
+
+test('geminiGenerate falls back on 503 and 429', () => {
+  const calls = [];
+  const http = req => {
+    calls.push(req.url);
+    if (calls.length === 1) return { code: 503, headers: {}, body: '{}' };
+    if (calls.length === 2) return { code: 429, headers: {}, body: '{}' };
+    return geminiOk(['A'])(req);
+  };
+  const r = g.geminiGenerate_({ prompt: 'p', schema: {} }, http, 'KEY', g.CONFIG.geminiModels);
+  assert.strictEqual(r.model, 'gemini-2.5-flash');
+  assert.ok(calls[0].includes('gemini-3.8-flash:generateContent'));
+  assert.ok(r.text.includes('Protein plate'));
+});
+
+test('geminiGenerate sends the key as a header, not in the URL', () => {
+  let seen;
+  g.geminiGenerate_({ prompt: 'p', schema: {} }, req => { seen = req; return geminiOk(['A'])(req); }, 'SECRETKEY', g.CONFIG.geminiModels);
+  assert.strictEqual(seen.headers['x-goog-api-key'], 'SECRETKEY');
+  assert.ok(!seen.url.includes('SECRETKEY'));
+});
+
+test('geminiGenerate throws when every model fails', () => {
+  assert.throws(() => g.geminiGenerate_({ prompt: 'p', schema: {} }, () => ({ code: 503, headers: {}, body: '' }), 'K', g.CONFIG.geminiModels), /exhausted/);
+});
+
+test('generateChef stores validated items and computed totals', () => {
+  const store = seeded();
+  const rec = g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B', 'BEEF', 'C']), apiKey: 'K', nowMs: 5 });
+  assert.strictEqual(rec.status, 'ok');
+  const items = JSON.parse(rec.itemsJson);
+  assert.deepStrictEqual(items.map(i => i.itemOid), ['B', 'C']);
+  assert.strictEqual(JSON.parse(rec.totalsJson).proteinG, 58);
+  assert.strictEqual(store.tables.Runs[0].chefStale, false);
+  assert.strictEqual(store.tables.ChefPicks.length, 1);
+});
+
+test('generateChef with no eligible items skips gemini', () => {
+  const store = memStore({ MenuData: [row('BEEF', { beefStatus: 'beef' })], Runs: [{ scopeKey: SCOPE, complete: true }] });
+  let called = false;
+  const rec = g.generateChef_(store, SCOPE, { httpFn: () => { called = true; }, apiKey: 'K', nowMs: 5 });
+  assert.strictEqual(rec.mode, 'none');
+  assert.strictEqual(called, false);
+});
+
+test('apiMeal keeps beef out of picks but in all foods', () => {
+  const r = g.apiMealImpl_(seeded(), '2026-10-22', '1', 'Dinner');
+  assert.ok(!r.picks.some(p => p.itemOid === 'BEEF'));
+  assert.strictEqual(r.picks[0].itemOid, 'B');
+  assert.ok(r.all.some(p => p.itemOid === 'BEEF' && p.beefStatus === 'beef'));
+  assert.ok(!r.all.some(p => p.itemOid === 'GONE'));
+  assert.strictEqual(r.coverage.complete, true);
+});
+
+test('apiMeal reports incomplete coverage', () => {
+  assert.strictEqual(g.apiMealImpl_(seeded(false), '2026-10-22', '1', 'Dinner').coverage.complete, false);
+  assert.strictEqual(g.apiMealImpl_(seeded(), '2026-10-23', '1', 'Dinner').coverage.scraped, false);
+});
+
+test('responses never contain secrets', () => {
+  const store = seeded();
+  store.setProp('GEMINI_API_KEY', 'AIzaSECRET');
+  store.setProp('SPREADSHEET_ID', 'SHEETSECRET');
+  const out = JSON.stringify([g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner'), g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 700 })]);
+  assert.ok(!/AIza|SHEETSECRET|GEMINI|SPREADSHEET/.test(out));
+});
+
+test('redo chef is rate limited per meal', () => {
+  const store = seeded();
+  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000 };
+  assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', deps).error);
+  const second = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', Object.assign({}, deps, { nowMs: 1060000 }));
+  assert.match(second.error, /Try again in \d+s/);
+  const later = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', Object.assign({}, deps, { nowMs: 1200001 }));
+  assert.ok(!later.error);
+});
+
+test('savePriorities validates and persists', () => {
+  const store = seeded();
+  assert.throws(() => g.apiSavePrioritiesImpl_(store, { calories: -1, protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
+  assert.throws(() => g.apiSavePrioritiesImpl_(store, { calories: 'x', protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
+  g.apiSavePrioritiesImpl_(store, { calories: 1500, protein: 150, netCarbs: 40, fat: 60 });
+  assert.strictEqual(g.goalsFrom_(store).calories, 1500);
+});
+
+test('bootstrap lists meals per hall for the service date', () => {
+  const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-23', minutes: 60 });
+  assert.strictEqual(b.serviceDate, '2026-10-22');
+  assert.deepStrictEqual(Array.from(b.mealsByHall['1']), ['Dinner']);
+  assert.strictEqual(b.goals.calories, 1400);
+});
