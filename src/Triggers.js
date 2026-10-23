@@ -30,7 +30,7 @@ function uploadFavicon_() {
   return 'https://drive.google.com/uc?export=view&id=' + id + '&format=png';
 }
 
-const HANDLERS_ = ['startDailySync', 'firstSync', 'worker', 'runDaily', 'continueBatch'];
+const HANDLERS_ = ['startDailySync', 'firstSync', 'worker', 'workerKick', 'runDaily', 'continueBatch'];
 
 function deleteTriggers_() {
   ScriptApp.getProjectTriggers().filter(t => HANDLERS_.indexOf(t.getHandlerFunction()) !== -1).forEach(t => ScriptApp.deleteTrigger(t));
@@ -54,7 +54,6 @@ function setup() {
   const oldLog = ss.getSheetByName('RunLog');
   if (oldLog && String(oldLog.getRange(1, 1).getValue()) !== 'at') oldLog.setName('RunLog_v1_backup');
   Object.keys(SHEET_HEADERS).forEach(sheet_);
-  deleteTriggers_();
   if (!props.getProperty('FAVICON_URL')) {
     try { props.setProperty('FAVICON_URL', uploadFavicon_()); } catch (err) { console.log('Favicon skipped: ' + err.message); }
   }
@@ -92,29 +91,73 @@ function dailySync_() {
   const now = nyNow_();
   const store = openStore_();
   const today = serviceDate(now.iso, now.minutes);
-  const n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms);
-  pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000);
+  const clock = { now: () => Date.now() };
+  const n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms, null, { clock, leaseWaitMs: 6 * 60 * 1000, sleepFn: ms => Utilities.sleep(ms) });
+  withLease_(store, clock, 2 * 60 * 1000, 6 * 60 * 1000, ms => Utilities.sleep(ms),
+    () => pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000));
   logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today);
+  scheduleKick_();
+}
+
+// One-off follow-up run about a minute out, so a backlog is worked continuously instead of every 5 minutes.
+function scheduleKick_() {
+  const kicks = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'workerKick');
+  if (kicks.length) return;
+  ScriptApp.newTrigger('workerKick').timeBased().after(60 * 1000).create();
 }
 
 function worker(e) {
   requireTrigger_(e);
+  runWorker_();
+}
+
+function workerKick(e) {
+  requireTrigger_(e);
+  ScriptApp.getProjectTriggers().filter(t => t.getUniqueId() === String(e.triggerUid)).forEach(t => ScriptApp.deleteTrigger(t));
+  runWorker_();
+}
+
+function runWorker_() {
   const started = Date.now();
   const clock = { now: () => Date.now() };
   const store = openStore_();
+  let remaining = 0;
   try {
-    const r = workQueue_(store, createNnClient(gasHttp_), clock, 3.5 * 60 * 1000);
+    const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000);
+    remaining = r.remaining;
     if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
   } catch (err) {
     logRun_('error', 'Worker scrape: ' + err.message);
   }
+  if (remaining > 0) scheduleKick_();
   const key = props_().getProperty('GEMINI_API_KEY');
-  if (!key) return;
-  const left = CONFIG.workBudgetMs + 60000 - (Date.now() - started);
+  const left = 5.3 * 60 * 1000 - (Date.now() - started);
+  if (!key || left < 20000 || !acquireLease_(store, Date.now(), left + 30000, 'CHEF_LEASE')) return;
   try {
-    const n = chefTick_(store, { httpFn: gasHttp_, apiKey: key }, clock, Math.max(0, left - 30000), ms => Utilities.sleep(ms));
-    if (n) logRun_('info', 'Chef generated ' + n + ' meals');
+    const n = chefTick_(store, { httpFn: gasHttp_, apiKey: key }, clock, left - 15000, ms => Utilities.sleep(ms));
+    if (n) logRun_('info', 'Chef planned ' + n + ' meals');
   } catch (err) {
     logRun_('error', 'Worker chef: ' + err.message);
+  } finally {
+    releaseLease_(store, 'CHEF_LEASE');
   }
+}
+
+// Owner tool: wipes scraped data (not settings or backups), rebuilds clean sheets, and starts a fresh sync.
+function resetData() {
+  requireOwner_();
+  const ss = spreadsheet_();
+  ['MenuData', 'ScrapeQueue', 'Labels', 'Runs', 'ChefPicks', 'RunLog'].forEach(name => {
+    const old = ss.getSheetByName(name);
+    if (old) ss.deleteSheet(old);
+    sheet_(name);
+  });
+  const blank = ss.getSheetByName('Sheet1');
+  if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
+  ['WORKER_LEASE', 'CHEF_LEASE'].forEach(k => props_().deleteProperty(k));
+  CacheService.getScriptCache().removeAll([]);
+  ScriptApp.getProjectTriggers().filter(t => ['firstSync', 'workerKick'].indexOf(t.getHandlerFunction()) !== -1).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('firstSync').timeBased().after(60 * 1000).create();
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'worker')) enableDailySync();
+  console.log('Data reset. Fresh sync starts in about a minute: ' + ss.getUrl());
 }

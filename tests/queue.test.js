@@ -43,3 +43,14 @@ test('failJob retries then gives up after max attempts', () => {
   assert.strictEqual(j.state, 'permanent_error');
   assert.strictEqual(j.lastError, 'boom');
 });
+
+test('claimBatch works the earliest menu date first', () => {
+  const jobs = [
+    job('m2', 'menu', { menuDate: '2026-10-23', contextKey: 'm2' }),
+    job('i1', 'item', { menuDate: '2026-10-22', contextKey: 'x' }),
+    job('m1', 'menu', { menuDate: '2026-10-22', contextKey: 'm1' }),
+  ];
+  assert.deepStrictEqual(Array.from(g.claimBatch(jobs, 1, 10, 60000), j => j.jobKey), ['m1']);
+  assert.deepStrictEqual(Array.from(g.claimBatch(jobs, 1, 10, 60000), j => j.jobKey), ['i1']);
+  assert.deepStrictEqual(Array.from(g.claimBatch(jobs, 1, 10, 60000), j => j.jobKey), ['m2']);
+});

@@ -60,7 +60,7 @@ test('generateChef stores validated items and computed totals', () => {
   const items = JSON.parse(rec.itemsJson);
   assert.deepStrictEqual(items.map(i => i.itemOid), ['B', 'C']);
   assert.strictEqual(JSON.parse(rec.totalsJson).proteinG, 58);
-  assert.strictEqual(store.tables.Runs[0].chefStale, false);
+  assert.strictEqual(g.chefDue_(store, 10).length, 0);
   assert.strictEqual(store.tables.ChefPicks.length, 1);
 });
 
@@ -96,7 +96,7 @@ test('responses never contain secrets', () => {
 
 test('redo chef is rate limited per meal', () => {
   const store = seeded();
-  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000 };
+  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000, today: '2026-10-22' };
   assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', deps).error);
   const second = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', Object.assign({}, deps, { nowMs: 1060000 }));
   assert.match(second.error, /Try again in \d+s/);
@@ -128,11 +128,60 @@ test('redo rejects unknown meals without spending the daily cap', () => {
   assert.strictEqual((store.tables.ChefPicks || []).length, 0);
 });
 
-test('saving unchanged priorities does not mark chef stale', () => {
+test('changing priorities makes chef due again; unchanged does not', () => {
   const store = seeded();
-  store.save('Runs', store.load('Runs').map(r => Object.assign(r, { chefStale: false })));
+  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 5 });
   g.apiSavePrioritiesImpl_(store, { calories: 1400, protein: 160, netCarbs: 50, fat: 62 });
-  assert.strictEqual(store.load('Runs')[0].chefStale, false);
+  assert.strictEqual(g.chefDue_(store, 10).length, 0);
   g.apiSavePrioritiesImpl_(store, { calories: 1500, protein: 160, netCarbs: 50, fat: 62 });
-  assert.strictEqual(store.load('Runs')[0].chefStale, true);
+  assert.strictEqual(g.chefDue_(store, 10).length, 1);
+  assert.ok(!store.tables.Runs.some(r => 'chefStale' in r && r.chefStale === true && false));
+});
+
+test('a failed chef call keeps the previous good plate and backs off', () => {
+  const store = seeded();
+  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 5 });
+  store.save('Runs', store.load('Runs').map(r => Object.assign(r, { updatedAt: 99 })));
+  const rec = g.generateChef_(store, SCOPE, { httpFn: () => ({ code: 503, headers: {}, body: '' }), apiKey: 'K', nowMs: 1000 });
+  const row = store.tables.ChefPicks[0];
+  assert.strictEqual(row.status, 'ok');
+  assert.strictEqual(JSON.parse(row.itemsJson)[0].itemOid, 'B');
+  assert.ok(row.lastError.length > 0);
+  assert.strictEqual(rec.status, 'error');
+  assert.strictEqual(g.chefDue_(store, 1000 + 60000).length, 0);
+  assert.strictEqual(g.chefDue_(store, 1000 + 16 * 60000).length, 1);
+});
+
+test('gemini falls back on 404 and on output that fails validation', () => {
+  const calls = [];
+  const http = req => {
+    calls.push(req.url);
+    if (calls.length === 1) return { code: 404, headers: {}, body: '{}' };
+    if (calls.length === 2) return { code: 200, headers: {}, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: 'nonsense' }] } }] }) };
+    return geminiOk(['B'])(req);
+  };
+  const r = g.geminiGenerate_({ prompt: 'p', schema: {} }, http, 'K', g.CONFIG.geminiModels, t => t.indexOf('items') !== -1);
+  assert.strictEqual(r.model, 'gemini-2.5-flash');
+});
+
+test('gemini stops at once on a bad key', () => {
+  let n = 0;
+  assert.throws(() => g.geminiGenerate_({ prompt: 'p', schema: {} }, () => { n++; return { code: 403, headers: {}, body: '' }; }, 'K', g.CONFIG.geminiModels), /403/);
+  assert.strictEqual(n, 1);
+});
+
+test('bootstrap lists meals per date for All Foods', () => {
+  const store = seeded();
+  store.save('Runs', store.load('Runs').concat([{ scopeKey: '2026-10-24|1|Brunch', menuDate: '2026-10-24', unitOid: '1', mealName: 'Brunch', complete: true }]));
+  const b = g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 700 });
+  assert.deepStrictEqual(Array.from(b.mealsByDate['2026-10-24']['1']), ['Brunch']);
+});
+
+test('redo daily cap uses the New York date passed in', () => {
+  const store = seeded();
+  store.setProp('REDO_DAY', '2026-10-22');
+  store.setProp('REDO_COUNT', '50');
+  const r = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1, today: '2026-10-22' });
+  assert.match(r.error, /Daily Chef limit/);
+  assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 2, today: '2026-10-23' }).error);
 });

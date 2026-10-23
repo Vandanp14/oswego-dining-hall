@@ -21,6 +21,6 @@ var CONFIG = {
   labelCacheMs: 20 * 3600 * 1000,
   itemBatch: 40,
   staleJobMs: 10 * 60 * 1000,
-  parserVersion: 'p2',
+  parserVersion: 'p3',
   workBudgetMs: 4.5 * 60 * 1000,
 };

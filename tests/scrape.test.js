@@ -102,7 +102,6 @@ test('runs row records coverage counts', () => {
   assert.strictEqual(run.complete, true);
   assert.strictEqual(run.discovered, 4);
   assert.strictEqual(run.nutritionOk, 4);
-  assert.strictEqual(run.chefStale, true);
 });
 
 test('pruneStore_ drops data older than the cutoff across tables', () => {
@@ -119,4 +118,35 @@ test('pruneStore_ drops data older than the cutoff across tables', () => {
   assert.strictEqual(store.tables.ChefPicks.length, 0);
   assert.deepStrictEqual(store.tables.ScrapeQueue.map(j => j.jobKey), ['k']);
   assert.deepStrictEqual(store.tables.Labels.map(l => l.itemOid), ['2']);
+});
+
+test('a meal with zero items completes immediately', () => {
+  const store = memStore();
+  syncOnce(store, fakeClient({ items: { C1: [] } }));
+  const run = store.tables.Runs.find(x => x.scopeKey === '2026-10-22|2|Lunch');
+  assert.strictEqual(run.complete, true);
+  assert.strictEqual(run.discovered, 0);
+});
+
+test('worker skips when another worker holds the lease', () => {
+  const store = memStore();
+  store.setProp('WORKER_LEASE', String(9e15));
+  g.enqueueSync_(store, fakeClient(), '2026-10-22', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }], { leaseWaitMs: 0 });
+  const r = g.workQueue_(store, fakeClient(), clock, 60000);
+  assert.strictEqual(r.skipped, true);
+});
+
+test('worker saves each table a bounded number of times per run', () => {
+  const store = memStore();
+  syncOnce(store, fakeClient());
+  assert.ok(store.saves.MenuData <= 3, 'MenuData saves: ' + store.saves.MenuData);
+  assert.strictEqual(store.getProp('WORKER_LEASE'), '0');
+});
+
+test('label cache stores parsed values, not html', () => {
+  const store = memStore();
+  syncOnce(store, fakeClient());
+  const l = store.tables.Labels[0];
+  assert.ok(!('html' in l));
+  assert.strictEqual(JSON.parse(l.labelJson).proteinG, 20);
 });

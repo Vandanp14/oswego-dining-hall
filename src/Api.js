@@ -16,12 +16,19 @@ function apiBootstrapImpl_(store, now) {
   runs.sort((a, b) => order.indexOf(a.mealName) - order.indexOf(b.mealName)).forEach(r => {
     if (mealsByHall[r.unitOid] && mealsByHall[r.unitOid].indexOf(r.mealName) === -1) mealsByHall[r.unitOid].push(r.mealName);
   });
-  const dates = Array.from(new Set(store.load('Runs').map(r => r.menuDate))).filter(d => d >= today).sort();
+  const allRuns = store.load('Runs');
+  const dates = Array.from(new Set(allRuns.map(r => r.menuDate))).filter(d => d >= today).sort();
+  const mealsByDate = {};
+  allRuns.filter(r => r.menuDate >= today).sort((a, b) => order.indexOf(a.mealName) - order.indexOf(b.mealName)).forEach(r => {
+    const d = mealsByDate[r.menuDate] = mealsByDate[r.menuDate] || {};
+    const list = d[r.unitOid] = d[r.unitOid] || [];
+    if (list.indexOf(r.mealName) === -1) list.push(r.mealName);
+  });
   const updated = store.load('Runs').reduce((m, r) => Math.max(m, Number(r.updatedAt) || 0), 0);
   return {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
-    mealsByHall, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
+    mealsByHall, mealsByDate, goals: goalsFrom_(store), defaults: CONFIG.goals, updatedAt: updated || null,
   };
 }
 
@@ -38,7 +45,7 @@ function apiMealImpl_(store, menuDate, unitOid, mealName) {
     picks,
     all: rows.map(r => pick_(r, ITEM_FIELDS_)).sort((a, b) => String(a.itemName).localeCompare(String(b.itemName))),
     chef: chefRow ? {
-      mode: chefRow.mode, title: chefRow.title, status: chefRow.status, error: chefRow.error, generatedAt: chefRow.generatedAt,
+      mode: chefRow.mode, title: chefRow.title, status: chefRow.status, error: chefRow.status === 'error' ? 'The Chef couldn’t plan this meal yet. It will retry.' : '', generatedAt: chefRow.generatedAt,
       items: JSON.parse(chefRow.itemsJson || '[]'), totals: JSON.parse(chefRow.totalsJson || '{}'),
     } : null,
     coverage: {
@@ -54,20 +61,19 @@ function apiRedoChefImpl_(store, menuDate, unitOid, mealName, deps) {
   const scopeKey = [menuDate, unitOid, mealName].join('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
   if (!run || run.complete !== true) return { error: 'No menu loaded for that meal yet.' };
-  const day = new Date(deps.nowMs).toISOString().slice(0, 10);
-  const prev = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
-  const wait = prev ? Number(prev.manualAt || 0) + cfg.redoCooldownMs - deps.nowMs : 0;
-  if (wait > 0) return { error: 'Try again in ' + Math.ceil(wait / 1000) + 's' };
-  const count = store.getProp('REDO_DAY') === day ? Number(store.getProp('REDO_COUNT') || 0) : 0;
-  if (count >= cfg.redoDailyCap) return { error: 'Daily Chef limit reached. Try again tomorrow.' };
-  store.setProp('REDO_DAY', day);
-  store.setProp('REDO_COUNT', count + 1);
-  const rec = generateChef_(store, scopeKey, deps);
-  const picks = store.load('ChefPicks');
-  const row = picks.find(c => c.scopeKey === scopeKey);
-  row.manualAt = deps.nowMs;
-  store.save('ChefPicks', picks);
-  return rec.status === 'error' ? { error: 'Chef is busy right now. ' + rec.error } : apiMealImpl_(store, menuDate, unitOid, mealName);
+  const gate = store.withLock(() => {
+    const prev = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
+    const wait = prev ? Number(prev.manualAt || 0) + cfg.redoCooldownMs - deps.nowMs : 0;
+    if (wait > 0) return { error: 'Try again in ' + Math.ceil(wait / 1000) + 's' };
+    const count = store.getProp('REDO_DAY') === deps.today ? Number(store.getProp('REDO_COUNT') || 0) : 0;
+    if (count >= cfg.redoDailyCap) return { error: 'Daily Chef limit reached. Try again tomorrow.' };
+    store.setProp('REDO_DAY', deps.today);
+    store.setProp('REDO_COUNT', count + 1);
+    return null;
+  });
+  if (gate) return gate;
+  const rec = generateChef_(store, scopeKey, Object.assign({}, deps, { manual: true }));
+  return rec.status === 'error' ? { error: 'Chef is busy right now. Your last plate is kept.' } : apiMealImpl_(store, menuDate, unitOid, mealName);
 }
 
 function apiSavePrioritiesImpl_(store, goals) {
@@ -79,8 +85,7 @@ function apiSavePrioritiesImpl_(store, goals) {
   });
   const before = goalsFrom_(store);
   store.setProp('GOALS', JSON.stringify(out));
-  const changed = Object.keys(out).some(k => Number(before[k]) !== out[k]);
-  if (changed) store.save('Runs', store.load('Runs').map(r => Object.assign(r, { chefStale: true })));
+  if (Object.keys(out).some(k => Number(before[k]) !== out[k])) store.setProp('GOALS_VERSION', Number(goalsVersion_(store)) + 1);
   return out;
 }
 
@@ -89,11 +94,12 @@ function apiSavePrioritiesImpl_(store, goals) {
 function doGet(e) {
   if (e && e.parameter && e.parameter.health === '1') {
     const runs = openStore_().load('Runs');
-    const summary = runs.map(r => pick_(r, ['scopeKey', 'hallName', 'complete', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt', 'chefStale']));
+    const summary = runs.map(r => pick_(r, ['scopeKey', 'hallName', 'complete', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt']));
+    const chefs = openStore_().load('ChefPicks').map(c => pick_(c, ['scopeKey', 'mode', 'status', 'model', 'failCount']));
     const queue = openStore_().load('ScrapeQueue');
     const states = {};
     queue.forEach(j => { states[j.state] = (states[j.state] || 0) + 1; });
-    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ queue: states, runs: summary, chef: chefs })).setMimeType(ContentService.MimeType.JSON);
   }
   const out = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Food Advisor')
@@ -104,10 +110,18 @@ function doGet(e) {
 }
 
 function apiBootstrap() { return apiBootstrapImpl_(openStore_(), nyNow_()); }
-function apiMeal(menuDate, unitOid, mealName) { return apiMealImpl_(openStore_(), String(menuDate), String(unitOid), String(mealName)); }
+function apiMeal(menuDate, unitOid, mealName) {
+  const store = openStore_();
+  const args = [String(menuDate), String(unitOid), String(mealName)];
+  const scopeKey = args.join('|');
+  const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
+  if (!run || run.complete !== true) return apiMealImpl_(store, args[0], args[1], args[2]);
+  const chef = store.load('ChefPicks').find(c => c.scopeKey === scopeKey) || {};
+  const key = ['meal', scopeKey, run.updatedAt, chef.generatedAt || 0, chef.nextTryAt || 0, goalsVersion_(store)].join('|').slice(0, 240);
+  return cachedJson_(key, 6 * 3600, () => apiMealImpl_(store, args[0], args[1], args[2]));
+}
 function apiSavePriorities(goals) { return apiSavePrioritiesImpl_(openStore_(), goals); }
 function apiRedoChef(menuDate, unitOid, mealName) {
-  const store = openStore_();
-  return store.withLock(() => apiRedoChefImpl_(store, String(menuDate), String(unitOid), String(mealName),
-    { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now() }));
+  return apiRedoChefImpl_(openStore_(), String(menuDate), String(unitOid), String(mealName),
+    { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
 }

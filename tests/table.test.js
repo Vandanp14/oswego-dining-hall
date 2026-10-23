@@ -48,3 +48,20 @@ test('pruneBefore drops old menu dates', () => {
   const kept = g.pruneBefore([{ menuDate: '2026-10-18' }, { menuDate: '2026-10-19' }], '2026-10-19');
   assert.deepStrictEqual(plain(kept), [{ menuDate: '2026-10-19' }]);
 });
+
+test('coerceRecord restores numbers, booleans and nulls from sheet text', () => {
+  const types = { proteinG: 'number', complete: 'boolean', menuDate: 'date', itemOid: 'string' };
+  const o = g.coerceRecord({ proteinG: '24', complete: 'TRUE', menuDate: '2026-10-22', itemOid: -4209, fatG: 'x' }, types);
+  assert.strictEqual(o.proteinG, 24);
+  assert.strictEqual(o.complete, true);
+  assert.strictEqual(o.menuDate, '2026-10-22');
+  assert.strictEqual(o.itemOid, '-4209');
+  assert.strictEqual(g.coerceRecord({ proteinG: '' }, types).proteinG, null);
+  assert.strictEqual(g.coerceRecord({ complete: false }, types).complete, false);
+  assert.strictEqual(g.coerceRecord({ complete: 'false' }, types).complete, false);
+});
+
+test('tableToObjects keeps a real leading apostrophe', () => {
+  const back = g.tableToObjects({ headers: ['itemName'], rows: [["'Nduja Pizza"]] });
+  assert.strictEqual(back[0].itemName, "'Nduja Pizza");
+});

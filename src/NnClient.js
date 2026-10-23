@@ -52,12 +52,11 @@ function createNnClient(httpFn) {
       const p = panels_('menu', request_('menu', '/Menu/SelectMenu', { menuOid: String(menuOid) }));
       if (p.itemPanel) return { kind: 'items', items: parseItems(p.itemPanel) };
       if (p.coursesPanel) return { kind: 'courses', courses: parseCourses(p.coursesPanel) };
-      throw new Error('NN:menu:no item or course panel');
+      return { kind: 'items', items: [] };
     },
     selectCourse(courseOid) {
       const p = panels_('course', request_('course', '/Menu/SelectCourse', { oid: String(courseOid) }));
-      if (!p.itemPanel) throw new Error('NN:course:empty item panel');
-      return parseItems(p.itemPanel);
+      return p.itemPanel ? parseItems(p.itemPanel) : [];
     },
     label(itemOid) {
       const res = request_('label', '/NutritionDetail/ShowItemNutritionLabel', { detailOid: String(itemOid) });

@@ -8,13 +8,25 @@ var SHEET_HEADERS = {
     'ingredientStatus', 'notes', 'status', 'scrapedAt', 'lastError', 'parserVersion'],
   ScrapeQueue: ['jobKey', 'kind', 'contextKey', 'state', 'attempts', 'lastAttempt', 'lastError', 'unitOid', 'hallName',
     'menuDate', 'mealName', 'menuOid', 'courseOid', 'itemOid', 'itemName', 'recordKey', 'scopeKey'],
-  Labels: ['itemOid', 'fetchedAt', 'parserVersion', 'html'],
+  Labels: ['itemOid', 'fetchedAt', 'parserVersion', 'labelJson'],
   Runs: ['scopeKey', 'menuDate', 'unitOid', 'hallName', 'mealName', 'complete', 'discovered', 'nutritionOk', 'ingredientsOk',
-    'beef', 'clear', 'unknown', 'errors', 'updatedAt', 'chefStale', 'expectedJson'],
+    'beef', 'clear', 'unknown', 'errors', 'updatedAt', 'expectedJson'],
   ChefPicks: ['scopeKey', 'menuDate', 'unitOid', 'mealName', 'mode', 'model', 'title', 'itemsJson', 'totalsJson',
-    'generatedAt', 'status', 'error', 'manualAt', 'manualCountDay', 'manualCount'],
+    'generatedAt', 'status', 'error', 'forUpdatedAt', 'goalsVersion', 'failCount', 'nextTryAt', 'lastError', 'manualAt'],
   RunLog: ['at', 'level', 'message'],
 };
+
+// Every cell is stored as plain text; these fields are restored to numbers/booleans on load.
+var FIELD_TYPES_ = (function () {
+  const t = {};
+  ['caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'scrapedAt', 'attempts',
+    'lastAttempt', 'fetchedAt', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt',
+    'generatedAt', 'forUpdatedAt', 'failCount', 'nextTryAt', 'manualAt'].forEach(k => { t[k] = 'number'; });
+  t.complete = 'boolean';
+  ['menuDate', 'unitOid', 'menuOid', 'courseOid', 'itemOid', 'recordKey', 'scopeKey', 'jobKey', 'contextKey', 'goalsVersion',
+    'servingText', 'servingUnit', 'itemName'].forEach(k => { t[k] = 'string'; });
+  return t;
+})();
 
 function spreadsheet_() {
   const id = props_().getProperty('SPREADSHEET_ID');
@@ -27,10 +39,15 @@ function sheet_(name) {
   let sh = ss.getSheetByName(name);
   if (!sh) {
     sh = ss.insertSheet(name);
-    sh.getRange(1, 1, 1, SHEET_HEADERS[name].length).setValues([SHEET_HEADERS[name]]).setFontWeight('bold');
+    sh.getRange(1, 1, 1, SHEET_HEADERS[name].length).setNumberFormat('@').setValues([SHEET_HEADERS[name]]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
   return sh;
+}
+
+function cellOut_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, CONFIG.timeZone, 'yyyy-MM-dd');
+  return v;
 }
 
 function openStore_() {
@@ -39,16 +56,19 @@ function openStore_() {
       const sh = sheet_(name);
       const last = sh.getLastRow();
       if (last < 2) return [];
-      const width = sh.getLastColumn();
-      const values = sh.getRange(1, 1, last, width).getValues();
-      return tableToObjects({ headers: values[0].map(String), rows: values.slice(1) });
+      const values = sh.getRange(1, 1, last, sh.getLastColumn()).getValues();
+      const headers = values[0].map(String);
+      return tableToObjects({ headers, rows: values.slice(1).map(r => r.map(cellOut_)) }).map(o => coerceRecord(o, FIELD_TYPES_));
     },
+    // Writes header + rows first, then clears any leftover rows, so a kill mid-save never leaves the sheet empty.
     save(name, objs) {
       const sh = sheet_(name);
       const headers = SHEET_HEADERS[name];
-      const last = sh.getLastRow();
-      if (last > 1) sh.getRange(2, 1, last - 1, sh.getLastColumn()).clearContent();
-      if (objs.length) sh.getRange(2, 1, objs.length, headers.length).setValues(objectsToRows(headers, objs));
+      const oldLast = sh.getLastRow();
+      const rows = [headers].concat(objectsToRows(headers, objs));
+      sh.getRange(1, 1, rows.length, headers.length).setNumberFormat('@').setValues(rows);
+      if (sh.getLastColumn() > headers.length) sh.getRange(1, headers.length + 1, Math.max(oldLast, 1), sh.getLastColumn() - headers.length).clearContent();
+      if (oldLast > rows.length) sh.getRange(rows.length + 1, 1, oldLast - rows.length, sh.getLastColumn()).clearContent();
     },
     withLock(fn) {
       const lock = LockService.getScriptLock();

@@ -16,14 +16,15 @@ function claimable_(j, nowMs, staleMs) {
   return j.state === 'pending' || j.state === 'retry' || (j.state === 'in_progress' && nowMs - Number(j.lastAttempt || 0) > staleMs);
 }
 
-// Menu jobs first (one at a time); otherwise item jobs sharing the first claimable context.
+// Earliest menu date first. Within a date, menu jobs come first (one at a time), then item jobs
+// sharing one context.
 function claimBatch(jobs, nowMs, max, staleMs) {
   const open = jobs.filter(j => claimable_(j, nowMs, staleMs));
-  const menu = open.find(j => j.kind === 'menu');
-  let batch;
-  if (menu) batch = [menu];
-  else if (open.length) batch = open.filter(j => j.contextKey === open[0].contextKey).slice(0, max);
-  else batch = [];
+  if (!open.length) return [];
+  const date = open.reduce((m, j) => (String(j.menuDate || '') < m ? String(j.menuDate || '') : m), '\uffff');
+  const sameDay = open.filter(j => String(j.menuDate || '') === date);
+  const menu = sameDay.find(j => j.kind === 'menu');
+  const batch = menu ? [menu] : sameDay.filter(j => j.contextKey === sameDay[0].contextKey).slice(0, max);
   batch.forEach(j => { j.state = 'in_progress'; j.lastAttempt = nowMs; });
   return batch;
 }

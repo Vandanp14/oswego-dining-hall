@@ -12,9 +12,7 @@ function tableToObjects(table) {
     const o = {};
     table.headers.forEach((h, i) => {
       let v = row[i];
-      if (v === '' || v === undefined) v = null;
-      else if (typeof v === 'string' && v.charAt(0) === "'") v = v.slice(1);
-      o[h] = v;
+      o[h] = v === '' || v === undefined ? null : v;
     });
     return o;
   });
@@ -46,4 +44,17 @@ function markRemoved(objs, scopeKey, presentKeys) {
 
 function pruneBefore(objs, isoDate) {
   return objs.filter(o => !o.menuDate || String(o.menuDate) >= isoDate);
+}
+
+// Sheets cells are stored as plain text; restore declared types. Unknown fields pass through.
+function coerceRecord(o, types) {
+  Object.keys(types).forEach(k => {
+    if (!(k in o)) return;
+    const v = o[k];
+    if (v === null || v === undefined || v === '') { o[k] = null; return; }
+    if (types[k] === 'number') { const n = Number(v); o[k] = isFinite(n) ? n : null; }
+    else if (types[k] === 'boolean') o[k] = v === true || String(v).toLowerCase() === 'true';
+    else o[k] = String(v);
+  });
+  return o;
 }

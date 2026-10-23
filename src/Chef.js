@@ -1,23 +1,40 @@
 // Chef generation: rank → choose mode → Gemini → validate → store in ChefPicks.
+// A plate is current when it was made for the run's latest update and the current goals version.
+// Failures keep the last good plate and back off: 15 min, doubling, capped at 6 h.
+
+const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 
 function goalsFrom_(store) {
   try { return Object.assign({}, CONFIG.goals, JSON.parse(store.getProp('GOALS') || '{}')); } catch (e) { return Object.assign({}, CONFIG.goals); }
 }
 
+function goalsVersion_(store) { return String(store.getProp('GOALS_VERSION') || '0'); }
+
 function liveRows_(store, scopeKey) {
   return store.load('MenuData').filter(r => r.scopeKey === scopeKey && r.status !== 'removed');
 }
 
+function chefDue_(store, nowMs) {
+  const picks = {};
+  store.load('ChefPicks').forEach(p => { picks[p.scopeKey] = p; });
+  const gv = goalsVersion_(store);
+  return store.load('Runs').filter(r => {
+    if (r.complete !== true) return false;
+    const p = picks[r.scopeKey];
+    if (!p) return true;
+    if (Number(p.nextTryAt || 0) > nowMs) return false;
+    return String(p.forUpdatedAt) !== String(r.updatedAt) || String(p.goalsVersion) !== gv;
+  });
+}
+
 function generateChef_(store, scopeKey, deps) {
   const cfg = CONFIG.chef;
-  const rows = liveRows_(store, scopeKey).filter(r => r.status === 'ok');
   const goals = goalsFrom_(store);
-  const ranked = rankItems(rows, goals);
+  const ranked = rankItems(liveRows_(store, scopeKey).filter(r => r.status === 'ok'), goals);
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
-  const runs = store.load('Runs');
-  const run = runs.find(r => r.scopeKey === scopeKey) || {};
-  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', generatedAt: deps.nowMs, status: 'ok', error: '' };
+  const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
+  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', status: 'ok', error: '' };
 
   if (mode === 'none') {
     rec.status = 'empty';
@@ -26,28 +43,38 @@ function generateChef_(store, scopeKey, deps) {
       const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, eligible: ranked, goals, cfg });
       const byId = {};
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
-      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels);
+      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg).ok);
       const v = validateChefOutput(out.text, byId, cfg);
-      if (!v.ok) throw new Error('Chef output had no valid menu items');
       Object.assign(rec, { model: out.model, title: v.title, itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals) });
     } catch (e) {
       Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200) });
     }
   }
-  const picks = store.load('ChefPicks');
-  const prev = picks.find(p => p.scopeKey === scopeKey) || {};
-  upsertRecords(picks, [Object.assign({ manualAt: prev.manualAt || 0, manualCountDay: prev.manualCountDay || '', manualCount: prev.manualCount || 0 }, rec)], 'scopeKey');
-  store.save('ChefPicks', picks);
-  if (run.scopeKey && rec.status !== 'error') { run.chefStale = false; store.save('Runs', runs); }
+
+  store.withLock(() => {
+    const picks = store.load('ChefPicks');
+    const prev = picks.find(p => p.scopeKey === scopeKey);
+    let row;
+    if (rec.status === 'error') {
+      const fails = Number((prev && prev.failCount) || 0) + 1;
+      const backoff = { failCount: fails, nextTryAt: deps.nowMs + Math.min(6 * 3600 * 1000, CHEF_BACKOFF_MS_ * Math.pow(2, fails - 1)), lastError: rec.error };
+      row = prev && prev.status === 'ok' ? Object.assign({}, prev, backoff) : Object.assign({}, rec, backoff, { generatedAt: deps.nowMs });
+    } else {
+      row = Object.assign({}, rec, { generatedAt: deps.nowMs, forUpdatedAt: run.updatedAt, goalsVersion: goalsVersion_(store), failCount: 0, nextTryAt: 0, lastError: '' });
+    }
+    if (deps.manual) row.manualAt = deps.nowMs;
+    else if (prev && prev.manualAt) row.manualAt = prev.manualAt;
+    upsertRecords(picks, [row], 'scopeKey');
+    store.save('ChefPicks', picks);
+  });
   return rec;
 }
 
-// Automatic generation for complete meals whose chef pick is missing or stale, spaced minGapMs apart.
+// Automatic generation for due meals, spaced minGapMs apart, inside the time budget.
 function chefTick_(store, deps, clock, budgetMs, sleepFn) {
   const start = clock.now();
-  const due = store.load('Runs').filter(r => r.complete === true && r.chefStale !== false);
   let n = 0;
-  for (const run of due) {
+  for (const run of chefDue_(store, start)) {
     if (clock.now() - start > budgetMs) break;
     if (n > 0 && sleepFn) sleepFn(CONFIG.chef.minGapMs);
     generateChef_(store, run.scopeKey, Object.assign({}, deps, { nowMs: clock.now() }));

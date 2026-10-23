@@ -65,3 +65,19 @@ test('selectMenu with an item panel returns items directly', () => {
   assert.strictEqual(m.kind, 'items');
   assert.strictEqual(m.items.length, 61);
 });
+
+test('a course without an item panel is empty, not an error', () => {
+  const http = fakeHttp(Object.assign({}, base, { '/Menu/SelectCourse?oid=9': { code: 200, headers: {}, body: panels('itemPanel', '') } }));
+  const c = g.createNnClient(http);
+  c.start();
+  assert.strictEqual(c.selectCourse('9').length, 0);
+});
+
+test('a menu with neither panel is an empty item list', () => {
+  const http = fakeHttp(Object.assign({}, base, { '/Menu/SelectMenu?menuOid=7': { code: 200, headers: {}, body: panels('itemPanel', '') } }));
+  const c = g.createNnClient(http);
+  c.start();
+  const m = c.selectMenu('7');
+  assert.strictEqual(m.kind, 'items');
+  assert.strictEqual(m.items.length, 0);
+});
