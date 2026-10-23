@@ -29,12 +29,46 @@ flowchart LR
 
 The app refreshes menus each day. Its service day changes at 3:00 a.m. Eastern Time. The phone keeps today’s last menu in browser storage so the app opens instantly, then refreshes it in the background.
 
-## Development
+## Project layout
 
-- Requires Node.js 22 for local tests.
-- Run `npm test` to run the test suite.
-- The backend runs on Google Apps Script, Google Sheets, and Gemini. The front end is one static page, `web/index.html`, with no build step.
-- `src/Index.html` is generated from `web/index.html` so the old Apps Script link shows the same UI. Run `npm run sync:gas` after changing the page, then `clasp push` and `clasp deploy -i <deployment id>`.
-- Deploy the page with `vercel deploy --prod` (Vercel serves `web/`; see `vercel.json`).
-- `npm run preview` builds `tests/ui/preview.html`, the page wired to fixture data, for local checks.
+| Path | What it is |
+|---|---|
+| `web/` | The phone app Vercel serves: `index.html` (one static page, no build step), `manifest.webmanifest`, `icons/` |
+| `src/` | Apps Script backend (scraper, ranking, Chef, JSON API in `Api.js`) pushed with clasp |
+| `src/Index.html` | **Generated** from `web/index.html` by `npm run sync:gas` so the old Apps Script link shows the same UI. Don’t edit it by hand. |
+| `scripts/` | `sync-gas-ui.js` (generates `src/Index.html`), `make-icons.py` (app icons) |
+| `tests/` | `node:test` suite; `tests/ui/build-preview.js` builds a local preview with fixture data |
+| `vercel.json`, `.vercelignore` | Vercel serves only `web/` |
+
+## Branches and deployment
+
+**`main` is the live app.** Never commit to it directly. Work on a branch, open a pull request, and merge when tests pass:
+
+```bash
+git checkout main && git pull
+git checkout -b feat/short-name        # or fix/…, docs/…
+# …change, then:
+npm test && npm run sync:gas
+git push -u origin feat/short-name     # open a PR into main
+```
+
+Merging into `main` deploys:
+
+- **Vercel** builds `web/` and updates https://oswego-dining.vercel.app automatically. Other branches get preview URLs.
+- **Apps Script** is pushed and the existing web-app deployment updated by `.github/workflows/deploy-apps-script.yml` when `src/` changes. It needs the `CLASPRC_JSON` repository secret; without it the job skips with a notice and you deploy by hand:
+  ```bash
+  npm run sync:gas && clasp push -f
+  clasp deploy -i AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw
+  ```
+  Always update that deployment id. A new deployment would change the backend URL the page calls.
+
+Pull requests run `npm test` in GitHub Actions (`.github/workflows/ci.yml`).
+
+## Local development
+
+- Requires Node.js 22. Run `npm test` for the suite.
+- After changing `web/index.html`, run `npm run sync:gas`; a test fails if `src/Index.html` is out of date.
+- `npm run preview` builds `tests/ui/preview.html`, the page wired to fixture data. Serve the repo root (for example `python3 -m http.server`) and open it at phone width.
+- The page talks to Apps Script through the `<script id="net">` block in `web/index.html`: `google.script.run` when served by Apps Script, `fetch` to the `/exec` JSON API on Vercel (`GET ?action=` for reads, `POST` text/plain for writes).
 - Store the Gemini key in Apps Script Script Properties as `GEMINI_API_KEY`. Keep it out of source code and browser code.
+- Agent instructions live in `AGENTS.md` (and `CLAUDE.md` for Claude Code).
