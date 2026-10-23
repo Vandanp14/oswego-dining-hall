@@ -104,3 +104,19 @@ test('runs row records coverage counts', () => {
   assert.strictEqual(run.nutritionOk, 4);
   assert.strictEqual(run.chefStale, true);
 });
+
+test('pruneStore_ drops data older than the cutoff across tables', () => {
+  const store = memStore({
+    MenuData: [{ recordKey: 'a', menuDate: '2026-10-18' }, { recordKey: 'b', menuDate: '2026-10-19' }],
+    Runs: [{ scopeKey: '2026-10-18|1|Lunch', menuDate: '2026-10-18' }, { scopeKey: '2026-10-20|1|Lunch', menuDate: '2026-10-20' }],
+    ChefPicks: [{ scopeKey: 'x', menuDate: '2026-10-17' }],
+    ScrapeQueue: [{ jobKey: 'j', state: 'done', menuDate: '2026-10-10' }, { jobKey: 'k', state: 'pending', menuDate: '2026-10-10' }],
+    Labels: [{ itemOid: '1', fetchedAt: 0 }, { itemOid: '2', fetchedAt: 9e12 }],
+  });
+  g.pruneStore_(store, '2026-10-19', 1e12);
+  assert.deepStrictEqual(store.tables.MenuData.map(r => r.recordKey), ['b']);
+  assert.strictEqual(store.tables.Runs.length, 1);
+  assert.strictEqual(store.tables.ChefPicks.length, 0);
+  assert.deepStrictEqual(store.tables.ScrapeQueue.map(j => j.jobKey), ['k']);
+  assert.deepStrictEqual(store.tables.Labels.map(l => l.itemOid), ['2']);
+});

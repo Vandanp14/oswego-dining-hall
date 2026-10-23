@@ -207,3 +207,12 @@ function workQueue_(store, client, clock, budgetMs, opts) {
   const remaining = store.load('ScrapeQueue').filter(j => j.state !== 'done' && j.state !== 'permanent_error').length;
   return { processed, remaining, mealsCompleted };
 }
+
+// Drops menu data dated before cutoffISO, finished jobs for old dates, and labels older than labelCutoffMs.
+function pruneStore_(store, cutoffISO, labelCutoffMs) {
+  store.withLock(() => {
+    ['MenuData', 'Runs', 'ChefPicks'].forEach(t => store.save(t, pruneBefore(store.load(t), cutoffISO)));
+    store.save('ScrapeQueue', store.load('ScrapeQueue').filter(j => !(j.menuDate < cutoffISO && (j.state === 'done' || j.state === 'permanent_error'))));
+    store.save('Labels', store.load('Labels').filter(l => Number(l.fetchedAt) >= labelCutoffMs));
+  });
+}

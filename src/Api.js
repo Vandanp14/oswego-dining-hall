@@ -99,7 +99,7 @@ function doGet(e) {
     .setTitle('Food Advisor')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   const fav = props_().getProperty('FAVICON_URL');
-  if (fav) out.setFaviconUrl(fav);
+  if (fav) { try { out.setFaviconUrl(fav); } catch (err) { console.log('favicon rejected: ' + err.message); } }
   return out;
 }
 

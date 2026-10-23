@@ -1,0 +1,104 @@
+// Setup, triggers and scheduled work. Editor-only functions check the owner; trigger handlers check
+// that the call came from one of this project's triggers, because anonymous web-app visitors can call
+// any public function through google.script.run.
+
+function requireOwner_() {
+  const active = Session.getActiveUser().getEmail();
+  if (!active || active !== Session.getEffectiveUser().getEmail()) throw new Error('Owner only');
+}
+
+function requireTrigger_(e) {
+  const ok = e && e.triggerUid && ScriptApp.getProjectTriggers().some(t => t.getUniqueId() === String(e.triggerUid));
+  if (!ok) throw new Error('Trigger only');
+}
+
+const HANDLERS_ = ['startDailySync', 'firstSync', 'worker', 'runDaily', 'continueBatch'];
+
+function deleteTriggers_() {
+  ScriptApp.getProjectTriggers().filter(t => HANDLERS_.indexOf(t.getHandlerFunction()) !== -1).forEach(t => ScriptApp.deleteTrigger(t));
+}
+
+// Idempotent: reuses SPREADSHEET_ID, backs up the prototype MenuData sheet, creates missing sheets.
+function setup() {
+  requireOwner_();
+  const props = props_();
+  let id = props.getProperty('SPREADSHEET_ID');
+  if (!id) {
+    id = SpreadsheetApp.create('Oswego Food Advisor Data').getId();
+    props.setProperty('SPREADSHEET_ID', id);
+  }
+  const ss = SpreadsheetApp.openById(id);
+  const old = ss.getSheetByName('MenuData');
+  if (old && String(old.getRange(1, 1).getValue()) !== 'recordKey') {
+    const backup = ss.getSheetByName('MenuData_v1_backup');
+    if (backup) ss.deleteSheet(old); else old.setName('MenuData_v1_backup');
+  }
+  const oldLog = ss.getSheetByName('RunLog');
+  if (oldLog && String(oldLog.getRange(1, 1).getValue()) !== 'at') oldLog.setName('RunLog_v1_backup');
+  Object.keys(SHEET_HEADERS).forEach(sheet_);
+  deleteTriggers_();
+  if (!props.getProperty('FAVICON_URL')) {
+    const file = DriveApp.createFile(Utilities.newBlob(Utilities.base64Decode(FAVICON_PNG_B64_), 'image/png', 'food-advisor-favicon.png'));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    props.setProperty('FAVICON_URL', 'https://drive.google.com/uc?export=view&id=' + file.getId() + '&format=png');
+  }
+  console.log('Setup done. Sheet: ' + ss.getUrl() + '. GEMINI_API_KEY set: ' + !!props.getProperty('GEMINI_API_KEY'));
+}
+
+function enableDailySync() {
+  requireOwner_();
+  deleteTriggers_();
+  ScriptApp.newTrigger('startDailySync').timeBased().atHour(4).nearMinute(0).everyDays(1).inTimezone(CONFIG.timeZone).create();
+  ScriptApp.newTrigger('worker').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('firstSync').timeBased().after(60 * 1000).create();
+  console.log('Daily sync at 04:00 ET, worker every 5 min. First sync starts in about a minute.');
+}
+
+function disableSync() {
+  requireOwner_();
+  deleteTriggers_();
+  console.log('All sync triggers removed.');
+}
+
+function startDailySync(e) {
+  requireTrigger_(e);
+  dailySync_();
+}
+
+// One-off kick created by enableDailySync; removes its own trigger after running.
+function firstSync(e) {
+  requireTrigger_(e);
+  ScriptApp.getProjectTriggers().filter(t => t.getUniqueId() === String(e.triggerUid)).forEach(t => ScriptApp.deleteTrigger(t));
+  dailySync_();
+}
+
+function dailySync_() {
+  const now = nyNow_();
+  const store = openStore_();
+  const today = serviceDate(now.iso, now.minutes);
+  const n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms);
+  pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000);
+  logRun_('info', 'Daily sync queued ' + n + ' menus from ' + today);
+}
+
+function worker(e) {
+  requireTrigger_(e);
+  const started = Date.now();
+  const clock = { now: () => Date.now() };
+  const store = openStore_();
+  try {
+    const r = workQueue_(store, createNnClient(gasHttp_), clock, 3.5 * 60 * 1000);
+    if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
+  } catch (err) {
+    logRun_('error', 'Worker scrape: ' + err.message);
+  }
+  const key = props_().getProperty('GEMINI_API_KEY');
+  if (!key) return;
+  const left = CONFIG.workBudgetMs + 60000 - (Date.now() - started);
+  try {
+    const n = chefTick_(store, { httpFn: gasHttp_, apiKey: key }, clock, Math.max(0, left - 30000), ms => Utilities.sleep(ms));
+    if (n) logRun_('info', 'Chef generated ' + n + ' meals');
+  } catch (err) {
+    logRun_('error', 'Worker chef: ' + err.message);
+  }
+}
