@@ -4,11 +4,10 @@
 
 const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 
-function goalsFrom_(store) {
-  try { return Object.assign({}, CONFIG.goals, JSON.parse(store.getProp('GOALS') || '{}')); } catch (e) { return Object.assign({}, CONFIG.goals); }
-}
+// Everyone gets the owner's defaults; the old GOALS/GOALS_VERSION properties are ignored.
+function goalsFrom_(store) { return Object.assign({}, CONFIG.goals); }
 
-function goalsVersion_(store) { return String(store.getProp('GOALS_VERSION') || '0'); }
+function goalsVersion_(store) { return 'defaults'; }
 
 function liveRows_(store, scopeKey) {
   return store.load('MenuData').filter(r => r.scopeKey === scopeKey && r.status !== 'removed');
