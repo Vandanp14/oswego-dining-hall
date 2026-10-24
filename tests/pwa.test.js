@@ -60,3 +60,34 @@ test('vercel serves web/ as static files', () => {
   assert.strictEqual(v.outputDirectory, 'web');
   assert.strictEqual(v.framework, null);
 });
+
+const crypto = require('crypto');
+const swText = () => read('sw.js').toString();
+
+test('sw VERSION matches the current index.html', () => {
+  const want = crypto.createHash('sha256').update(page).digest('hex').slice(0, 12);
+  assert.ok(swText().startsWith("const VERSION = '" + want + "';"), 'run npm run sync:gas');
+});
+
+test('sw precaches the shell: page, manifest and every icon', () => {
+  const sw = swText();
+  const m = JSON.parse(read('manifest.webmanifest'));
+  ["'/'", "'/manifest.webmanifest'", "'/icons/icon-180.png'"].concat(m.icons.map(i => "'" + i.src + "'"))
+    .forEach(p => assert.ok(sw.includes(p), 'precache ' + p));
+});
+
+test('sw never intercepts the data proxy and never skips waiting', () => {
+  const sw = swText();
+  assert.ok(sw.includes("'/api/'"));
+  assert.ok(!sw.includes('skipWaiting'));
+});
+
+test('page registers the worker only outside Apps Script', () => {
+  assert.ok(/!window\.__BOOT[\s\S]{0,200}serviceWorker[\s\S]{0,300}updateViaCache:\s*'all'/.test(page));
+});
+
+test('stampSw rewrites only the version line', () => {
+  const { stampSw } = require('../scripts/sync-gas-ui.js');
+  const want = crypto.createHash('sha256').update('abc').digest('hex').slice(0, 12);
+  assert.strictEqual(stampSw("const VERSION = 'x';\nrest", 'abc'), "const VERSION = '" + want + "';\nrest");
+});
