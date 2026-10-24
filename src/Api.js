@@ -72,24 +72,6 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   };
 }
 
-function apiSavePrioritiesImpl_(store, goals) {
-  const out = {};
-  Object.keys(CONFIG.goals).forEach(k => {
-    const v = Number(goals && goals[k]);
-    if (!isFinite(v) || v <= 0 || v > CONFIG.goalLimits[k]) throw new Error('Invalid ' + k);
-    out[k] = Math.round(v);
-  });
-  // Still validated so old pages get the same errors, but goals are shared defaults now.
-  return Object.assign({}, CONFIG.goals);
-}
-
-function apiSetHallImpl_(store, unitOid) {
-  const u = String(unitOid);
-  if (!CONFIG.units.some(x => x.unitOid === u)) throw new Error('Unknown hall');
-  // The hall is remembered on each phone; the server keeps no per-user state.
-  return u;
-}
-
 // The meal that is on now, or the next one; before the rollover the night is still yesterday's service day.
 function pickMeal_(meals, minutes, mealEnds, rollover) {
   if (!meals || !meals.length) return null;
@@ -115,9 +97,6 @@ var API_ACTIONS_ = {
   meal: (d, u, m) => apiMeal(d, u, m),
   ingredients: (d, u, m) => apiIngredients(d, u, m),
   day: d => apiDay(d),
-  setHall: u => apiSetHall(u),
-  savePriorities: goals => apiSavePriorities(goals),
-  redoChef: (d, u, m) => apiRedoChef(d, u, m),
 };
 
 // Never throws: the page always gets {ok:true,data} or {ok:false,error}.
@@ -183,7 +162,3 @@ function apiStart() { return apiStartImpl_(cachedBoot_(), fastMeal_); }
 function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
 function apiDay(menuDate) { return fastDay_(String(menuDate)); }
 function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(String(menuDate), String(unitOid), String(mealName)); }
-function apiSetHall(unitOid) { return apiSetHallImpl_(openStore_(), unitOid); }
-function apiSavePriorities(goals) { return { goals: apiSavePrioritiesImpl_(openStore_(), goals) }; }
-// Redo no longer calls Gemini; Chef plans on the timer. Old pages get the current plate back.
-function apiRedoChef(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }

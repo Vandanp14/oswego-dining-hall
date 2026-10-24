@@ -178,22 +178,6 @@ test('goals ignore the GOALS property and always use defaults', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(g.goalsFrom_(s))), JSON.parse(JSON.stringify(g.CONFIG.goals)));
 });
 
-test('savePriorities validates but never writes', () => {
-  const s = memStore({});
-  const out = g.apiSavePrioritiesImpl_(s, { calories: 1500, protein: 150, netCarbs: 40, fat: 60 });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(out)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
-  assert.strictEqual(s.getProp('GOALS'), null);
-  assert.strictEqual(s.getProp('GOALS_VERSION'), null);
-  assert.throws(() => g.apiSavePrioritiesImpl_(s, { calories: -1, protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
-});
-
-test('setHall validates but never writes LAST_UNIT', () => {
-  const s = memStore({});
-  assert.strictEqual(g.apiSetHallImpl_(s, '2'), '2');
-  assert.strictEqual(s.getProp('LAST_UNIT'), null);
-  assert.throws(() => g.apiSetHallImpl_(s, '99'), /Unknown hall/);
-});
-
 test('chefDue_ ignores a stale GOALS_VERSION property', () => {
   const s = seeded();
   s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
