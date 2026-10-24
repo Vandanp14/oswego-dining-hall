@@ -80,7 +80,8 @@ test('good upstream body passes through unchanged with cache headers', async () 
   assert.strictEqual(r.headers['cdn-cache-control'], 's-maxage=300, stale-while-revalidate=3600');
 });
 
-test('proxy targets the same Apps Script deployment as the page', () => {
-  const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'index.html'), 'utf8');
-  assert.ok(page.includes(proxy.EXEC_URL));
+test('proxy targets the one Apps Script deployment the project updates', () => {
+  const agents = require('fs').readFileSync(require('path').join(__dirname, '..', 'AGENTS.md'), 'utf8');
+  const id = proxy.EXEC_URL.match(/\/s\/([^/]+)\/exec$/)[1];
+  assert.ok(agents.includes('clasp deploy -i ' + id));
 });

@@ -165,33 +165,32 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 </nav>
 <script>window.__BOOT = null;</script>
 <script id="net">
-// Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it calls the /exec JSON API.
+// Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it reads
+// through the cached /api/read proxy. Everything is a read: goals are shared defaults.
 (function (w) {
   'use strict';
-  var API_URL = 'https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec';
-  var READS = { start: 'start', apiBootstrap: 'bootstrap', apiMeal: 'meal', apiIngredients: 'ingredients' };
-  var WRITES = { apiSetHall: 'setHall', apiSavePriorities: 'savePriorities', apiRedoChef: 'redoChef' };
+  var READ_URL = '/api/read';
+  var READS = { apiDay: 'day', apiIngredients: 'ingredients' };
   var PREFIX = 'fa1:';
 
   function viaGas(fn, args) {
     return new Promise(function (resolve, reject) {
       var r = w.google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e && e.message ? e : new Error(String(e))); });
-      r[fn === 'start' ? 'apiStart' : fn].apply(r, args);
+      r[fn].apply(r, args);
     });
   }
 
   // Weak campus Wi-Fi can hang a request for minutes; give up and say so instead.
-  // Chef redo calls Gemini, falling back through several models, and often runs 20-30 s.
+  // A day file built from a cold cache takes one ~10 s sheet read, so it gets longer.
   var TIMEOUT_MS = 15000;
-  var SLOW_MS = { apiRedoChef: 90000 };
+  var SLOW_MS = { apiDay: 30000 };
 
   function viaFetch(fn, args) {
     var req, ctl = w.AbortController ? new w.AbortController() : null;
     var timer = ctl ? w.setTimeout(function () { ctl.abort(); }, SLOW_MS[fn] || TIMEOUT_MS) : null;
     var init = ctl ? { signal: ctl.signal } : {};
-    if (READS[fn]) req = w.fetch(API_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)), init);
-    else if (WRITES[fn]) req = w.fetch(API_URL, Object.assign(init, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: WRITES[fn], args: args }) }));
-    else return Promise.reject(new Error('Unknown action'));
+    if (!READS[fn]) { if (timer) w.clearTimeout(timer); return Promise.reject(new Error('Unknown action')); }
+    req = w.fetch(READ_URL + '?action=' + READS[fn] + '&args=' + encodeURIComponent(JSON.stringify(args)), init);
     var done = function () { if (timer) w.clearTimeout(timer); };
     return req.then(function (res) { return res.text(); }).then(function (text) { done(); return text; }, function () { done(); throw new Error('No connection'); }).then(function (text) {
       var j;
@@ -204,6 +203,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
+    if (!READS[fn]) return Promise.reject(new Error('Unknown action'));
     return w.google && w.google.script && w.google.script.run ? viaGas(fn, args) : viaFetch(fn, args);
   }
 
@@ -228,11 +228,34 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function lastHall() { return cacheGet('hall'); }
   function rememberHall(unit) { cacheSet('hall', unit); }
 
-  function freshStart(cached, nowMs) {
-    return cached && cached.boot && cached.boot.serviceDate === serviceDateNY(nowMs) ? cached : null;
+  // One file per service date. A complete file is trusted for 4 h, a half-built one for 15 min,
+  // and a file for another date is never shown as today.
+  var FRESH_MS = 4 * 3600 * 1000;
+  var PARTIAL_MS = 15 * 60 * 1000;
+  function savedDay(date) {
+    var s = cacheGet('day:' + date);
+    return s && s.file && typeof s.fetchedAt === 'number' ? s : null;
+  }
+  function saveDay(file, nowMs) {
+    var today = serviceDateNY(nowMs);
+    try {
+      var old = [];
+      for (var i = 0; i < w.localStorage.length; i++) {
+        var k = w.localStorage.key(i);
+        if (k && k.indexOf(PREFIX + 'day:') === 0 && k.slice(PREFIX.length + 4) < today) old.push(k);
+      }
+      old.forEach(function (k) { w.localStorage.removeItem(k); });
+    } catch (e) { /* storage unavailable: nothing to prune */ }
+    cacheSet('day:' + file.serviceDate, { fetchedAt: nowMs, file: file });
+  }
+  function dayState(saved, nowMs, date) {
+    if (!saved || !saved.file || saved.file.serviceDate !== date) return 'none';
+    var age = nowMs - saved.fetchedAt;
+    return age < (saved.file.complete === true ? FRESH_MS : PARTIAL_MS) ? 'fresh' : 'stale';
   }
 
-  w.Net = { API_URL: API_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, freshStart: freshStart, lastHall: lastHall, rememberHall: rememberHall };
+  w.Net = { READ_URL: READ_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
+    savedDay: savedDay, saveDay: saveDay, dayState: dayState };
 })(window);
 </script>
 <script>
