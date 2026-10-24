@@ -14,7 +14,8 @@
 A phone web app that ranks SUNY Oswego dining-hall menu items for the user's nutrition goals.
 
 - `web/index.html`: the whole front end (static, no build). Served by Vercel.
-- `src/*.js`: Google Apps Script backend (NetNutrition scraper, Sheets storage, ranking, Gemini "Chef"). `src/Api.js` holds the JSON API: `GET /exec?action=start|bootstrap|meal|ingredients&args=[…]` and `POST` (text/plain JSON `{action,args}`) for `setHall|savePriorities|redoChef`. Responses are `{ok:true,data}` or `{ok:false,error}`.
+- `src/*.js`: Google Apps Script backend (NetNutrition scraper, Sheets storage, ranking, Gemini "Chef"). `src/Api.js` holds the read-only JSON API: `GET /exec?action=day|ingredients|start|bootstrap|meal&args=[…]`. The page uses only `day` (every hall and meal for one service date) and `ingredients`, through `api/read.js`, a Vercel Function that CDN-caches them. There are no write actions: everyone gets the default goals. Responses are `{ok:true,data}` or `{ok:false,error}`.
+- `web/sw.js`: service worker for the app shell. `npm run sync:gas` stamps its `VERSION`; commit it with `web/index.html`.
 - `src/Index.html` is **generated** from `web/index.html` by `npm run sync:gas`. Never edit it by hand. `tests/ui-sync.test.js` fails if it drifts.
 
 ## Working rules
@@ -36,6 +37,6 @@ Light-only, iOS-native look. Don't reintroduce the old dark green "Vandan UI" th
 
 ## Product rules (from the owner)
 
-- Beef and unverified-ingredient items stay out of Picks and Chef but remain visible in All Foods.
+- Beef and unverified-ingredient items stay out of Picks and Chef but remain visible in the Menu tab.
 - Default goals: 1,400 kcal, 160 g protein, 50 g net carbs, 62 g fat. Net carbs = total carbs − fiber.
 - Service day rolls over at 3:00 a.m. America/New_York.

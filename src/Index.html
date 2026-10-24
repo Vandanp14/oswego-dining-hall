@@ -259,7 +259,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return age < (saved.file.complete === true ? FRESH_MS : PARTIAL_MS) ? 'fresh' : 'stale';
   }
 
-  w.Net = { READ_URL: READ_URL, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
+  function isToday(date, nowMs) { return date === serviceDateNY(nowMs); }
+
+  w.Net = { READ_URL: READ_URL, isToday: isToday, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
 })(window);
 </script>
@@ -303,7 +305,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   'use strict';
   // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
   var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
-    days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [] };
+    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -570,16 +572,22 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function loadDay(date) {
     if (S.loadingDay[date]) return;
     S.loadingDay[date] = true;
+    var gen = S.gen;
     call('apiDay', date).then(function (f) {
       S.loadingDay[date] = false;
+      if (gen !== S.gen) return; // a reply from before a rollover reset
       if (!f || f.serviceDate !== date) throw new Error('Server unavailable');
       Net.saveDay(f, Date.now());
       S.days[date] = f; S.dayErr[date] = null;
       Object.keys(S.meals).forEach(function (k) { if (k.indexOf(date + '|') === 0) delete S.meals[k]; });
-      if (date === S.date || !S.boot) { S.boot = bootFrom(f); S.date = f.serviceDate; }
+      // Only the current service day's file drives the page; a late reply for yesterday never becomes today.
+      if (Net.isToday(date, Date.now()) && (date === S.date || !S.boot)) { S.boot = bootFrom(f); S.date = f.serviceDate; }
+      if (!S.boot) return;
       if (!S.started) start(); else render();
     }).catch(function (e) {
-      S.loadingDay[date] = false; S.dayErr[date] = e;
+      S.loadingDay[date] = false;
+      if (gen !== S.gen) return;
+      S.dayErr[date] = e;
       if (S.days[date]) { toast('Couldn’t refresh. Showing saved menu.'); return; }
       if (!S.boot) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); return; }
       render();
@@ -696,7 +704,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!S.boot) return;
     S.checked = {}; S.dayErr = {};
     if (Net.serviceDateNY(Date.now()) !== S.date) {
-      S.days = {}; S.meals = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.boot = null; S.started = false;
+      S.gen++; S.days = {}; S.meals = {}; S.loadingDay = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.boot = null; S.started = false;
       boot();
     } else if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) {
       S.meal = null; setUnit(S.unit);

@@ -2,14 +2,21 @@
 // so Apps Script sees about one request per URL however many phones ask. Reads only: writes never pass.
 
 const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec';
-const ACTIONS = ['day', 'ingredients'];
+
+// Exactly the argument shapes the page sends, so junk can't mint new CDN cache keys that each cost an Apps Script run.
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SHAPES = {
+  day: a => a.length === 1 && DATE.test(a[0]),
+  ingredients: a => a.length === 3 && DATE.test(a[0]) && /^\d{1,3}$/.test(a[1]) && /^[A-Za-z][A-Za-z &'-]{0,29}$/.test(a[2]),
+};
 
 function upstreamUrl(query) {
   const q = query || {};
-  if (ACTIONS.indexOf(q.action) === -1) return null;
+  if (!Object.prototype.hasOwnProperty.call(SHAPES, q.action)) return null;
+  if (Object.keys(q).some(k => k !== 'action' && k !== 'args')) return null;
   let args;
   try { args = JSON.parse(q.args); } catch (e) { return null; }
-  if (!Array.isArray(args) || args.length > 3 || !args.every(a => typeof a === 'string' && a.length <= 40)) return null;
+  if (!Array.isArray(args) || !args.every(a => typeof a === 'string') || !SHAPES[q.action](args)) return null;
   return EXEC_URL + '?action=' + q.action + '&args=' + encodeURIComponent(JSON.stringify(args));
 }
 

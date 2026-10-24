@@ -188,3 +188,10 @@ test('phone remembers the last hall', () => {
   Net.rememberHall('2');
   assert.strictEqual(Net.lastHall(), '2');
 });
+
+test('only a file for the current service day may become the boot file', () => {
+  const { Net } = load();
+  const at0305 = Date.UTC(2026, 9, 23, 7, 5);
+  assert.strictEqual(Net.isToday('2026-10-22', at0305), false);
+  assert.strictEqual(Net.isToday('2026-10-23', at0305), true);
+});

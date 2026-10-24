@@ -85,3 +85,15 @@ test('proxy targets the one Apps Script deployment the project updates', () => {
   const id = proxy.EXEC_URL.match(/\/s\/([^/]+)\/exec$/)[1];
   assert.ok(agents.includes('clasp deploy -i ' + id));
 });
+
+test('day needs exactly one YYYY-MM-DD; ingredients needs date, numeric hall and a meal name', () => {
+  for (const q of [{ action: 'day', args: '["x"]' }, { action: 'day', args: '["2026-10-23 "]' }, { action: 'day', args: '[]' },
+    { action: 'day', args: '["2026-10-23","x"]' }, { action: 'ingredients', args: '["2026-10-23","x","Dinner"]' },
+    { action: 'ingredients', args: '["2026-10-23","1","<script>"]' }, { action: 'ingredients', args: '["2026-10-23","1"]' }])
+    assert.strictEqual(proxy.upstreamUrl(q), null, JSON.stringify(q));
+  assert.ok(proxy.upstreamUrl({ action: 'ingredients', args: '["2026-10-23","2","Late Night"]' }));
+});
+
+test('extra query keys are rejected so the CDN cache cannot be bypassed', () => {
+  assert.strictEqual(proxy.upstreamUrl({ action: 'day', args: '["2026-10-23"]', _: '123' }), null);
+});
