@@ -18,6 +18,7 @@
 :root{
   --bg:#F2F2F7;--card:#FFFFFF;--text:#111114;--text2:#3C3C43;--muted:#6B6B73;--sep:#D1D1D6;--seg:#E3E3E8;--fill:#E3E3E8;--press:#E5E5EA;
   --accent:#087A75;--accent-soft:#E0F3F1;--accent-strong:#076D68;
+  --stick:calc(env(safe-area-inset-top) + 54px);
   --beef:#D70015;--beef-soft:#FFE5E7;--unk:#6B6B73;--unk-soft:#EEEEF0;
   --bar:rgba(249,249,251,.8);--hair:rgba(60,60,67,.29);--chev:#C7C7CC;
   --r:12px;
@@ -122,6 +123,11 @@ nav button.on .o{display:none}nav button.on .f{display:block}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;border:0;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238E8E93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/11px;color:var(--text);font:15px var(--font);-webkit-appearance:none;appearance:none}
 .count{font-size:13px;color:var(--muted);margin:2px 4px 8px;text-transform:uppercase;letter-spacing:.02em}
+.day-seg{margin-bottom:10px}
+.stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
+.stations .chip{min-height:44px;border-radius:22px}
+.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;scroll-margin-top:calc(var(--stick) + 60px)}
+.more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;min-height:48px;position:relative}.field+.field::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .field label{font-size:16px}.field .unit{font-size:13px;color:var(--muted);margin-left:6px}
 .stp{display:flex;align-items:center;gap:10px}
@@ -259,12 +265,47 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
 })(window);
 </script>
+<script id="menu">
+// Menu tab helpers (pure): group a meal's items by station in the dining hall's order.
+(function (w) {
+  'use strict';
+  var CAP = 5;
+  function station(it) { return it.categoryName || it.courseName || 'Other'; }
+  function byProtein(a, b) {
+    var pa = typeof a.proteinG === 'number' ? a.proteinG : null, pb = typeof b.proteinG === 'number' ? b.proteinG : null;
+    if (pa !== pb) { if (pa === null) return 1; if (pb === null) return -1; return pb - pa; }
+    return String(a.itemName).localeCompare(String(b.itemName));
+  }
+  // Stations follow the payload order, then any others by name, 'Other' last. Within a station, most protein first.
+  // A station not in `open` with more than 5 matches shows 5 and reports the rest as hidden.
+  function sections(items, stations, query, open) {
+    var q = String(query || '').toLowerCase(), groups = {}, names = [];
+    (items || []).forEach(function (it) {
+      if (q && String(it.itemName).toLowerCase().indexOf(q) === -1) return;
+      var n = station(it);
+      if (!groups[n]) { groups[n] = []; names.push(n); }
+      groups[n].push(it);
+    });
+    var order = (stations || []).filter(function (n) { return groups[n]; });
+    names.filter(function (n) { return order.indexOf(n) === -1; }).sort(function (a, b) { return (a === 'Other') - (b === 'Other') || a.localeCompare(b); })
+      .forEach(function (n) { order.push(n); });
+    var oi = order.indexOf('Other');
+    if (oi !== -1 && oi !== order.length - 1) { order.splice(oi, 1); order.push('Other'); }
+    return order.map(function (n) {
+      var list = groups[n].slice().sort(byProtein);
+      var cut = !(open && open[n]) && list.length > CAP;
+      return { name: n, total: list.length, items: cut ? list.slice(0, CAP) : list, hidden: cut ? list.length - CAP : 0 };
+    });
+  }
+  w.Menu = { sections: sections };
+})(window);
+</script>
 <script>
 (function () {
   'use strict';
   // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
-  var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, shown: {},
-    days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false };
+  var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
+    days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -324,9 +365,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '">' + esc(h.hallName) + '</button>';
     }).join('') + '</div>';
     var meals = mealsFor(S.unit);
-    $('mealBar').innerHTML = S.tab !== 'menu' ? meals.map(function (m) {
-      return '<button class="chip' + (m === S.meal ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
-    }).join('') : '';
+    var on = S.tab === 'menu' ? S.allFilter.meal : S.meal;
+    if (S.tab === 'menu') meals = mealsOn(S.allFilter.date || S.date, S.unit);
+    $('mealBar').innerHTML = meals.map(function (m) {
+      return '<button class="chip' + (m === on ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
+    }).join('');
   }
 
   function itemCard(it, i, opts) {
@@ -338,7 +381,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
     S.shown[scope + '|' + it.itemOid] = it;
     return '<div class="row"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
-      (opts && opts.ranked ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
+      (opts && (opts.ranked || opts.noStation) ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
       (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
   }
 
@@ -477,34 +520,44 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>';
   }
 
-  function viewAll(meals) {
-    var f = S.allFilter;
-    var dates = S.boot.dates.length ? S.boot.dates : [S.date];
-    var mealOpts = mealsOn(f.date, S.unit);
-    var ctrl = '<input class="search" id="q" placeholder="Search foods" value="' + esc(f.q) + '">' +
-      '<div class="filters"><select id="fDate">' + dates.map(function (d) { return '<option value="' + d + '"' + (d === f.date ? ' selected' : '') + '>' + fmtDate(d) + '</option>'; }).join('') + '</select>' +
-      '<select id="fMeal">' + mealOpts.map(function (m) { return '<option' + (m === f.meal ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>' +
-      '<select id="fStatus" style="grid-column:span 2">' + [['all', 'All foods'], ['clear', 'No beef detected'], ['beef', 'Beef'], ['unknown', 'Unverified']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-      '<select id="fSort" style="grid-column:span 2">' + [['score', 'Sort: nutrition match'], ['name', 'Sort: name']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
-    if (!meals) return ctrl + skeleton();
-    if (meals.error) return ctrl + errorView(meals.error, 'all');
-    var q = f.q.trim().toLowerCase();
-    var list = meals.all.filter(function (it) { return (f.status === 'all' || it.beefStatus === f.status) && (!q || String(it.itemName).toLowerCase().indexOf(q) !== -1); });
-    list.sort(function (a, b) {
-      if (f.sort === 'score') {
-        var aScore = typeof a.nutritionScore === 'number' && isFinite(a.nutritionScore) ? a.nutritionScore : null;
-        var bScore = typeof b.nutritionScore === 'number' && isFinite(b.nutritionScore) ? b.nutritionScore : null;
-        if (aScore === null && bScore !== null) return 1;
-        if (bScore === null && aScore !== null) return -1;
-        if (aScore !== null && bScore !== null && aScore !== bScore) return bScore - aScore;
-      }
-      return String(a.itemName).localeCompare(String(b.itemName));
-    });
-    var shown = list.slice(0, S.allPage * 50);
-    return ctrl + '<div class="count num">' + list.length + ' items</div>' +
-      (list.length ? '<div class="group">' + shown.map(function (it) { return itemCard(it, 0, { scope: scopeKey(f.date, S.unit, f.meal) }); }).join('') + '</div>' : '<div class="empty"><b>No matches</b>Try another filter.</div>') +
-      (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
+  function tomorrowOf() { return (S.boot.dates || []).filter(function (d) { return d > S.date; })[0] || null; }
+
+  function viewMenu(meal) {
+    var f = S.allFilter, tom = tomorrowOf();
+    var ctrl = (tom ? '<div class="seg day-seg"><button data-day="' + S.date + '" class="' + (f.date === S.date ? 'on' : '') + '">Today</button>' +
+      '<button data-day="' + tom + '" class="' + (f.date === tom ? 'on' : '') + '">Tomorrow</button></div>' : '') +
+      '<input class="search" id="q" placeholder="Search this menu" value="' + esc(f.q) + '">';
+    if (!f.meal) return ctrl + '<div class="empty"><b>No meals listed</b>The dining site has no menu for this hall that day.</div>';
+    if (!meal) return ctrl + skeleton();
+    if (meal.error) return ctrl + errorView(meal.error, 'menu');
+    if (!meal.coverage.scraped) return ctrl + '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
+    var scope = scopeKey(f.date, S.unit, f.meal);
+    var secs = Menu.sections(meal.all, meal.stations, f.q.trim(), S.menuOpen[scope]);
+    S.menuSecs = secs.map(function (x) { return x.name; });
+    if (!secs.length) return ctrl + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
+    return ctrl + coverageBanner(meal) +
+      '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
+      secs.map(function (x, i) {
+        return '<h2 class="sth" id="st-' + i + '">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
+          x.items.map(function (it) { return itemCard(it, 0, { scope: scope, noStation: true }); }).join('') +
+          (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div>';
+      }).join('');
   }
+
+  // The station chip for the header currently under the sticky bar lights up, and scrolls into view sideways.
+  var spyQueued = false;
+  function spyStations() {
+    spyQueued = false;
+    var bar = $('stations');
+    if (!bar || S.tab !== 'menu') return;
+    var line = bar.getBoundingClientRect().bottom + 8, active = 0;
+    for (var i = 0; i < S.menuSecs.length; i++) { var h = $('st-' + i); if (h && h.getBoundingClientRect().top <= line) active = i; }
+    var chips = bar.querySelectorAll('[data-jump]');
+    Array.prototype.forEach.call(chips, function (c, i) { c.classList.toggle('on', i === active); });
+    var c = chips[active];
+    if (c && (c.offsetLeft < bar.scrollLeft || c.offsetLeft + c.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = c.offsetLeft - 16;
+  }
+  window.addEventListener('scroll', function () { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spyStations); } }, { passive: true });
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
@@ -568,8 +621,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (S.tab === 'menu') {
       var f = S.allFilter;
       if (!f.date) f.date = S.date;
-      if (!f.meal || mealsOn(f.date, S.unit).indexOf(f.meal) === -1) f.meal = mealsOn(f.date, S.unit)[0] || null;
-      v.innerHTML = f.meal ? viewAll(mealFor(f.date, S.unit, f.meal)) : viewAll({ all: [] });
+      var list = mealsOn(f.date, S.unit);
+      if (!f.meal || list.indexOf(f.meal) === -1) f.meal = f.date === S.date ? (list.indexOf(S.meal) !== -1 ? S.meal : pickMeal(list, nyMinutes())) : (list[0] || null);
+      renderHeader();
+      v.innerHTML = viewMenu(f.meal ? mealFor(f.date, S.unit, f.meal) : null);
+      spyStations();
       return;
     }
     if (!S.meal) { v.innerHTML = S.tab === 'picks' ? viewPicks(null) : viewChef(null); return; }
@@ -590,7 +646,6 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     S.unit = u;
     var meals = mealsFor(u);
     S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, nyMinutes());
-    S.allPage = 1;
     render();
   }
 
@@ -599,25 +654,26 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!t) return;
     if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
     if (t.dataset.unit) { Net.rememberHall(t.dataset.unit); return setUnit(t.dataset.unit); }
-    if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
+    if (t.dataset.meal) { if (S.tab === 'menu') S.allFilter.meal = t.dataset.meal; else S.meal = t.dataset.meal; render(); return; }
+    if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
+    if (t.dataset.jump) {
+      var h = $('st-' + t.dataset.jump), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (h) h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    if (t.dataset.showall) {
+      var sc = scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal), name = S.menuSecs[Number(t.dataset.showall)];
+      (S.menuOpen[sc] = S.menuOpen[sc] || {})[name] = true; render(); return;
+    }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
     if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
-    if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
     if (t.dataset.retry) { S.checked = {}; S.dayErr = {}; if (!S.boot) { boot(); return; } render(); return; }
   });
 
   document.addEventListener('input', function (e) {
-    if (e.target.id === 'q') { S.allFilter.q = e.target.value; S.allPage = 1; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
+    if (e.target.id === 'q') { S.allFilter.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
-  document.addEventListener('change', function (e) {
-    var f = S.allFilter;
-    if (e.target.id === 'fDate') { f.date = e.target.value; S.allPage = 1; render(); }
-    if (e.target.id === 'fMeal') { f.meal = e.target.value; S.allPage = 1; render(); }
-    if (e.target.id === 'fStatus') { f.status = e.target.value; S.allPage = 1; render(); }
-    if (e.target.id === 'fSort') { f.sort = e.target.value; S.allPage = 1; render(); }
-  });
-
   function start() {
     S.started = true;
     var remembered = Net.lastHall();
