@@ -28,6 +28,40 @@ test('high protein low carb ranks above high carb low protein', () => {
   assert.deepStrictEqual(ranked, ['adobo', 'tomato', 'pasta']);
 });
 
+test('lean protein outranks a larger fatty serving with more protein', () => {
+  const lean = item('lean', 130, 25, 0, 0, 3);
+  const fatty = item('fatty', 350, 35, 0, 0, 23);
+  assert.deepStrictEqual(g.rankItems([fatty, lean], goals).map(r => r.itemOid), ['lean', 'fatty']);
+});
+
+test('a useful protein serving outranks tiny portions with excellent calorie efficiency', () => {
+  const salmon = item('salmon', 180, 22, 9, 0, 6);
+  const turkeySlice = item('turkey-slice', 30, 7, 0, 0, 0);
+  const tiny = item('tiny', 8, 2, 0, 0, 0);
+  assert.deepStrictEqual(g.rankItems([tiny, turkeySlice, salmon], goals).map(r => r.itemOid),
+    ['salmon', 'turkey-slice', 'tiny']);
+});
+
+test('equal protein favors fewer calories, with carbs and fat breaking equal-efficiency ties', () => {
+  const lean = item('lean', 150, 30, 0, 0, 3);
+  const rich = item('rich', 240, 30, 0, 0, 13);
+  const carbier = item('carbier', 240, 30, 10, 0, 9);
+  const fattier = item('fattier', 240, 30, 0, 0, 26);
+  assert.deepStrictEqual(g.rankItems([carbier, fattier, rich, lean], goals).map(r => r.itemOid),
+    ['lean', 'rich', 'fattier', 'carbier']);
+});
+
+test('a larger lean serving still earns credit for additional protein', () => {
+  const small = item('small', 130, 25, 0, 0, 3);
+  const large = item('large', 260, 50, 0, 0, 6);
+  assert.deepStrictEqual(g.rankItems([small, large], goals).map(r => r.itemOid), ['large', 'small']);
+});
+
+test('zero-calorie items produce finite scores without a protein-efficiency bonus', () => {
+  const zero = item('zero', 0, 0, 0, 0, 0);
+  assert.strictEqual(g.scoreItem(zero, goals).score, 0);
+});
+
 test('rankItems excludes beef, unknown and missing macros', () => {
   const ranked = g.rankItems([adobo, item('b', 200, 30, 0, 0, 10, 'beef'), item('u', 200, 30, 0, 0, 10, 'unknown'), item('m', 200, null, 0, 0, 10)], goals);
   assert.deepStrictEqual(ranked.map(r => r.itemOid), ['adobo']);

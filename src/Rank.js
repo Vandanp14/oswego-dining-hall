@@ -17,9 +17,12 @@ function scoreItem(item, goals) {
   const nc = netCarbs(item);
   const kcal = item.caloriesKcal;
   const per100 = kcal > 0 ? (item.proteinG / kcal) * 100 : 0;
+  // Scale up to the full efficiency bonus at 20g protein per serving, so tiny
+  // portions cannot win on their calorie ratio alone. They remain eligible.
+  const efficiency = per100 * Math.min(1, item.proteinG / w.efficiencyProteinG);
   const mealKcal = goals.calories * w.mealShare;
   const mealFat = goals.fat * w.mealShare;
-  const score = w.protein * item.proteinG + w.proteinPer100 * per100 - w.netCarbs * nc
+  const score = w.protein * item.proteinG + w.proteinPer100 * efficiency - w.netCarbs * nc
     - w.overCalories * Math.max(0, kcal - mealKcal) * 10
     - w.overFat * Math.max(0, item.fatG - mealFat)
     - (nc > goals.netCarbs ? 200 : 0);

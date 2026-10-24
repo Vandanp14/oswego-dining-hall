@@ -10,7 +10,8 @@ var CONFIG = {
   serviceDayRolloverMinutes: 180,
   // Meal end times (minutes after midnight) used when picking the current meal.
   mealEnds: { 'Breakfast': 630, 'Brunch': 840, 'Lunch': 930, 'Dinner': 1200, 'Late Night': 1620 },
-  rank: { protein: 3, proteinPer100: 2, netCarbs: 2.5, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
+  // Favor lean protein; keep carbs secondary and excess-calorie/fat penalties modest.
+  rank: { protein: 1.5, proteinPer100: 6, efficiencyProteinG: 20, netCarbs: 1, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
   chef: { topN: 10, goodMin: 3, goodScore: 40, mealShare: 1 / 3, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50 },
   geminiModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   units: [
