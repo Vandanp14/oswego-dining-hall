@@ -124,3 +124,42 @@ test('dayPayloadImpl_ for a date with no meals is empty and incomplete', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(d.mealsByHall)), {});
   assert.strictEqual(d.complete, false);
 });
+
+test('a Chef error plate does not make the day complete', () => {
+  const byHall = { 1: ['Dinner'] };
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({ status: 'error' }) }, byHall, ENDS, 180, 600), false);
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({ status: 'empty' }) }, byHall, ENDS, 180, 600), true);
+});
+
+test('dayDateOk_ accepts only today, tomorrow and listed dates', () => {
+  const boot = { serviceDate: '2026-10-22', mealsByDate: { '2026-10-22': {}, '2026-10-23': {} } };
+  assert.strictEqual(g.dayDateOk_(boot, '2026-10-22'), true);
+  assert.strictEqual(g.dayDateOk_(boot, '2026-10-23'), true);
+  for (const d of ['2026-10-21', '2026-10-25', '1999-01-01', 'junk', '2026-10-22x', 'x'.repeat(300)])
+    assert.strictEqual(g.dayDateOk_(boot, d), false, d);
+  assert.strictEqual(g.dayDateOk_({ serviceDate: '2026-10-22', mealsByDate: {} }, '2026-10-23'), true);
+});
+
+function fakeCache() {
+  const m = {}, puts = [];
+  return { m, puts, putAll: (map, ttl) => { puts.push({ keys: Object.keys(map).length, ttl }); Object.assign(m, map); }, put: (k, v) => { m[k] = v; },
+    get: k => (k in m ? m[k] : null), getAll: keys => { const o = {}; keys.forEach(k => { if (k in m) o[k] = m[k]; }); return o; } };
+}
+
+test('a large day file (~1.5 MB) still fits the chunked cache', () => {
+  const gc = loadGas(['Config.js', 'Gas.js']);
+  const cache = fakeCache();
+  gc.CacheService = { getScriptCache: () => cache };
+  const big = { s: 'x'.repeat(1500000) };
+  gc.putJsonCache_('day3|2026-10-22', big, 300);
+  assert.strictEqual(gc.getJsonCache_('day3|2026-10-22').s.length, 1500000);
+});
+
+test('putDay_ keeps a half-built day 5 min on the server, a complete one 6 h', () => {
+  const gc = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
+  const cache = fakeCache();
+  gc.CacheService = { getScriptCache: () => cache };
+  gc.putDay_({ serviceDate: '2026-10-22', complete: false });
+  gc.putDay_({ serviceDate: '2026-10-23', complete: true });
+  assert.deepStrictEqual(cache.puts.map(p => p.ttl), [300, 6 * 3600]);
+});

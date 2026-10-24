@@ -55,7 +55,8 @@ function dayComplete_(meals, mealsByHall, mealEnds, rollover, minutes) {
     const p = meals[unit + '|' + meal];
     if (!p || !p.coverage || p.coverage.complete !== true) return false;
     const ended = t !== null && mealEnds[meal] !== undefined && t >= mealEnds[meal];
-    return !!p.chef || ended;
+    // A failed plan retries in ~15 min, so an error plate must not let the phone trust the file for 4 h.
+    return (!!p.chef && p.chef.status !== 'error') || ended;
   }));
   return any && ok;
 }
@@ -77,7 +78,15 @@ function dayPayloadImpl_(boot, date, cachedMeal, buildMeal, nowMs, minutes) {
   };
 }
 
-function putDay_(day) { putJsonCache_('day3|' + day.serviceDate, day, day.complete ? 6 * 3600 : 60); }
+// Half-built days stay 5 min here; the worker re-warms the day file as soon as scraping or Chef finishes.
+function putDay_(day) { putJsonCache_('day3|' + day.serviceDate, day, day.complete ? 6 * 3600 : 300); }
+
+// Only today, tomorrow and dates the scrape knows get a day file; anything else answers empty without
+// taking the lease or a cache slot, so junk dates can't block the real build.
+function dayDateOk_(boot, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return false;
+  return date === boot.serviceDate || date === addDaysISO(boot.serviceDate, 1) || Object.prototype.hasOwnProperty.call(boot.mealsByDate || {}, date);
+}
 
 // JSON that can sit inside <script> without closing it.
 function snapshotScriptJson_(obj) {
@@ -146,8 +155,10 @@ function fastDay_(menuDate) {
   if (hit) return hit;
   const now = nyNow_();
   const boot = cachedBoot_();
+  if (!dayDateOk_(boot, menuDate)) return dayPayloadImpl_(boot, menuDate, () => null, null, now.ms, now.minutes);
   const store = openStore_();
-  const lead = acquireLease_(store, now.ms, 60 * 1000, 'DAY_LEASE');
+  const leaseKey = 'DAY_LEASE|' + menuDate;
+  const lead = acquireLease_(store, now.ms, 60 * 1000, leaseKey);
   let memo = null;
   const build = scope => {
     memo = memo || memoStore_(store);
@@ -166,6 +177,6 @@ function fastDay_(menuDate) {
     if (lead || day.complete) putDay_(day);
     return day;
   } finally {
-    if (lead) releaseLease_(store, 'DAY_LEASE');
+    if (lead) { try { releaseLease_(store, leaseKey); } catch (e) { console.log('day lease release skipped: ' + e.message); } }
   }
 }
