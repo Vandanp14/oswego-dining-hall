@@ -222,3 +222,10 @@ test('scraping pauses once the daily fetch budget is used, leaving the rest for 
   assert.strictEqual(g.scrapeAllowed_(store, '2026-10-23'), false);
   assert.strictEqual(g.scrapeAllowed_(store, '2026-10-24'), true);
 });
+
+test('runMenuJob_ records each course position as courseIndex', () => {
+  const client = { start() {}, selectUnit() {}, selectMenu: () => ({ kind: 'courses', courses: [{ courseOid: 'c9', courseName: 'Grill' }, { courseOid: 'c2', courseName: 'Entree' }] }),
+    selectCourse: oid => [{ itemOid: oid + 'x', itemName: 'X', categoryName: null }] };
+  const r = g.runMenuJob_({ menuDate: '2026-10-22', unitOid: '1', menuOid: 'M', mealName: 'Dinner', scopeKey: '2026-10-22|1|Dinner', hallName: 'L' }, client);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.occurrences.map(o => [o.courseName, o.courseIndex]))), [['Grill', 0], ['Entree', 1]]);
+});

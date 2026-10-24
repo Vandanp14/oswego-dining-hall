@@ -30,7 +30,7 @@ function mealPayload_(meal) {
     });
     return o;
   });
-  return { menuDate: meal.menuDate, unitOid: meal.unitOid, mealName: meal.mealName, all, chef: meal.chef, coverage: meal.coverage };
+  return { menuDate: meal.menuDate, unitOid: meal.unitOid, mealName: meal.mealName, stations: meal.stations || [], all, chef: meal.chef, coverage: meal.coverage };
 }
 
 // Ingredient text per item id, fetched separately so the list itself stays small.

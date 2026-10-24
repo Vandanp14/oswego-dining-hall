@@ -5,7 +5,7 @@ var SHEET_HEADERS = {
   MenuData: ['recordKey', 'scopeKey', 'menuDate', 'hallName', 'unitOid', 'mealName', 'menuOid', 'courseOid', 'courseName',
     'categoryName', 'itemOid', 'itemName', 'servingUnit', 'servingText', 'caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG',
     'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason', 'nutritionStatus',
-    'ingredientStatus', 'notes', 'status', 'scrapedAt', 'lastError', 'parserVersion'],
+    'ingredientStatus', 'notes', 'status', 'scrapedAt', 'lastError', 'parserVersion', 'courseIndex'],
   ScrapeQueue: ['jobKey', 'kind', 'contextKey', 'state', 'attempts', 'lastAttempt', 'lastError', 'unitOid', 'hallName',
     'menuDate', 'mealName', 'menuOid', 'courseOid', 'itemOid', 'itemName', 'recordKey', 'scopeKey'],
   Labels: ['itemOid', 'fetchedAt', 'parserVersion', 'labelJson'],
@@ -21,7 +21,7 @@ var FIELD_TYPES_ = (function () {
   const t = {};
   ['caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'scrapedAt', 'attempts',
     'lastAttempt', 'fetchedAt', 'discovered', 'nutritionOk', 'ingredientsOk', 'beef', 'clear', 'unknown', 'errors', 'updatedAt',
-    'generatedAt', 'forUpdatedAt', 'failCount', 'nextTryAt', 'manualAt'].forEach(k => { t[k] = 'number'; });
+    'generatedAt', 'forUpdatedAt', 'failCount', 'nextTryAt', 'manualAt', 'courseIndex'].forEach(k => { t[k] = 'number'; });
   t.complete = 'boolean';
   ['menuDate', 'unitOid', 'menuOid', 'courseOid', 'itemOid', 'recordKey', 'scopeKey', 'jobKey', 'contextKey', 'goalsVersion',
     'servingText', 'servingUnit', 'itemName'].forEach(k => { t[k] = 'string'; });

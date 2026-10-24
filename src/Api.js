@@ -3,7 +3,18 @@
 
 const ITEM_FIELDS_ = ['itemOid', 'itemName', 'courseName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG',
   'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason',
-  'nutritionStatus', 'ingredientStatus', 'status'];
+  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex'];
+
+// Station names in the dining hall's own order (scrape position), unpositioned by name, 'Other' last.
+function stationsOf_(rows) {
+  const first = {};
+  rows.forEach(r => {
+    const name = r.categoryName || r.courseName || 'Other';
+    const i = typeof r.courseIndex === 'number' && isFinite(r.courseIndex) ? r.courseIndex : Infinity;
+    if (!(name in first) || i < first[name]) first[name] = i;
+  });
+  return Object.keys(first).sort((a, b) => (a === 'Other') - (b === 'Other') || first[a] - first[b] || a.localeCompare(b));
+}
 
 function pick_(o, fields) { const r = {}; fields.forEach(f => { r[f] = o[f] === undefined ? null : o[f]; }); return r; }
 
@@ -43,6 +54,7 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   return {
     menuDate, unitOid, mealName,
     picks,
+    stations: stationsOf_(rows),
     all: rows.map(r => {
       const item = pick_(r, ITEM_FIELDS_);
       if (hasScoreInputs(item)) item.nutritionScore = scoreItem(item, goals).score;

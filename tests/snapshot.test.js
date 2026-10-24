@@ -63,3 +63,22 @@ test('inline json is safe inside a script tag', () => {
   const text = g.snapshotScriptJson_({ x: '</script><b>' });
   assert.ok(!text.includes('<'));
 });
+
+test('meal payload lists stations in NetNutrition order, unknowns last', () => {
+  const s = memStore({
+    MenuData: [row('2026-10-22', 'Dinner', 'A', { categoryName: 'Pizza', courseIndex: 2 }), row('2026-10-22', 'Dinner', 'B', { categoryName: 'Grill', courseIndex: 0 }),
+      row('2026-10-22', 'Dinner', 'C', { categoryName: 'Grill', courseIndex: 0 }), row('2026-10-22', 'Dinner', 'D', { categoryName: '', courseName: '' })],
+    Runs: [{ scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true, updatedAt: 1 }],
+  });
+  const p = g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'));
+  assert.deepStrictEqual(Array.from(p.stations), ['Grill', 'Pizza', 'Other']);
+});
+
+test('stations without a course position sort by name after numbered ones', () => {
+  const s = memStore({
+    MenuData: [row('2026-10-22', 'Dinner', 'A', { categoryName: 'Soup' }), row('2026-10-22', 'Dinner', 'B', { categoryName: 'Deli' }),
+      row('2026-10-22', 'Dinner', 'C', { categoryName: 'Grill', courseIndex: 1 })],
+    Runs: [{ scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true, updatedAt: 1 }],
+  });
+  assert.deepStrictEqual(Array.from(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')).stations), ['Grill', 'Deli', 'Soup']);
+});
