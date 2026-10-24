@@ -77,5 +77,9 @@ test('POST routes writes and rejects bad bodies', () => {
 });
 
 test('API_ACTIONS_ exposes exactly the public actions', () => {
-  assert.deepStrictEqual(Object.keys(g.API_ACTIONS_).sort(), ['bootstrap', 'ingredients', 'meal', 'redoChef', 'savePriorities', 'setHall', 'start']);
+  assert.deepStrictEqual(Object.keys(g.API_ACTIONS_).sort(), ['bootstrap', 'day', 'ingredients', 'meal', 'redoChef', 'savePriorities', 'setHall', 'start']);
+});
+
+test('day is a GET read', () => {
+  assert.deepStrictEqual(plain(g.handleGet_({ action: 'day', args: '["2026-10-22"]' }, { day: d => ({ d }) })), { ok: true, data: { d: '2026-10-22' } });
 });

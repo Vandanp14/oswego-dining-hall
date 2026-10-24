@@ -94,48 +94,11 @@ test('responses never contain secrets', () => {
   assert.ok(!/AIza|SHEETSECRET|GEMINI|SPREADSHEET/.test(out));
 });
 
-test('redo chef is rate limited per meal', () => {
-  const store = seeded();
-  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000, today: '2026-10-22' };
-  assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', deps).error);
-  const second = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', Object.assign({}, deps, { nowMs: 1060000 }));
-  assert.match(second.error, /Try again in \d+s/);
-  const later = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', Object.assign({}, deps, { nowMs: 1200001 }));
-  assert.ok(!later.error);
-});
-
-test('savePriorities validates and persists', () => {
-  const store = seeded();
-  assert.throws(() => g.apiSavePrioritiesImpl_(store, { calories: -1, protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
-  assert.throws(() => g.apiSavePrioritiesImpl_(store, { calories: 'x', protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
-  g.apiSavePrioritiesImpl_(store, { calories: 1500, protein: 150, netCarbs: 40, fat: 60 });
-  assert.strictEqual(g.goalsFrom_(store).calories, 1500);
-});
-
 test('bootstrap lists meals per hall for the service date', () => {
   const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-23', minutes: 60 });
   assert.strictEqual(b.serviceDate, '2026-10-22');
   assert.deepStrictEqual(Array.from(b.mealsByHall['1']), ['Dinner']);
   assert.strictEqual(b.goals.calories, 1400);
-});
-
-test('redo rejects unknown meals without spending the daily cap', () => {
-  const store = seeded();
-  const deps = { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1000000 };
-  const r = g.apiRedoChefImpl_(store, '2099-01-01', '1', 'Dinner', deps);
-  assert.match(r.error, /No menu/);
-  assert.strictEqual(store.getProp('REDO_COUNT'), null);
-  assert.strictEqual((store.tables.ChefPicks || []).length, 0);
-});
-
-test('changing priorities makes chef due again; unchanged does not', () => {
-  const store = seeded();
-  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 5 });
-  g.apiSavePrioritiesImpl_(store, { calories: 1400, protein: 160, netCarbs: 50, fat: 62 });
-  assert.strictEqual(g.chefDue_(store, 10).length, 0);
-  g.apiSavePrioritiesImpl_(store, { calories: 1500, protein: 160, netCarbs: 50, fat: 62 });
-  assert.strictEqual(g.chefDue_(store, 10).length, 1);
-  assert.ok(!store.tables.Runs.some(r => 'chefStale' in r && r.chefStale === true && false));
 });
 
 test('a failed chef call keeps the previous good plate and backs off', () => {
@@ -177,22 +140,6 @@ test('bootstrap lists meals per date for All Foods', () => {
   assert.deepStrictEqual(Array.from(b.mealsByDate['2026-10-24']['1']), ['Brunch']);
 });
 
-test('redo daily cap uses the New York date passed in', () => {
-  const store = seeded();
-  store.setProp('REDO_DAY', '2026-10-22');
-  store.setProp('REDO_COUNT', '50');
-  const r = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 1, today: '2026-10-22' });
-  assert.match(r.error, /Daily Chef limit/);
-  assert.ok(!g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 2, today: '2026-10-23' }).error);
-});
-
-test('last hall is remembered only for known halls', () => {
-  const store = seeded();
-  g.apiSetHallImpl_(store, '2');
-  assert.strictEqual(g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 700 }).lastUnit, '2');
-  assert.throws(() => g.apiSetHallImpl_(store, '99'), /Unknown hall/);
-});
-
 test('bootstrap includes goal limits', () => {
   const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(b.goalLimits)), JSON.parse(JSON.stringify(g.CONFIG.goalLimits)));
@@ -222,18 +169,34 @@ test('generateChef saves the trail when every model fails', () => {
   assert.strictEqual(pick.trail.split(' > ').length, 3);
 });
 
-test('redo reads the MenuData sheet once (each full read costs ~10s on Sheets)', () => {
-  const store = seeded();
-  const load = store.load;
-  let menuReads = 0;
-  store.load = name => { if (name === 'MenuData') menuReads++; return load(name); };
-  const r = g.apiRedoChefImpl_(store, '2026-10-22', '1', 'Dinner', { httpFn: geminiOk(['B', 'C']), apiKey: 'K', nowMs: 1, today: '2026-10-22' });
-  assert.ok(!r.error);
-  assert.strictEqual(r.chef.items.length, 2);
-  assert.ok(r.all.length > 0);
-  assert.strictEqual(menuReads, 1);
-});
-
 test('sync covers today and tomorrow only', () => {
   assert.strictEqual(g.CONFIG.syncDays, 2);
+});
+
+test('goals ignore the GOALS property and always use defaults', () => {
+  const s = memStore({}); s.setProp('GOALS', JSON.stringify({ calories: 1500 }));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(g.goalsFrom_(s))), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+});
+
+test('savePriorities validates but never writes', () => {
+  const s = memStore({});
+  const out = g.apiSavePrioritiesImpl_(s, { calories: 1500, protein: 150, netCarbs: 40, fat: 60 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(out)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+  assert.strictEqual(s.getProp('GOALS'), null);
+  assert.strictEqual(s.getProp('GOALS_VERSION'), null);
+  assert.throws(() => g.apiSavePrioritiesImpl_(s, { calories: -1, protein: 160, netCarbs: 50, fat: 62 }), /Invalid/);
+});
+
+test('setHall validates but never writes LAST_UNIT', () => {
+  const s = memStore({});
+  assert.strictEqual(g.apiSetHallImpl_(s, '2'), '2');
+  assert.strictEqual(s.getProp('LAST_UNIT'), null);
+  assert.throws(() => g.apiSetHallImpl_(s, '99'), /Unknown hall/);
+});
+
+test('chefDue_ ignores a stale GOALS_VERSION property', () => {
+  const s = seeded();
+  s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
+  s.setProp('GOALS_VERSION', '7');
+  assert.strictEqual(g.chefDue_(s, 10).length, 0);
 });

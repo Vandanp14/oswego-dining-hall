@@ -28,7 +28,7 @@ function nyNow_() {
 
 function props_() { return PropertiesService.getScriptProperties(); }
 
-// Chunked JSON in the script cache (values max 100 KB each). Silently skips values over ~900 KB.
+// Chunked JSON in the script cache (values max 100 KB each). Values over ~2.2 MB are skipped and logged.
 function putJsonCache_(key, value, ttlSec) {
   try {
     const text = JSON.stringify(value);
@@ -37,7 +37,8 @@ function putJsonCache_(key, value, ttlSec) {
     let n = 0;
     for (; n * size < text.length; n++) map[key + ':' + n] = text.slice(n * size, (n + 1) * size);
     map[key] = String(n);
-    if (n <= 9) CacheService.getScriptCache().putAll(map, ttlSec);
+    if (n <= 25) CacheService.getScriptCache().putAll(map, ttlSec);
+    else console.log('cache put skipped: ' + key + ' is ' + text.length + ' chars');
   } catch (e) { console.log('cache put skipped: ' + e.message); }
 }
 

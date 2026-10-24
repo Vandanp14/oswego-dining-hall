@@ -65,11 +65,11 @@ function runMenuJob_(job, client) {
     : sel.courses.map(c => ({ courseOid: c.courseOid, courseName: c.courseName, items: client.selectCourse(c.courseOid) }));
   const occurrences = [];
   const itemJobs = [];
-  groups.forEach(gp => gp.items.forEach(it => {
+  groups.forEach((gp, gi) => gp.items.forEach(it => {
     const recordKey = [job.menuDate, job.unitOid, job.menuOid, gp.courseOid, it.itemOid].join('|');
     occurrences.push({
       recordKey, scopeKey: job.scopeKey, menuDate: job.menuDate, hallName: job.hallName, unitOid: job.unitOid,
-      mealName: job.mealName, menuOid: job.menuOid, courseOid: gp.courseOid, courseName: gp.courseName,
+      mealName: job.mealName, menuOid: job.menuOid, courseOid: gp.courseOid, courseName: gp.courseName, courseIndex: gi,
       categoryName: it.categoryName || gp.courseName, itemOid: it.itemOid, itemName: it.itemName, servingUnit: it.servingUnit,
     });
     itemJobs.push({

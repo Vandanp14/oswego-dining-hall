@@ -63,3 +63,103 @@ test('inline json is safe inside a script tag', () => {
   const text = g.snapshotScriptJson_({ x: '</script><b>' });
   assert.ok(!text.includes('<'));
 });
+
+test('meal payload lists stations in NetNutrition order, unknowns last', () => {
+  const s = memStore({
+    MenuData: [row('2026-10-22', 'Dinner', 'A', { categoryName: 'Pizza', courseIndex: 2 }), row('2026-10-22', 'Dinner', 'B', { categoryName: 'Grill', courseIndex: 0 }),
+      row('2026-10-22', 'Dinner', 'C', { categoryName: 'Grill', courseIndex: 0 }), row('2026-10-22', 'Dinner', 'D', { categoryName: '', courseName: '' })],
+    Runs: [{ scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true, updatedAt: 1 }],
+  });
+  const p = g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'));
+  assert.deepStrictEqual(Array.from(p.stations), ['Grill', 'Pizza', 'Other']);
+});
+
+test('stations without a course position sort by name after numbered ones', () => {
+  const s = memStore({
+    MenuData: [row('2026-10-22', 'Dinner', 'A', { categoryName: 'Soup' }), row('2026-10-22', 'Dinner', 'B', { categoryName: 'Deli' }),
+      row('2026-10-22', 'Dinner', 'C', { categoryName: 'Grill', courseIndex: 1 })],
+    Runs: [{ scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true, updatedAt: 1 }],
+  });
+  assert.deepStrictEqual(Array.from(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')).stations), ['Grill', 'Deli', 'Soup']);
+});
+
+const ENDS = { Breakfast: 630, Lunch: 930, Dinner: 1200 };
+const done = chef => ({ coverage: { complete: true }, chef });
+
+test('dayComplete_ needs every meal complete with a Chef plate unless the meal has ended', () => {
+  const byHall = { 1: ['Breakfast', 'Dinner'] };
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done(null), '1|Dinner': done({}) }, byHall, ENDS, 180, 700), true);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done(null), '1|Dinner': done({}) }, byHall, ENDS, 180, 600), false);
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({}) }, byHall, ENDS, 180, 700), false);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done({}), '1|Dinner': done(null) }, byHall, ENDS, 180, null), false);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': { coverage: { complete: false }, chef: {} }, '1|Dinner': done({}) }, byHall, ENDS, 180, 700), false);
+  assert.strictEqual(g.dayComplete_({}, {}, ENDS, 180, 700), false);
+});
+
+test('dayComplete_ counts the small hours as after every meal', () => {
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done(null) }, { 1: ['Dinner'] }, ENDS, 180, 60), true);
+});
+
+test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () => {
+  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, goals: {}, dates: ['2026-10-22'],
+    mealsByDate: { '2026-10-22': { 1: ['Lunch', 'Dinner'] } }, updatedAt: 5 };
+  const cached = { '2026-10-22|1|Lunch': done({}) };
+  const built = [];
+  const a = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, k => { built.push(k); return done({}); }, 99, 600);
+  assert.deepStrictEqual(built, ['2026-10-22|1|Dinner']);
+  assert.strictEqual(a.complete, true);
+  assert.deepStrictEqual(Object.keys(a.meals).sort(), ['1|Dinner', '1|Lunch']);
+  assert.strictEqual(a.serviceDate, '2026-10-22'); assert.strictEqual(a.today, '2026-10-22'); assert.strictEqual(a.generatedAt, 99);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.goals)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.mealsByHall)), { 1: ['Lunch', 'Dinner'] });
+  const b = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, null, 99, 600);
+  assert.deepStrictEqual(Object.keys(b.meals), ['1|Lunch']);
+  assert.strictEqual(b.complete, false);
+});
+
+test('dayPayloadImpl_ for a date with no meals is empty and incomplete', () => {
+  const boot = { serviceDate: '2026-10-22', halls: [], mealEnds: ENDS, rollover: 180, mealsByDate: {} };
+  const d = g.dayPayloadImpl_(boot, '2026-10-24', () => null, () => null, 1, null);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d.meals)), {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d.mealsByHall)), {});
+  assert.strictEqual(d.complete, false);
+});
+
+test('a Chef error plate does not make the day complete', () => {
+  const byHall = { 1: ['Dinner'] };
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({ status: 'error' }) }, byHall, ENDS, 180, 600), false);
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({ status: 'empty' }) }, byHall, ENDS, 180, 600), true);
+});
+
+test('dayDateOk_ accepts only today, tomorrow and listed dates', () => {
+  const boot = { serviceDate: '2026-10-22', mealsByDate: { '2026-10-22': {}, '2026-10-23': {} } };
+  assert.strictEqual(g.dayDateOk_(boot, '2026-10-22'), true);
+  assert.strictEqual(g.dayDateOk_(boot, '2026-10-23'), true);
+  for (const d of ['2026-10-21', '2026-10-25', '1999-01-01', 'junk', '2026-10-22x', 'x'.repeat(300)])
+    assert.strictEqual(g.dayDateOk_(boot, d), false, d);
+  assert.strictEqual(g.dayDateOk_({ serviceDate: '2026-10-22', mealsByDate: {} }, '2026-10-23'), true);
+});
+
+function fakeCache() {
+  const m = {}, puts = [];
+  return { m, puts, putAll: (map, ttl) => { puts.push({ keys: Object.keys(map).length, ttl }); Object.assign(m, map); }, put: (k, v) => { m[k] = v; },
+    get: k => (k in m ? m[k] : null), getAll: keys => { const o = {}; keys.forEach(k => { if (k in m) o[k] = m[k]; }); return o; } };
+}
+
+test('a large day file (~1.5 MB) still fits the chunked cache', () => {
+  const gc = loadGas(['Config.js', 'Gas.js']);
+  const cache = fakeCache();
+  gc.CacheService = { getScriptCache: () => cache };
+  const big = { s: 'x'.repeat(1500000) };
+  gc.putJsonCache_('day3|2026-10-22', big, 300);
+  assert.strictEqual(gc.getJsonCache_('day3|2026-10-22').s.length, 1500000);
+});
+
+test('putDay_ keeps a half-built day 5 min on the server, a complete one 6 h', () => {
+  const gc = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
+  const cache = fakeCache();
+  gc.CacheService = { getScriptCache: () => cache };
+  gc.putDay_({ serviceDate: '2026-10-22', complete: false });
+  gc.putDay_({ serviceDate: '2026-10-23', complete: true });
+  assert.deepStrictEqual(cache.puts.map(p => p.ttl), [300, 6 * 3600]);
+});

@@ -3,7 +3,18 @@
 
 const ITEM_FIELDS_ = ['itemOid', 'itemName', 'courseName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG',
   'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason',
-  'nutritionStatus', 'ingredientStatus', 'status'];
+  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex'];
+
+// Station names in the dining hall's own order (scrape position), unpositioned by name, 'Other' last.
+function stationsOf_(rows) {
+  const first = {};
+  rows.forEach(r => {
+    const name = r.categoryName || r.courseName || 'Other';
+    const i = typeof r.courseIndex === 'number' && isFinite(r.courseIndex) ? r.courseIndex : Infinity;
+    if (!(name in first) || i < first[name]) first[name] = i;
+  });
+  return Object.keys(first).sort((a, b) => (a === 'Other') - (b === 'Other') || first[a] - first[b] || a.localeCompare(b));
+}
 
 function pick_(o, fields) { const r = {}; fields.forEach(f => { r[f] = o[f] === undefined ? null : o[f]; }); return r; }
 
@@ -43,6 +54,7 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   return {
     menuDate, unitOid, mealName,
     picks,
+    stations: stationsOf_(rows),
     all: rows.map(r => {
       const item = pick_(r, ITEM_FIELDS_);
       if (hasScoreInputs(item)) item.nutritionScore = scoreItem(item, goals).score;
@@ -60,28 +72,6 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   };
 }
 
-function apiRedoChefImpl_(store, menuDate, unitOid, mealName, deps) {
-  const cfg = CONFIG.chef;
-  const scopeKey = [menuDate, unitOid, mealName].join('|');
-  const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
-  if (!run || run.complete !== true) return { error: 'No menu loaded for that meal yet.' };
-  const gate = store.withLock(() => {
-    const prev = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
-    const wait = prev ? Number(prev.manualAt || 0) + cfg.redoCooldownMs - deps.nowMs : 0;
-    if (wait > 0) return { error: 'Try again in ' + Math.ceil(wait / 1000) + 's' };
-    const count = store.getProp('REDO_DAY') === deps.today ? Number(store.getProp('REDO_COUNT') || 0) : 0;
-    if (count >= cfg.redoDailyCap) return { error: 'Daily Chef limit reached. Try again tomorrow.' };
-    store.setProp('REDO_DAY', deps.today);
-    store.setProp('REDO_COUNT', count + 1);
-    return null;
-  });
-  if (gate) return gate;
-  // A full MenuData read takes ~10s on Sheets, so read it once for both Chef and the reply.
-  const rows = liveRows_(store, scopeKey);
-  const rec = generateChef_(store, scopeKey, Object.assign({}, deps, { manual: true, rows }));
-  return rec.status === 'error' ? { error: 'Chef is busy right now. Your last plate is kept.' } : apiMealImpl_(store, menuDate, unitOid, mealName, rows);
-}
-
 function apiSavePrioritiesImpl_(store, goals) {
   const out = {};
   Object.keys(CONFIG.goals).forEach(k => {
@@ -89,16 +79,14 @@ function apiSavePrioritiesImpl_(store, goals) {
     if (!isFinite(v) || v <= 0 || v > CONFIG.goalLimits[k]) throw new Error('Invalid ' + k);
     out[k] = Math.round(v);
   });
-  const before = goalsFrom_(store);
-  store.setProp('GOALS', JSON.stringify(out));
-  if (Object.keys(out).some(k => Number(before[k]) !== out[k])) store.setProp('GOALS_VERSION', Number(goalsVersion_(store)) + 1);
-  return out;
+  // Still validated so old pages get the same errors, but goals are shared defaults now.
+  return Object.assign({}, CONFIG.goals);
 }
 
 function apiSetHallImpl_(store, unitOid) {
   const u = String(unitOid);
   if (!CONFIG.units.some(x => x.unitOid === u)) throw new Error('Unknown hall');
-  store.setProp('LAST_UNIT', u);
+  // The hall is remembered on each phone; the server keeps no per-user state.
   return u;
 }
 
@@ -119,13 +107,14 @@ function apiStartImpl_(boot, mealFn) {
 
 // ---- JSON API for the Vercel-hosted page: GET ?action=&args=[...] for reads, POST {action,args} for writes ----
 
-const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients'];
+const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients', 'day'];
 
 var API_ACTIONS_ = {
   start: () => apiStart(),
   bootstrap: () => apiBootstrap(),
   meal: (d, u, m) => apiMeal(d, u, m),
   ingredients: (d, u, m) => apiIngredients(d, u, m),
+  day: d => apiDay(d),
   setHall: u => apiSetHall(u),
   savePriorities: goals => apiSavePriorities(goals),
   redoChef: (d, u, m) => apiRedoChef(d, u, m),
@@ -192,27 +181,9 @@ function doGet(e) {
 function apiBootstrap() { return cachedBoot_(); }
 function apiStart() { return apiStartImpl_(cachedBoot_(), fastMeal_); }
 function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
+function apiDay(menuDate) { return fastDay_(String(menuDate)); }
 function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(String(menuDate), String(unitOid), String(mealName)); }
-function apiSetHall(unitOid) {
-  const u = apiSetHallImpl_(openStore_(), unitOid);
-  const boot = getJsonCache_('boot');
-  if (boot) { boot.lastUnit = u; boot.keys = PAYLOAD_KEYS_; putJsonCache_('boot', boot, 6 * 3600); }
-  return u;
-}
-function apiSavePriorities(goals) {
-  const store = openStore_();
-  const saved = apiSavePrioritiesImpl_(store, goals);
-  // Re-warm at most once a minute; the worker also re-warms when Chef replans.
-  if (acquireLease_(store, Date.now(), 60 * 1000, 'WARM_LEASE')) warmCaches_(store);
-  return { goals: saved };
-}
-function apiRedoChef(menuDate, unitOid, mealName) {
-  const store = openStore_();
-  const r = apiRedoChefImpl_(store, String(menuDate), String(unitOid), String(mealName),
-    { httpFn: gasHttp_, apiKey: props_().getProperty('GEMINI_API_KEY'), nowMs: Date.now(), today: nyNow_().iso });
-  flushFetches_(store);
-  if (r.error) return r;
-  const payload = mealPayload_(r);
-  putJsonCache_('meal3|' + [menuDate, unitOid, mealName].join('|'), payload, 6 * 3600);
-  return payload;
-}
+function apiSetHall(unitOid) { return apiSetHallImpl_(openStore_(), unitOid); }
+function apiSavePriorities(goals) { return { goals: apiSavePrioritiesImpl_(openStore_(), goals) }; }
+// Redo no longer calls Gemini; Chef plans on the timer. Old pages get the current plate back.
+function apiRedoChef(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
