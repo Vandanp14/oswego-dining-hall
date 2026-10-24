@@ -34,6 +34,7 @@ button{font:inherit;color:inherit}
 header{padding:calc(env(safe-area-inset-top) + 12px) 16px 6px;max-width:640px;margin:0 auto}
 .kicker{font-size:13px;color:var(--muted);font-weight:500}
 h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
+.lede{font-size:15px;color:var(--muted);margin:-8px 0 12px}
 .mini{position:fixed;top:0;left:0;right:0;z-index:7;padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;text-align:center;background:var(--bar);
   -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:.5px solid var(--hair);
   opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .2s ease,transform .2s var(--ease)}
@@ -146,7 +147,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 <div class="mini" id="mini" aria-hidden="true"><b id="miniTitle"></b><small id="miniSub"></small></div>
 <header>
   <div class="kicker num" id="dateLine">Loading…</div>
-  <h1 id="title">Go for these</h1>
+  <h1 id="title">Protein Picks</h1>
+  <p class="lede num" id="subLine" hidden></p>
   <div id="hallBar"></div>
   <div class="chips" id="mealBar"></div>
 </header>
@@ -160,8 +162,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 <nav id="tabs">
   <button data-tab="picks" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
-  <button data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>All Foods</button>
-  <button data-tab="prio"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 7.5h9M18.5 7.5h2M3.5 16.5h3M12.5 16.5h8"/><circle cx="15.5" cy="7.5" r="2.6"/><circle cx="9.5" cy="16.5" r="2.6"/></g><g class="f"><path d="M3.5 7.5h17M3.5 16.5h17" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.5" cy="7.5" r="3.4" fill="currentColor" stroke="#F9F9FB" stroke-width="1.4"/><circle cx="9.5" cy="16.5" r="3.4" fill="currentColor" stroke="#F9F9FB" stroke-width="1.4"/></g></svg>Priorities</button>
+  <button data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
 </nav>
 <script>window.__BOOT = null;</script>
 <script id="net">
@@ -261,31 +262,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 <script>
 (function () {
   'use strict';
-  var S = { pending: {}, fresh: {}, inflight: {}, boot: null, tab: 'picks', unit: null, meal: null, date: null, meal_: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, shown: {}, cache: {}, ingr: {}, ingrInflight: {}, loading: false, error: null, preloading: false };
+  // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
+  var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, allFilter: { q: '', status: 'all', date: null, meal: null, sort: 'score' }, allPage: 1, shown: {},
+    days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
   var call = Net.call;
-
-  // Today's meals saved on the phone so a reopen paints at once; one key, replaced each service day.
-  function saveMeal(k, raw) {
-    if (!S.date || k.indexOf(S.date + '|') !== 0) return;
-    var saved = Net.cacheGet('meals');
-    if (!saved || saved.date !== S.date) saved = { date: S.date, byScope: {} };
-    saved.byScope[k] = raw;
-    Net.cacheSet('meals', saved);
-  }
-  function savedMeal(k) {
-    var saved = Net.cacheGet('meals');
-    var raw = saved && saved.date === S.date && saved.byScope[k];
-    return raw ? expandMeal(raw) : null;
-  }
-  function keep(k, raw) {
-    saveMeal(k, JSON.parse(JSON.stringify(raw)));
-    var m = expandMeal(raw);
-    if (m.coverage && m.coverage.complete) { S.cache[k] = m; delete S.pending[k]; } else S.pending[k] = m;
-    return m;
-  }
 
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
 
@@ -330,15 +313,18 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var b = S.boot;
     var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
     $('dateLine').textContent = fmtDate(S.date) + updated;
-    $('title').textContent = $('miniTitle').textContent = { picks: 'Go for these', chef: 'Chef', all: 'All Foods', prio: 'Priorities' }[S.tab];
+    $('title').textContent = $('miniTitle').textContent = { picks: 'Protein Picks', chef: 'Chef', menu: 'Menu' }[S.tab];
+    var g = b.goals || {};
+    var fmt = function (v) { return Number(v).toLocaleString('en-US'); };
+    $('subLine').hidden = S.tab !== 'picks';
+    $('subLine').textContent = 'Ranked for ' + fmt(g.protein) + ' g protein · ' + fmt(g.calories) + ' kcal';
     var hall = b.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
-    $('miniSub').textContent = S.tab === 'prio' ? '' : [hall && hall.hallName, S.tab === 'all' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
-    var showSel = S.tab !== 'prio';
-    $('hallBar').innerHTML = showSel ? '<div class="seg">' + b.halls.map(function (h) {
+    $('miniSub').textContent = [hall && hall.hallName, S.tab === 'menu' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
+    $('hallBar').innerHTML = '<div class="seg">' + b.halls.map(function (h) {
       return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '">' + esc(h.hallName) + '</button>';
-    }).join('') + '</div>' : '';
+    }).join('') + '</div>';
     var meals = mealsFor(S.unit);
-    $('mealBar').innerHTML = showSel && S.tab !== 'all' ? meals.map(function (m) {
+    $('mealBar').innerHTML = S.tab !== 'menu' ? meals.map(function (m) {
       return '<button class="chip' + (m === S.meal ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
     }).join('') : '';
   }
@@ -378,6 +364,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     $('sheetSub').textContent = [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · ');
     $('sheetBody').innerHTML = sheetContent(it, scope);
     $('sheetBody').scrollTop = 0;
+    // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
+    var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
     $('scrim').hidden = false; el.hidden = false; setSheetY(0);
     document.documentElement.classList.add('locked');
     void el.offsetWidth;
@@ -478,16 +466,15 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function viewChef(meal) {
     if (!S.meal) return '<div class="empty"><b>No meals listed</b>Nothing to cook with today.</div>';
     var c = meal.chef;
-    var redo = '<div class="row-btns"><button class="btn" data-redo>Redo</button></div>';
-    if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.' + redo + '</div>';
+    if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.</div>';
     if (c.status === 'empty' || c.mode === 'none') return '<div class="empty"><b>Nothing verified on this menu yet</b>The Chef only uses beef-free items with full nutrition.</div>';
-    if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + redo + '</div>';
+    if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + '</div>';
     var t = c.totals || {};
     return coverageBanner(meal) + '<div class="group chef-hero"><div class="kicker">' + (c.mode === 'mix' ? 'Mix & match' : 'Best of today') + '</div>' +
       '<div class="chef-title">' + esc(c.title) + '</div>' +
       c.items.map(function (i) { return '<div class="chef-row"><span>' + esc(i.itemName) + '</span><span class="num">×' + i.servings + '</span></div>'; }).join('') +
       '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
-      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>' + redo;
+      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>';
   }
 
   function viewAll(meals) {
@@ -519,93 +506,66 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       (shown.length < list.length ? '<div class="row-btns"><button class="btn" data-morepage>Show more (' + (list.length - shown.length) + ' left)</button></div>' : '');
   }
 
-  var GOALS = [['calories', 'Calories', 'kcal', 50], ['protein', 'Protein', 'g', 5], ['netCarbs', 'Net carbs', 'g', 5], ['fat', 'Fat', 'g', 5]];
-  var LIMITS = { calories: 6000, protein: 400, netCarbs: 500, fat: 300 };
-
-  function viewPrio() {
-    var g = S.boot.goals;
-    return '<div class="sec" style="margin-top:4px">Daily goals</div><div class="group">' + GOALS.map(function (r) {
-      return '<div class="field"><label for="g_' + r[0] + '">' + r[1] + '<span class="unit">' + r[2] + '</span></label><div class="stp">' +
-        '<input class="num" inputmode="numeric" enterkeyhint="done" id="g_' + r[0] + '" value="' + esc(g[r[0]]) + '">' +
-        '<span class="steps"><button data-step="' + r[0] + '" data-dir="-1" aria-label="Decrease ' + r[1] + '">−</button><button data-step="' + r[0] + '" data-dir="1" aria-label="Increase ' + r[1] + '">+</button></span></div></div>';
-    }).join('') + '</div>' +
-      '<p class="note">Beef is always kept out of Picks and Chef. Items whose ingredients can’t be checked are marked Unverified and also kept out. Everything still shows in All Foods.</p>' +
-      '<p class="note">Net carbs = total carbs − fiber. Numbers are per serving as listed by the dining site.</p>' +
-      '<div class="row-btns" style="margin-top:20px"><button class="btn go" data-save disabled>Save</button></div>' +
-      '<div style="text-align:center;margin-top:4px"><button class="btn link" data-reset>Reset to defaults</button></div>';
-  }
-
-  function goalLimit(k) { return (S.boot.goalLimits || LIMITS)[k]; }
-  function updateSave() {
-    var b = document.querySelector('[data-save]');
-    if (b) b.disabled = !GOALS.some(function (r) { return Number($('g_' + r[0]).value) !== Number(S.boot.goals[r[0]]); });
-  }
-  function stepGoal(k, dir) {
-    var r = GOALS.filter(function (x) { return x[0] === k; })[0], el = $('g_' + k);
-    var v = Number(el.value); if (!isFinite(v)) v = S.boot.goals[k];
-    el.value = Math.max(1, Math.min(goalLimit(k), Math.round(v) + dir * r[3]));
-    updateSave();
-  }
-  // Press and hold a − / + to keep stepping, like an iOS stepper.
-  var hold = null;
-  function stopHold() { if (hold) { clearTimeout(hold.t); clearInterval(hold.i); hold = null; } }
-  document.addEventListener('pointerdown', function (e) {
-    var b = e.target.closest('[data-step]'); if (!b) return;
-    stopHold(); stepGoal(b.dataset.step, Number(b.dataset.dir));
-    hold = { t: setTimeout(function () { hold.i = setInterval(function () { stepGoal(b.dataset.step, Number(b.dataset.dir)); }, 80); }, 400) };
-  });
-  ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (ev) { window.addEventListener(ev, stopHold, true); });
-
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
-  function visibleScope() { return S.tab === 'all' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
-  function preloadToday() {
-    if (S.preloading) return;
-    S.preloading = true;
-    var queue = [];
-    Object.keys(S.boot.mealsByHall || {}).forEach(function (unit) {
-      (S.boot.mealsByHall[unit] || []).forEach(function (meal) { queue.push([S.date, unit, meal]); });
-    });
-    function next() {
-      if (!queue.length) { S.preloading = false; return; }
-      var args = queue.shift(), k = scopeKey(args[0], args[1], args[2]);
-      if (S.cache[k] || S.pending[k]) { loadIngredients(args[0], args[1], args[2]); next(); return; }
-      call('apiMeal', args[0], args[1], args[2]).then(function (m) {
-        keep(k, m);
-        S.fresh[k] = true; loadIngredients(args[0], args[1], args[2]);
-        if (k === visibleScope()) render();
-        next();
-      }, function (e) { S.pending[k] = { error: e }; S.fresh[k] = true; if (k === visibleScope()) render(); next(); });
-    }
-    next();
+  function visibleScope() { return S.tab === 'menu' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
+
+  function bootFrom(f) {
+    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, goals: f.goals,
+      dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt };
   }
 
-  // Shows the session memory copy and refreshes once for the current page session.
+  // One network fetch per date at most; success replaces the copy on the phone and in memory.
+  function loadDay(date) {
+    if (S.loadingDay[date]) return;
+    S.loadingDay[date] = true;
+    call('apiDay', date).then(function (f) {
+      S.loadingDay[date] = false;
+      if (!f || f.serviceDate !== date) throw new Error('Server unavailable');
+      Net.saveDay(f, Date.now());
+      S.days[date] = f; S.dayErr[date] = null;
+      Object.keys(S.meals).forEach(function (k) { if (k.indexOf(date + '|') === 0) delete S.meals[k]; });
+      if (date === S.date || !S.boot) { S.boot = bootFrom(f); S.date = f.serviceDate; }
+      if (!S.started) start(); else render();
+    }).catch(function (e) {
+      S.loadingDay[date] = false; S.dayErr[date] = e;
+      if (S.days[date]) { toast('Couldn’t refresh. Showing saved menu.'); return; }
+      if (!S.boot) { $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot'); return; }
+      render();
+    });
+  }
+
+  // The day file for a date: the saved copy when fresh, otherwise fetch (showing the stale copy meanwhile).
+  // Judged once per date per session; resume clears that so a long-open app re-checks.
+  function dayFor(date) {
+    if (!S.checked[date]) {
+      S.checked[date] = true;
+      var saved = Net.savedDay(date), st = Net.dayState(saved, Date.now(), date);
+      if (st !== 'none' && !S.days[date]) S.days[date] = saved.file;
+      if (st !== 'fresh') loadDay(date);
+    }
+    return S.days[date] || null;
+  }
+
+  // An expanded copy of one meal from its day file; a meal not in the file yet shows as not loaded.
   function mealFor(date, unit, meal) {
     if (!meal) return null;
+    var f = dayFor(date);
+    if (!f) return S.dayErr[date] ? { error: S.dayErr[date] } : null;
     var k = scopeKey(date, unit, meal);
-    var have = S.cache[k] || S.pending[k];
-    if (!have && (have = savedMeal(k))) S.pending[k] = have;
-    if (have) loadIngredients(date, unit, meal);
-    if (!S.fresh[k] && !S.inflight[k] && !S.waitStart) {
-      S.inflight[k] = true;
-      call('apiMeal', date, unit, meal).then(function (m) {
-        S.inflight[k] = false; S.fresh[k] = true;
-        keep(k, m);
-        loadIngredients(date, unit, meal);
-        if (k === visibleScope()) render();
-        if (k === scopeKey(S.date, S.unit, S.meal)) preloadToday();
-      }, function (e) { S.inflight[k] = false; S.fresh[k] = true; if (!have) S.pending[k] = { error: e }; if (k === visibleScope()) render(); });
+    if (!S.meals[k]) {
+      var raw = f.meals && f.meals[unit + '|' + meal];
+      S.meals[k] = raw ? expandMeal(JSON.parse(JSON.stringify(raw)))
+        : { menuDate: date, unitOid: unit, mealName: meal, all: [], picks: [], stations: [], chef: null, coverage: { scraped: false, complete: false, discovered: 0 } };
     }
-    return have;
+    return S.meals[k];
   }
 
   function render() {
     S.shown = {};
     renderHeader();
     var v = $('view');
-    if (S.tab === 'prio') { v.innerHTML = viewPrio(); return; }
-    if (S.tab === 'all') {
+    if (S.tab === 'menu') {
       var f = S.allFilter;
       if (!f.date) f.date = S.date;
       if (!f.meal || mealsOn(f.date, S.unit).indexOf(f.meal) === -1) f.meal = mealsOn(f.date, S.unit)[0] || null;
@@ -638,33 +598,16 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
-    if (t.dataset.unit) { Net.rememberHall(t.dataset.unit); call('apiSetHall', t.dataset.unit).catch(function () {}); return setUnit(t.dataset.unit); }
+    if (t.dataset.unit) { Net.rememberHall(t.dataset.unit); return setUnit(t.dataset.unit); }
     if (t.dataset.meal) { S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
     if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
     if (t.hasAttribute('data-morepage')) { S.allPage++; render(); return; }
-    if (t.dataset.retry) { if (!S.boot) { boot(); return; } S.pending = {}; S.fresh = {}; render(); return; }
-    if (t.hasAttribute('data-redo')) {
-      t.disabled = true; t.textContent = 'Asking the Chef…';
-      call('apiRedoChef', S.date, S.unit, S.meal).then(function (r) {
-        if (r && r.error) { toast(r.error); render(); return; }
-        var rk = scopeKey(S.date, S.unit, S.meal); S.cache[rk] = expandMeal(r); S.pending[rk] = null; loadIngredients(S.date, S.unit, S.meal); render();
-      }, function (err) { toast(err.message); render(); });
-      return;
-    }
-    if (t.dataset.step) { if (e.detail === 0) stepGoal(t.dataset.step, Number(t.dataset.dir)); return; } // keyboard; pointers step on pointerdown
-    if (t.hasAttribute('data-reset')) { GOALS.forEach(function (r) { $('g_' + r[0]).value = S.boot.defaults[r[0]]; }); updateSave(); return; }
-    if (t.hasAttribute('data-save')) {
-      var goals = {}; ['calories', 'protein', 'netCarbs', 'fat'].forEach(function (k) { goals[k] = Number($('g_' + k).value); });
-      t.disabled = true;
-      call('apiSavePriorities', goals).then(function (r) { S.boot.goals = r.goals; S.cache = {}; S.pending = {}; S.fresh = {}; Net.cacheSet('meals', null); toast('Saved. Picks and Chef will use these.'); render(); },
-        function (err) { toast(err.message.replace(/^.*Invalid/, 'Check') + ' — use a positive number.'); t.disabled = false; });
-    }
+    if (t.dataset.retry) { S.checked = {}; S.dayErr = {}; if (!S.boot) { boot(); return; } render(); return; }
   });
 
   document.addEventListener('input', function (e) {
-    if (e.target.id && e.target.id.indexOf('g_') === 0) { updateSave(); return; }
     if (e.target.id === 'q') { S.allFilter.q = e.target.value; S.allPage = 1; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
   document.addEventListener('change', function (e) {
@@ -676,51 +619,34 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   });
 
   function start() {
-    var remembered = Net.lastHall() || S.boot.lastUnit;
+    S.started = true;
+    var remembered = Net.lastHall();
     var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
     setUnit(unit);
   }
 
-  function useBoot(b) { S.boot = b; S.date = b.serviceDate; }
-
-  // Seeds the first meal from a start payload so it shows without a second round trip.
-  function useStart(r) {
-    useBoot(r.boot);
-    if (r.meal && r.mealName) { var k = scopeKey(S.date, r.unitOid, r.mealName); keep(k, r.meal); S.fresh[k] = true; }
-  }
-
-  // Apps Script inlines the boot payload. On Vercel the page paints the copy saved on the phone, then refreshes in one call.
+  // Paint today's saved day file at once if there is one; fetch only when it is stale or missing.
   function boot() {
-    if (window.__BOOT) { useBoot(window.__BOOT); start(); return; }
-    var saved = Net.freshStart(Net.cacheGet('start'), Date.now());
-    // While the saved copy shows, hold other fetches; the start reply carries the fresh current meal.
-    if (saved) { S.waitStart = true; useStart(saved); start(); } else $('view').innerHTML = skeleton();
-    call('start').then(function (r) {
-      var first = !S.boot || S.reboot;
-      S.waitStart = false; S.reboot = false;
-      Net.cacheSet('start', { boot: r.boot, unitOid: r.unitOid, mealName: r.mealName, meal: null });
-      S.fresh = {}; useStart(r);
-      if (first) start(); else render();
-      preloadToday();
-    }, function (e) {
-      S.waitStart = false; S.reboot = false;
-      if (S.boot) { toast('Couldn’t refresh. Showing saved menu.'); render(); return; }
-      $('dateLine').textContent = ''; $('view').innerHTML = errorView(e, 'boot');
-    });
+    var today = Net.serviceDateNY(Date.now());
+    S.date = today;
+    var f = dayFor(today);
+    if (f) { S.boot = bootFrom(f); start(); } else if (!S.boot) $('view').innerHTML = skeleton();
   }
   boot();
 
   // A home-screen app can sit in memory for days. On return, reload for a new service day,
   // or re-pick the current meal after a long break.
   var hiddenAt = 0;
+  // Returning never fetches by itself: the saved file is re-judged and refreshed only if stale.
   function resume() {
-    if (!S.boot || window.__BOOT) return;
+    if (!S.boot) return;
+    S.checked = {}; S.dayErr = {};
     if (Net.serviceDateNY(Date.now()) !== S.date) {
-      S.cache = {}; S.pending = {}; S.fresh = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.reboot = true;
+      S.days = {}; S.meals = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.boot = null; S.started = false;
       boot();
     } else if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) {
-      S.fresh = {}; S.meal = null; setUnit(S.unit);
-    }
+      S.meal = null; setUnit(S.unit);
+    } else render();
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();

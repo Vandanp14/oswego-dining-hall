@@ -31,29 +31,19 @@ const ranked = g.rankItems(rows, g.CONFIG.goals).slice(0, 3);
 store.save('ChefPicks', [{ scopeKey: '2026-10-22|1|Breakfast', mode: 'normal', title: 'Protein-first breakfast', status: 'ok',
   itemsJson: JSON.stringify(ranked.map((r, i) => ({ itemOid: r.itemOid, itemName: r.itemName, servings: i === 0 ? 2 : 1 }))),
   totalsJson: JSON.stringify({ caloriesKcal: 610, proteinG: 74, netCarbsG: 9, fatG: 21 }), generatedAt: 1 }]);
-const responses = {
-  apiBootstrap: g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 8 * 60 }),
-  meals: {
-    '2026-10-22|1|Breakfast': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Breakfast')),
-    '2026-10-22|1|Lunch': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Lunch')),
-    '2026-10-22|1|Dinner': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner')),
-    '2026-10-22|2|Lunch': g.mealPayload_(g.apiMealImpl_(store, '2026-10-22', '2', 'Lunch')),
-  },
-  ingredients: {
-    '2026-10-22|1|Breakfast': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Breakfast')),
-    '2026-10-22|1|Lunch': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Lunch')),
-    '2026-10-22|1|Dinner': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner')),
-    '2026-10-22|2|Lunch': g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', '2', 'Lunch')),
-  },
-};
-const mock = `<script>window.__R=${JSON.stringify(responses)};window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
-apiBootstrap:function(){setTimeout(function(){ok(__R.apiBootstrap)},150)},
-apiStart:function(){setTimeout(function(){ok({boot:__R.apiBootstrap,unitOid:'1',mealName:'Breakfast',meal:__R.meals['2026-10-22|1|Breakfast']})},150)},
-apiMeal:function(d,u,m){setTimeout(function(){var r=__R.meals[[d,u,m].join('|')];r?ok(r):ok({menuDate:d,unitOid:u,mealName:m,picks:[],all:[],chef:null,coverage:{scraped:false,complete:false,discovered:0}})},150)},
-apiIngredients:function(d,u,m){setTimeout(function(){ok(__R.ingredients[[d,u,m].join('|')]||{})},100)},
-apiSetHall:function(){setTimeout(function(){ok({ok:true})},0)},
-apiRedoChef:function(){setTimeout(function(){ok({error:'Try again in 87s'})},300)},
-apiSavePriorities:function(gl){setTimeout(function(){ok({goals:gl})},150)}};return api})()}};</script>`;
+// One day file for 2026-10-22, built by the real server code, served after a short delay.
+const boot = g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 8 * 60 });
+const day = g.dayPayloadImpl_(boot, '2026-10-22', scope => {
+  const [d, u, m] = scope.split('|');
+  return g.mealPayload_(g.apiMealImpl_(store, d, u, m));
+}, null, Date.parse('2026-10-22T12:00:00Z'), 8 * 60);
+const ingredients = {};
+Object.keys(day.meals).forEach(k => { const [u, m] = k.split('|'); ingredients['2026-10-22|' + k] = g.ingredientsPayload_(g.apiMealImpl_(store, '2026-10-22', u, m)); });
+// The preview pins "today" to the fixture date so the saved-copy logic matches the data.
+const mock = `<script>window.__R=${JSON.stringify({ day, ingredients })};Date.now=(function(t){return function(){return t}})(Date.parse('2026-10-22T12:00:00-04:00'));
+window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
+apiDay:function(d){setTimeout(function(){d===__R.day.serviceDate?ok(__R.day):ok(Object.assign({},__R.day,{serviceDate:d,meals:{},mealsByHall:{},complete:false}))},150)},
+apiIngredients:function(d,u,m){setTimeout(function(){ok(__R.ingredients[[d,u,m].join('|')]||{})},100)}};return api})()}};</script>`;
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'index.html'), 'utf8').replace('<head>', '<head>' + mock);
 fs.writeFileSync(path.join(__dirname, 'preview.html'), html);
-console.log('wrote preview.html, picks:', responses.meals['2026-10-22|1|Breakfast'].all.filter(i => i.rank).length);
+console.log('wrote preview.html, meals:', Object.keys(day.meals).length, 'complete:', day.complete);
