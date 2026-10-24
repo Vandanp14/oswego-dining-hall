@@ -10,7 +10,10 @@ const NET_SRC = (PAGE.match(/<script id="net">([\s\S]*?)<\/script>/) || [])[1];
 
 function memStorage() {
   const m = {};
-  return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; }, m };
+  return {
+    getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; },
+    get length() { return Object.keys(m).length; }, key: i => Object.keys(m)[i] || null, m,
+  };
 }
 
 function load(opts) {
@@ -28,54 +31,45 @@ function load(opts) {
 
 test('net block exists', () => { assert.ok(NET_SRC, 'web/index.html needs <script id="net">'); });
 
-test('GET read action builds ?action=meal&args=', async () => {
+test('day is a GET to the Vercel proxy', async () => {
   const { Net, calls } = load();
-  await Net.call('apiMeal', '2026-10-22', '1', 'Dinner');
-  const u = new URL(calls[0].url);
-  assert.strictEqual(u.origin + u.pathname, Net.API_URL);
-  assert.strictEqual(u.searchParams.get('action'), 'meal');
-  assert.deepStrictEqual(JSON.parse(u.searchParams.get('args')), ['2026-10-22', '1', 'Dinner']);
+  await Net.call('apiDay', '2026-10-22');
+  assert.ok(calls[0].url.startsWith('/api/read?action=day&args='), calls[0].url);
+  assert.deepStrictEqual(JSON.parse(decodeURIComponent(calls[0].url.split('args=')[1])), ['2026-10-22']);
   assert.ok(!calls[0].init || !calls[0].init.method || calls[0].init.method === 'GET');
 });
 
-test('start is a GET read', async () => {
+test('ingredients is a GET to the Vercel proxy', async () => {
   const { Net, calls } = load();
-  await Net.call('start');
-  assert.strictEqual(new URL(calls[0].url).searchParams.get('action'), 'start');
+  await Net.call('apiIngredients', '2026-10-22', '1', 'Dinner');
+  assert.ok(calls[0].url.startsWith(Net.READ_URL + '?action=ingredients&args='));
 });
 
-test('write uses POST text/plain', async () => {
+test('write and retired functions no longer exist', async () => {
   const { Net, calls } = load();
-  await Net.call('apiSetHall', '2');
-  assert.strictEqual(calls[0].url, Net.API_URL);
-  assert.strictEqual(calls[0].init.method, 'POST');
-  assert.strictEqual(calls[0].init.headers['Content-Type'], 'text/plain;charset=utf-8');
-  assert.deepStrictEqual(JSON.parse(calls[0].init.body), { action: 'setHall', args: ['2'] });
+  for (const fn of ['apiSavePriorities', 'apiRedoChef', 'apiSetHall', 'start', 'apiMeal', 'apiBootstrap', 'apiDropTables'])
+    await assert.rejects(Net.call(fn), /Unknown action/);
+  assert.strictEqual(calls.length, 0);
 });
 
 test('ok:true unwraps data', async () => {
   const { Net } = load({ body: '{"ok":true,"data":{"x":5}}' });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(await Net.call('apiBootstrap'))), { x: 5 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(await Net.call('apiDay', 'd'))), { x: 5 });
 });
 
 test('ok:false rejects with server message', async () => {
-  const { Net } = load({ body: '{"ok":false,"error":"Unknown hall"}' });
-  await assert.rejects(Net.call('apiSetHall', 'x'), /Unknown hall/);
+  const { Net } = load({ body: '{"ok":false,"error":"Server unavailable"}' });
+  await assert.rejects(Net.call('apiDay', 'd'), /Server unavailable/);
 });
 
 test('HTML body rejects with Server unavailable', async () => {
   const { Net } = load({ body: '<html><body>Sorry, unable to open the file</body></html>' });
-  await assert.rejects(Net.call('apiMeal', 'a', 'b', 'c'), /^Error: Server unavailable$/);
+  await assert.rejects(Net.call('apiDay', 'd'), /^Error: Server unavailable$/);
 });
 
 test('fetch reject → No connection', async () => {
   const { Net } = load({ fetch: () => Promise.reject(new TypeError('Failed to fetch')) });
-  await assert.rejects(Net.call('start'), /^Error: No connection$/);
-});
-
-test('unknown function rejects', async () => {
-  const { Net } = load();
-  await assert.rejects(Net.call('apiDropTables'), /Unknown action/);
+  await assert.rejects(Net.call('apiDay', 'd'), /^Error: No connection$/);
 });
 
 test('uses google.script.run when present', async () => {
@@ -86,33 +80,32 @@ test('uses google.script.run when present', async () => {
     return (...a) => { seen.push([k, a]); ok('gas:' + k); };
   } });
   const { Net, calls } = load({ google: { script: { run: mk() } } });
-  assert.strictEqual(await Net.call('apiMeal', 'd', 'u', 'm'), 'gas:apiMeal');
-  assert.strictEqual(await Net.call('start'), 'gas:apiStart');
-  assert.deepStrictEqual(seen[0], ['apiMeal', ['d', 'u', 'm']]);
+  assert.strictEqual(await Net.call('apiDay', 'd'), 'gas:apiDay');
+  assert.deepStrictEqual(seen[0], ['apiDay', ['d']]);
   assert.strictEqual(calls.length, 0);
 });
 
 test('cache round-trips under the fa1: prefix', () => {
   const ls = memStorage();
   const { Net } = load({ localStorage: ls });
-  Net.cacheSet('start', { a: 1 });
-  assert.ok('fa1:start' in ls.m);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(Net.cacheGet('start'))), { a: 1 });
+  Net.cacheSet('hall', '2');
+  assert.ok('fa1:hall' in ls.m);
+  assert.strictEqual(Net.cacheGet('hall'), '2');
   assert.strictEqual(Net.cacheGet('missing'), null);
 });
 
 test('cache survives throwing localStorage', () => {
   const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('quota'); } };
   const { Net } = load({ localStorage: bad });
-  assert.strictEqual(Net.cacheGet('start'), null);
-  assert.doesNotThrow(() => Net.cacheSet('start', { a: 1 }));
+  assert.strictEqual(Net.cacheGet('hall'), null);
+  assert.doesNotThrow(() => Net.cacheSet('hall', '1'));
 });
 
 test('cache survives corrupt JSON', () => {
   const ls = memStorage();
-  ls.setItem('fa1:start', '{oops');
+  ls.setItem('fa1:day:2026-10-22', '{oops');
   const { Net } = load({ localStorage: ls });
-  assert.strictEqual(Net.cacheGet('start'), null);
+  assert.strictEqual(Net.savedDay('2026-10-22'), null);
 });
 
 test('serviceDateNY rolls over at 3 a.m. NY', () => {
@@ -122,13 +115,47 @@ test('serviceDateNY rolls over at 3 a.m. NY', () => {
   assert.strictEqual(Net.serviceDateNY(Date.UTC(2026, 10, 1, 7, 30)), '2026-10-31');
 });
 
-test('cached start from another service day is ignored', () => {
+const H = 3600000;
+const file = (date, complete) => ({ serviceDate: date, complete, meals: {} });
+
+test('dayState: complete fresh 4 h, incomplete 15 min, other date none', () => {
   const { Net } = load();
-  const now = Date.UTC(2026, 9, 23, 16, 0);
-  assert.strictEqual(Net.freshStart({ boot: { serviceDate: '2026-10-22' } }, now), null);
-  assert.strictEqual(Net.freshStart(null, now), null);
-  const ok = { boot: { serviceDate: '2026-10-23' } };
-  assert.strictEqual(Net.freshStart(ok, now), ok);
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: file('2026-10-22', true) }, 4 * H - 1, '2026-10-22'), 'fresh');
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: file('2026-10-22', true) }, 4 * H, '2026-10-22'), 'stale');
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: file('2026-10-22', false) }, 15 * 60000 - 1, '2026-10-22'), 'fresh');
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: file('2026-10-22', false) }, 15 * 60000, '2026-10-22'), 'stale');
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: file('2026-10-21', true) }, 1, '2026-10-22'), 'none');
+  assert.strictEqual(Net.dayState(null, 1, '2026-10-22'), 'none');
+  assert.strictEqual(Net.dayState({ fetchedAt: 0 }, 1, '2026-10-22'), 'none');
+});
+
+test("yesterday's file is never today after the 3 a.m. rollover", () => {
+  const { Net } = load();
+  const at0305 = Date.UTC(2026, 9, 23, 7, 5); // 03:05 EDT
+  Net.saveDay(file('2026-10-22', true), at0305 - 2 * H);
+  const today = Net.serviceDateNY(at0305);
+  assert.strictEqual(today, '2026-10-23');
+  assert.strictEqual(Net.dayState(Net.savedDay(today), at0305, today), 'none');
+});
+
+test('saveDay drops past dates and keeps tomorrow', () => {
+  const ls = memStorage();
+  const { Net } = load({ localStorage: ls });
+  const noon = Date.UTC(2026, 9, 23, 16, 0);
+  Net.saveDay(file('2026-10-22', true), noon - 30 * H);
+  Net.saveDay(file('2026-10-24', true), noon);
+  Net.saveDay(file('2026-10-23', true), noon);
+  assert.strictEqual(Net.savedDay('2026-10-22'), null);
+  assert.strictEqual(Net.savedDay('2026-10-23').fetchedAt, noon);
+  assert.ok(Net.savedDay('2026-10-24'));
+  assert.ok(ls.m['fa1:hall'] === undefined);
+});
+
+test('throwing localStorage: saveDay/savedDay never throw', () => {
+  const bad = { getItem() { throw new Error('x'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('x'); }, get length() { throw new Error('x'); } };
+  const { Net } = load({ localStorage: bad });
+  assert.doesNotThrow(() => Net.saveDay(file('2026-10-22', true), 1));
+  assert.strictEqual(Net.savedDay('2026-10-22'), null);
 });
 
 test('a hung request times out as No connection', async () => {
@@ -137,10 +164,21 @@ test('a hung request times out as No connection', async () => {
     fetch: (url, init) => new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(new Error('aborted'))); }),
     extra: { AbortController, setTimeout: (fn, ms) => { fire = { fn, ms }; return 1; }, clearTimeout: () => {} },
   });
-  const p = Net.call('start');
-  assert.ok(fire && fire.ms >= 10000 && fire.ms <= 20000, 'timeout armed');
+  const p = Net.call('apiIngredients', 'd', 'u', 'm');
+  assert.strictEqual(fire.ms, 15000);
   fire.fn();
   await assert.rejects(p, /^Error: No connection$/);
+});
+
+test('day read waits 30 s before timing out', () => {
+  const armed = [];
+  const { Net } = load({
+    fetch: () => new Promise(() => {}),
+    extra: { AbortController, setTimeout: (fn, ms) => { armed.push(ms); return 1; }, clearTimeout: () => {} },
+  });
+  Net.call('apiDay', '2026-10-30');
+  Net.call('apiIngredients', '2026-10-30', '2', 'Dinner');
+  assert.deepStrictEqual(armed, [30000, 15000]);
 });
 
 test('phone remembers the last hall', () => {
@@ -151,14 +189,9 @@ test('phone remembers the last hall', () => {
   assert.strictEqual(Net.lastHall(), '2');
 });
 
-test('Chef redo waits long enough for Gemini fallbacks', async () => {
-  const armed = [];
-  const { Net } = load({
-    fetch: () => new Promise(() => {}),
-    extra: { AbortController, setTimeout: (fn, ms) => { armed.push(ms); return 1; }, clearTimeout: () => {} },
-  });
-  Net.call('apiRedoChef', '2026-10-30', '2', 'Dinner');
-  Net.call('apiMeal', '2026-10-30', '2', 'Dinner');
-  assert.ok(armed[0] >= 60000, 'redo timeout ' + armed[0] + 'ms is shorter than a slow Chef run (~25s)');
-  assert.ok(armed[1] <= 20000, 'reads keep the short timeout');
+test('only a file for the current service day may become the boot file', () => {
+  const { Net } = load();
+  const at0305 = Date.UTC(2026, 9, 23, 7, 5);
+  assert.strictEqual(Net.isToday('2026-10-22', at0305), false);
+  assert.strictEqual(Net.isToday('2026-10-23', at0305), true);
 });

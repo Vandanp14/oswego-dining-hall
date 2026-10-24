@@ -1,4 +1,6 @@
-// Generates src/Index.html (served by Apps Script at the old link) from web/index.html (served by Vercel).
+// Generates src/Index.html (served by Apps Script at the old link) from web/index.html (served by Vercel),
+// and stamps web/sw.js with a hash of the page so phones pick up each new version.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,11 +18,18 @@ function syncGasUi(html) {
   return lines.join('\n');
 }
 
-if (require.main === module) {
-  const root = path.join(__dirname, '..');
-  const out = syncGasUi(fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8'));
-  fs.writeFileSync(path.join(root, 'src', 'Index.html'), out);
-  console.log('wrote src/Index.html');
+function stampSw(swText, indexHtml) {
+  const v = crypto.createHash('sha256').update(indexHtml).digest('hex').slice(0, 12);
+  return swText.replace(/^const VERSION = '[^']*';/, "const VERSION = '" + v + "';");
 }
 
-module.exports = { syncGasUi };
+if (require.main === module) {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
+  fs.writeFileSync(path.join(root, 'src', 'Index.html'), syncGasUi(html));
+  const swPath = path.join(root, 'web', 'sw.js');
+  fs.writeFileSync(swPath, stampSw(fs.readFileSync(swPath, 'utf8'), html));
+  console.log('wrote src/Index.html and stamped web/sw.js');
+}
+
+module.exports = { syncGasUi, stampSw };
