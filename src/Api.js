@@ -107,13 +107,14 @@ function apiStartImpl_(boot, mealFn) {
 
 // ---- JSON API for the Vercel-hosted page: GET ?action=&args=[...] for reads, POST {action,args} for writes ----
 
-const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients'];
+const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients', 'day'];
 
 var API_ACTIONS_ = {
   start: () => apiStart(),
   bootstrap: () => apiBootstrap(),
   meal: (d, u, m) => apiMeal(d, u, m),
   ingredients: (d, u, m) => apiIngredients(d, u, m),
+  day: d => apiDay(d),
   setHall: u => apiSetHall(u),
   savePriorities: goals => apiSavePriorities(goals),
   redoChef: (d, u, m) => apiRedoChef(d, u, m),
@@ -180,6 +181,7 @@ function doGet(e) {
 function apiBootstrap() { return cachedBoot_(); }
 function apiStart() { return apiStartImpl_(cachedBoot_(), fastMeal_); }
 function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
+function apiDay(menuDate) { return fastDay_(String(menuDate)); }
 function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(String(menuDate), String(unitOid), String(mealName)); }
 function apiSetHall(unitOid) { return apiSetHallImpl_(openStore_(), unitOid); }
 function apiSavePriorities(goals) { return { goals: apiSavePrioritiesImpl_(openStore_(), goals) }; }

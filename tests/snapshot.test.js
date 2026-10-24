@@ -82,3 +82,45 @@ test('stations without a course position sort by name after numbered ones', () =
   });
   assert.deepStrictEqual(Array.from(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')).stations), ['Grill', 'Deli', 'Soup']);
 });
+
+const ENDS = { Breakfast: 630, Lunch: 930, Dinner: 1200 };
+const done = chef => ({ coverage: { complete: true }, chef });
+
+test('dayComplete_ needs every meal complete with a Chef plate unless the meal has ended', () => {
+  const byHall = { 1: ['Breakfast', 'Dinner'] };
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done(null), '1|Dinner': done({}) }, byHall, ENDS, 180, 700), true);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done(null), '1|Dinner': done({}) }, byHall, ENDS, 180, 600), false);
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({}) }, byHall, ENDS, 180, 700), false);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': done({}), '1|Dinner': done(null) }, byHall, ENDS, 180, null), false);
+  assert.strictEqual(g.dayComplete_({ '1|Breakfast': { coverage: { complete: false }, chef: {} }, '1|Dinner': done({}) }, byHall, ENDS, 180, 700), false);
+  assert.strictEqual(g.dayComplete_({}, {}, ENDS, 180, 700), false);
+});
+
+test('dayComplete_ counts the small hours as after every meal', () => {
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done(null) }, { 1: ['Dinner'] }, ENDS, 180, 60), true);
+});
+
+test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () => {
+  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, goals: {}, dates: ['2026-10-22'],
+    mealsByDate: { '2026-10-22': { 1: ['Lunch', 'Dinner'] } }, updatedAt: 5 };
+  const cached = { '2026-10-22|1|Lunch': done({}) };
+  const built = [];
+  const a = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, k => { built.push(k); return done({}); }, 99, 600);
+  assert.deepStrictEqual(built, ['2026-10-22|1|Dinner']);
+  assert.strictEqual(a.complete, true);
+  assert.deepStrictEqual(Object.keys(a.meals).sort(), ['1|Dinner', '1|Lunch']);
+  assert.strictEqual(a.serviceDate, '2026-10-22'); assert.strictEqual(a.today, '2026-10-22'); assert.strictEqual(a.generatedAt, 99);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.goals)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.mealsByHall)), { 1: ['Lunch', 'Dinner'] });
+  const b = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, null, 99, 600);
+  assert.deepStrictEqual(Object.keys(b.meals), ['1|Lunch']);
+  assert.strictEqual(b.complete, false);
+});
+
+test('dayPayloadImpl_ for a date with no meals is empty and incomplete', () => {
+  const boot = { serviceDate: '2026-10-22', halls: [], mealEnds: ENDS, rollover: 180, mealsByDate: {} };
+  const d = g.dayPayloadImpl_(boot, '2026-10-24', () => null, () => null, 1, null);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d.meals)), {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d.mealsByHall)), {});
+  assert.strictEqual(d.complete, false);
+});
