@@ -7,7 +7,8 @@ const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 // Everyone gets the owner's defaults; the old GOALS/GOALS_VERSION properties are ignored.
 function goalsFrom_(store) { return Object.assign({}, CONFIG.goals); }
 
-function goalsVersion_(store) { return 'defaults'; }
+// Bumped when plate shape changes so every current meal is replanned once.
+function goalsVersion_(store) { return 'defaults-plates-1'; }
 
 function liveRows_(store, scopeKey) {
   return store.load('MenuData').filter(r => r.scopeKey === scopeKey && r.status !== 'removed');
@@ -33,7 +34,7 @@ function generateChef_(store, scopeKey, deps) {
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
-  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', status: 'ok', error: '', trail: '' };
+  const rec = { scopeKey, menuDate, unitOid, mealName, mode, model: '', title: '', itemsJson: '[]', totalsJson: '{}', platesJson: '[]', status: 'ok', error: '', trail: '' };
 
   if (mode === 'none') {
     rec.status = 'empty';
@@ -42,9 +43,11 @@ function generateChef_(store, scopeKey, deps) {
       const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, eligible: ranked, goals, cfg });
       const byId = {};
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
-      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg).ok);
-      const v = validateChefOutput(out.text, byId, cfg);
-      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), title: v.title, itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals) });
+      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg, goals).ok);
+      const v = validateChefOutput(out.text, byId, cfg, goals);
+      // No plate met its goal: final until the menu changes, so no backoff retries.
+      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: v.plates.length ? 'ok' : 'nomatch', title: v.title,
+        itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals || {}), platesJson: JSON.stringify(v.plates) });
     } catch (e) {
       Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
     }

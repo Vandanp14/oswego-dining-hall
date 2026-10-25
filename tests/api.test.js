@@ -24,7 +24,7 @@ function seeded(complete = true) {
 
 const geminiOk = (ids, calls) => req => {
   calls && calls.push(req.url);
-  const text = JSON.stringify({ title: 'Protein plate', items: ids.map(i => ({ itemOid: i, servings: 1 })) });
+  const text = JSON.stringify({ plates: [{ goal: 'protein', title: 'Protein plate', items: ids.map(i => ({ itemOid: i, servings: 1 })) }] });
   return { code: 200, headers: {}, body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }) };
 };
 
@@ -60,6 +60,7 @@ test('generateChef stores validated items and computed totals', () => {
   const items = JSON.parse(rec.itemsJson);
   assert.deepStrictEqual(items.map(i => i.itemOid), ['B', 'C']);
   assert.strictEqual(JSON.parse(rec.totalsJson).proteinG, 58);
+  assert.deepStrictEqual(JSON.parse(rec.platesJson).map(p => p.goal), ['protein']);
   assert.strictEqual(g.chefDue_(store, 10).length, 0);
   assert.strictEqual(store.tables.ChefPicks.length, 1);
 });
@@ -103,7 +104,7 @@ test('bootstrap lists meals per hall for the service date', () => {
 
 test('a failed chef call keeps the previous good plate and backs off', () => {
   const store = seeded();
-  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B']), apiKey: 'K', nowMs: 5 });
+  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B', 'C']), apiKey: 'K', nowMs: 5 });
   store.save('Runs', store.load('Runs').map(r => Object.assign(r, { updatedAt: 99 })));
   const rec = g.generateChef_(store, SCOPE, { httpFn: () => ({ code: 503, headers: {}, body: '' }), apiKey: 'K', nowMs: 1000 });
   const row = store.tables.ChefPicks[0];
@@ -180,7 +181,32 @@ test('goals ignore the GOALS property and always use defaults', () => {
 
 test('chefDue_ ignores a stale GOALS_VERSION property', () => {
   const s = seeded();
-  s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
+  s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: g.goalsVersion_(s), nextTryAt: 0 }]);
   s.setProp('GOALS_VERSION', '7');
   assert.strictEqual(g.chefDue_(s, 10).length, 0);
+});
+
+test('generateChef marks nomatch when no plate meets its goal, without retrying models', () => {
+  const store = seeded(); const calls = [];
+  const rec = g.generateChef_(store, SCOPE, { httpFn: geminiOk(['A'], calls), apiKey: 'K', nowMs: 5 });
+  assert.strictEqual(rec.status, 'nomatch');
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(store.tables.ChefPicks[0].nextTryAt, 0);
+  assert.strictEqual(g.chefDue_(store, 10 * 3600 * 1000).length, 0);
+  store.save('Runs', store.load('Runs').map(r => Object.assign(r, { updatedAt: 2 })));
+  assert.strictEqual(g.chefDue_(store, 20).length, 1);
+});
+
+test('apiMeal exposes chef.plates and [] for legacy rows', () => {
+  const store = seeded();
+  g.generateChef_(store, SCOPE, { httpFn: geminiOk(['B', 'C']), apiKey: 'K', nowMs: 5 });
+  assert.strictEqual(g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner').chef.plates[0].goal, 'protein');
+  store.save('ChefPicks', store.load('ChefPicks').map(r => Object.assign(r, { platesJson: '' })));
+  assert.deepStrictEqual([...g.apiMealImpl_(store, '2026-10-22', '1', 'Dinner').chef.plates], []);
+});
+
+test('the plates goals version makes existing plates due once', () => {
+  const s = seeded();
+  s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
+  assert.strictEqual(g.chefDue_(s, 10).length, 1);
 });

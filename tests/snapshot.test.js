@@ -96,6 +96,10 @@ test('dayComplete_ needs every meal complete with a Chef plate unless the meal h
   assert.strictEqual(g.dayComplete_({}, {}, ENDS, 180, 700), false);
 });
 
+test('dayComplete_ treats a nomatch Chef state as done', () => {
+  assert.strictEqual(g.dayComplete_({ '1|Dinner': done({ status: 'nomatch' }) }, { 1: ['Dinner'] }, ENDS, 180, 700), true);
+});
+
 test('dayComplete_ counts the small hours as after every meal', () => {
   assert.strictEqual(g.dayComplete_({ '1|Dinner': done(null) }, { 1: ['Dinner'] }, ENDS, 180, 60), true);
 });
