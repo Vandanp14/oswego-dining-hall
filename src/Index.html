@@ -110,10 +110,11 @@ nav svg{width:26px;height:26px}
 nav .f{display:none}
 nav button.on{color:var(--accent)}
 nav button.on .o{display:none}nav button.on .f{display:block}
-.chef-hero{padding:16px}.chef-hero .kicker{font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-.chef-title{font:700 21px/1.2 var(--display);letter-spacing:-.015em;margin:4px 0 10px}
-.chef-row{display:flex;justify-content:space-between;padding:11px 0;border-top:.5px solid var(--sep);font-size:15px}
-.chef-row span:last-child{color:var(--accent-strong);font-weight:600}
+.plate{min-height:76px;padding:12px 12px 12px 16px}
+.plate .pk{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent-strong)}
+.plate .pt{font-size:17px;font-weight:600;line-height:1.25;margin:2px 0}
+.plate .ps{font-size:13px;color:var(--muted)}
+.plate .pp{flex:none;font-size:20px;font-weight:700;letter-spacing:-.01em;color:var(--accent-strong)}
 .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .tot{background:var(--bg);border-radius:10px;padding:9px 4px;text-align:center}.tot b{display:block;font-size:18px;font-weight:700;letter-spacing:-.01em}.tot span{font-size:11px;color:var(--muted)}
 .search{width:100%;min-height:40px;padding:0 12px 0 34px;border-radius:10px;border:0;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238E8E93' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E") no-repeat 11px 50%/15px;color:var(--text);font:16px var(--font);margin-bottom:10px;-webkit-appearance:none}
@@ -124,7 +125,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .day-seg{margin-bottom:10px}
 .stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
 .stations .chip{min-height:44px;border-radius:22px}
-.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;scroll-margin-top:calc(var(--stick) + 60px)}
+.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.stsec{scroll-margin-top:calc(var(--stick) + 60px)}
 .more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;min-height:48px;position:relative}.field+.field::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .field label{font-size:16px}.field .unit{font-size:13px;color:var(--muted);margin-left:6px}
@@ -164,9 +166,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <div class="sheet-body" id="sheetBody"></div>
 </div>
 <nav id="tabs">
-  <button data-tab="picks" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
+  <button data-tab="menu" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
+  <button data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
-  <button data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
 </nav>
 <script>window.__BOOT = <?!= bootJson ?>;</script>
 <script id="net">
@@ -304,8 +306,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 (function () {
   'use strict';
   // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
-  var S = { boot: null, tab: 'picks', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
-    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [] };
+  var S = { boot: null, tab: 'menu', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
+    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [], jumped: null };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -357,8 +359,12 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     $('title').textContent = $('miniTitle').textContent = { picks: 'Protein Picks', chef: 'Chef', menu: 'Menu' }[S.tab];
     var g = b.goals || {};
     var fmt = function (v) { return Number(v).toLocaleString('en-US'); };
-    $('subLine').hidden = S.tab !== 'picks';
-    $('subLine').textContent = 'Ranked for ' + fmt(g.protein) + ' g protein · ' + fmt(g.calories) + ' kcal';
+    $('subLine').hidden = false;
+    $('subLine').textContent = {
+      picks: 'Today’s items ranked for ' + fmt(g.protein) + ' g protein · ' + fmt(g.calories) + ' kcal',
+      chef: 'Four plates the AI built from today’s menu, each for a different goal. Tap one for the full plate.',
+      menu: 'Everything served today, by station.',
+    }[S.tab];
     var hall = b.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
     $('miniSub').textContent = [hall && hall.hallName, S.tab === 'menu' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
     $('hallBar').innerHTML = '<div class="seg">' + b.halls.map(function (h) {
@@ -401,14 +407,28 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function setSheetY(y) { sheet.y = y; $('sheet').style.transform = y ? 'translateY(' + y + 'px)' : ''; }
 
   function openSheet(it, scope) {
-    var el = $('sheet');
-    sheet.from = document.activeElement;
-    $('sheetTitle').textContent = it.itemName;
-    $('sheetSub').textContent = [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · ');
-    $('sheetBody').innerHTML = sheetContent(it, scope);
-    $('sheetBody').scrollTop = 0;
+    showSheet(it.itemName, [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · '), sheetContent(it, scope));
     // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
     var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
+  }
+
+  function openPlateSheet(i) {
+    var p = S.plates && S.plates[i];
+    if (!p) return;
+    var t = p.totals || {}, meta = PLATE_GOALS[p.goal];
+    showSheet(p.title, meta ? meta[0] + ' · ' + meta[1] : 'Chef pick',
+      '<div class="group num">' + (p.items || []).map(function (x) { return '<div class="kv"><span>' + esc(x.itemName) + '</span><span>×' + x.servings + '</span></div>'; }).join('') + '</div>' +
+      '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
+      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div>');
+  }
+
+  function showSheet(title, sub, bodyHtml) {
+    var el = $('sheet');
+    sheet.from = document.activeElement;
+    $('sheetTitle').textContent = title;
+    $('sheetSub').textContent = sub;
+    $('sheetBody').innerHTML = bodyHtml;
+    $('sheetBody').scrollTop = 0;
     $('scrim').hidden = false; el.hidden = false; setSheetY(0);
     document.documentElement.classList.add('locked');
     void el.offsetWidth;
@@ -506,18 +526,25 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return html + '<div class="group ranked">' + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true, scope: scopeKey(S.date, S.unit, S.meal) }); }).join('') + '</div>';
   }
 
+  var PLATE_GOALS = { protein: ['Max protein', 'Most protein for the calories'], lowcarb: ['Low carb', 'Lowest carbs, protein still high'],
+    lighter: ['Lighter', 'Smaller plate, still protein-focused'], tasty: ['Tasty', 'Goes together, protein stays high'] };
+
   function viewChef(meal) {
     if (!S.meal) return '<div class="empty"><b>No meals listed</b>Nothing to cook with today.</div>';
     var c = meal.chef;
     if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.</div>';
     if (c.status === 'empty' || c.mode === 'none') return '<div class="empty"><b>Nothing verified on this menu yet</b>The Chef only uses beef-free items with full nutrition.</div>';
     if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + '</div>';
-    var t = c.totals || {};
-    return coverageBanner(meal) + '<div class="group chef-hero"><div class="kicker">' + (c.mode === 'mix' ? 'Mix & match' : 'Best of today') + '</div>' +
-      '<div class="chef-title">' + esc(c.title) + '</div>' +
-      c.items.map(function (i) { return '<div class="chef-row"><span>' + esc(i.itemName) + '</span><span class="num">×' + i.servings + '</span></div>'; }).join('') +
-      '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
-      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div></div>';
+    if (c.status === 'nomatch') return coverageBanner(meal) + '<div class="empty"><b>No plate fit a goal today</b>Browse the Menu tab for everything served.<div style="margin-top:14px"><button class="btn go" data-goto="menu">Open Menu</button></div></div>';
+    // Rows from before four-plate plans carry one plate in the legacy fields.
+    var plates = S.plates = c.plates && c.plates.length ? c.plates : [{ goal: null, title: c.title, items: c.items || [], totals: c.totals || {} }];
+    return coverageBanner(meal) + '<div class="group">' + plates.map(function (p, i) {
+      var t = p.totals || {}, label = PLATE_GOALS[p.goal] ? PLATE_GOALS[p.goal][0] : 'Chef pick', count = (p.items || []).length;
+      return '<div class="row"><button class="item plate" data-plate="' + i + '" aria-label="' + esc(label + ': ' + p.title + ', ' + n(t.proteinG) + ' grams protein') + '">' +
+        '<div><div class="pk">' + label + '</div><div class="pt">' + esc(p.title) + '</div>' +
+        '<div class="ps num">' + count + (count === 1 ? ' item' : ' items') + ' · ' + n(t.caloriesKcal) + ' cal · ' + n(t.netCarbsG, 'g') + ' net carbs</div></div>' +
+        '<b class="pp num">' + n(t.proteinG, 'g') + '</b>' + CHEV + '</button></div>';
+    }).join('') + '</div>';
   }
 
   function tomorrowOf() { return (S.boot.dates || []).filter(function (d) { return d > S.date; })[0] || null; }
@@ -538,9 +565,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return ctrl + coverageBanner(meal) +
       '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
       secs.map(function (x, i) {
-        return '<h2 class="sth" id="st-' + i + '">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
+        // Each station is its own section so its sticky header scrolls away with it; otherwise passed headers pile up and jumps back go nowhere.
+        return '<section class="stsec" id="st-' + i + '"><h2 class="sth">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
           x.items.map(function (it) { return itemCard(it, 0, { scope: scope, noStation: true }); }).join('') +
-          (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div>';
+          (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div></section>';
       }).join('');
   }
 
@@ -552,12 +580,17 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!bar || S.tab !== 'menu') return;
     var line = bar.getBoundingClientRect().bottom + 8, active = 0;
     for (var i = 0; i < S.menuSecs.length; i++) { var h = $('st-' + i); if (h && h.getBoundingClientRect().top <= line) active = i; }
+    // Short last stations can't scroll up to the bar; at the bottom, keep the chip the user tapped.
+    var atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    if (atEnd && S.jumped != null && S.jumped > active) active = S.jumped;
     var chips = bar.querySelectorAll('[data-jump]');
     Array.prototype.forEach.call(chips, function (c, i) { c.classList.toggle('on', i === active); });
     var c = chips[active];
     if (c && (c.offsetLeft < bar.scrollLeft || c.offsetLeft + c.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = c.offsetLeft - 16;
   }
   window.addEventListener('scroll', function () { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spyStations); } }, { passive: true });
+  // A finger or wheel scroll is the user taking over from a chip jump.
+  ['touchstart', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { S.jumped = null; }, { passive: true }); });
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
@@ -663,6 +696,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.dataset.meal) { if (S.tab === 'menu') S.allFilter.meal = t.dataset.meal; else S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
     if (t.dataset.jump) {
+      S.jumped = Number(t.dataset.jump);
+      requestAnimationFrame(spyStations); // already at the bottom, no scroll event will light the chip
       var h = $('st-' + t.dataset.jump), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (h) h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       return;
@@ -673,6 +708,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
+    if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }
     if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
     if (t.dataset.retry) { S.checked = {}; S.dayErr = {}; if (!S.boot) { boot(); return; } render(); return; }
   });

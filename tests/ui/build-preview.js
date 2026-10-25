@@ -28,9 +28,21 @@ const store = memStore({
   ],
 });
 const ranked = g.rankItems(rows, g.CONFIG.goals).slice(0, 3);
+// Four goal plates with totals computed from the fixture rows, as the server would.
+function previewPlates() {
+  const top = g.rankItems(rows, g.CONFIG.goals);
+  const plate = (goal, title, picks) => {
+    const items = picks.map(([i, servings]) => ({ itemOid: top[i].itemOid, itemName: top[i].itemName, servings }));
+    const sum = f => items.reduce((s, x) => s + f(top.find(t => t.itemOid === x.itemOid)) * x.servings, 0);
+    return { goal, title, items, totals: { caloriesKcal: sum(r => r.caloriesKcal), proteinG: sum(r => r.proteinG), netCarbsG: sum(r => r.netCarbsG), fatG: sum(r => r.fatG) } };
+  };
+  return [plate('protein', 'Double protein breakfast', [[0, 2], [1, 1], [2, 1]]), plate('lowcarb', 'Eggs and greens', [[1, 1], [3, 1]]),
+    plate('lighter', 'Light start', [[2, 1], [4, 1]]), plate('tasty', 'Breakfast sandwich plate', [[0, 1], [5, 1], [6, 1], [3, 1]])];
+}
 store.save('ChefPicks', [{ scopeKey: '2026-10-22|1|Breakfast', mode: 'normal', title: 'Protein-first breakfast', status: 'ok',
   itemsJson: JSON.stringify(ranked.map((r, i) => ({ itemOid: r.itemOid, itemName: r.itemName, servings: i === 0 ? 2 : 1 }))),
-  totalsJson: JSON.stringify({ caloriesKcal: 610, proteinG: 74, netCarbsG: 9, fatG: 21 }), generatedAt: 1 }]);
+  totalsJson: JSON.stringify({ caloriesKcal: 610, proteinG: 74, netCarbsG: 9, fatG: 21 }), generatedAt: 1,
+  platesJson: JSON.stringify(previewPlates()) }]);
 // One day file for 2026-10-22, built by the real server code, served after a short delay.
 const boot = g.apiBootstrapImpl_(store, { iso: '2026-10-22', minutes: 8 * 60 });
 const day = g.dayPayloadImpl_(boot, '2026-10-22', scope => {

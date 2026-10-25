@@ -63,6 +63,7 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
     chef: chefRow ? {
       mode: chefRow.mode, title: chefRow.title, status: chefRow.status, error: chefRow.status === 'error' ? 'The Chef couldn’t plan this meal yet. It will retry.' : '', generatedAt: chefRow.generatedAt,
       items: JSON.parse(chefRow.itemsJson || '[]'), totals: JSON.parse(chefRow.totalsJson || '{}'),
+      plates: JSON.parse(chefRow.platesJson || '[]'),
     } : null,
     coverage: {
       scraped: !!run, complete: !!(run && run.complete === true), discovered: run ? Number(run.discovered) || 0 : 0,
