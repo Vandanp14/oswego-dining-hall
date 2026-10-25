@@ -2,6 +2,15 @@
 // Each returns true when the behavior is right.
 window.__checks = {
   // Menu station chips: jumping back to an earlier station scrolls there, and the last chip lights up when tapped.
+  // Menu station chips: at the bottom already, tapping the last chip still lights it (no scroll event fires).
+  async lastChipAtBottom() {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    scrollTo(0, document.documentElement.scrollHeight); await w(400);
+    window.dispatchEvent(new Event('touchstart'));
+    const chips = [...document.querySelectorAll('[data-jump]')];
+    chips[chips.length - 1].click(); await w(400);
+    return chips[chips.length - 1].classList.contains('on');
+  },
   async stationJumps() {
     const w = ms => new Promise(r => setTimeout(r, ms));
     const settle = async () => { let y; do { y = scrollY; await w(250); } while (y !== scrollY); };

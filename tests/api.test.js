@@ -191,6 +191,8 @@ test('generateChef marks nomatch when no plate meets its goal, without retrying 
   const rec = g.generateChef_(store, SCOPE, { httpFn: geminiOk(['A'], calls), apiKey: 'K', nowMs: 5 });
   assert.strictEqual(rec.status, 'nomatch');
   assert.strictEqual(calls.length, 1);
+  // Pages still on the previous shell draw the legacy title, so it must read sensibly.
+  assert.strictEqual(store.tables.ChefPicks[0].title, 'No plate fit a goal today');
   assert.strictEqual(store.tables.ChefPicks[0].nextTryAt, 0);
   assert.strictEqual(g.chefDue_(store, 10 * 3600 * 1000).length, 0);
   store.save('Runs', store.load('Runs').map(r => Object.assign(r, { updatedAt: 2 })));

@@ -697,6 +697,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
     if (t.dataset.jump) {
       S.jumped = Number(t.dataset.jump);
+      requestAnimationFrame(spyStations); // already at the bottom, no scroll event will light the chip
       var h = $('st-' + t.dataset.jump), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (h) h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       return;

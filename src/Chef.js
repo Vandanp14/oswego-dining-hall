@@ -46,7 +46,7 @@ function generateChef_(store, scopeKey, deps) {
       const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg, goals).ok);
       const v = validateChefOutput(out.text, byId, cfg, goals);
       // No plate met its goal: final until the menu changes, so no backoff retries.
-      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: v.plates.length ? 'ok' : 'nomatch', title: v.title,
+      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: v.plates.length ? 'ok' : 'nomatch', title: v.plates.length ? v.title : 'No plate fit a goal today',
         itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals || {}), platesJson: JSON.stringify(v.plates) });
     } catch (e) {
       Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
