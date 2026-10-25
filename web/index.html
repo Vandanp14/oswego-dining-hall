@@ -127,7 +127,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .day-seg{margin-bottom:10px}
 .stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
 .stations .chip{min-height:44px;border-radius:22px}
-.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;scroll-margin-top:calc(var(--stick) + 60px)}
+.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.stsec{scroll-margin-top:calc(var(--stick) + 60px)}
 .more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;min-height:48px;position:relative}.field+.field::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .field label{font-size:16px}.field .unit{font-size:13px;color:var(--muted);margin-left:6px}
@@ -308,7 +309,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   'use strict';
   // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
   var S = { boot: null, tab: 'menu', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
-    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [] };
+    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [], jumped: null };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -566,9 +567,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return ctrl + coverageBanner(meal) +
       '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
       secs.map(function (x, i) {
-        return '<h2 class="sth" id="st-' + i + '">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
+        // Each station is its own section so its sticky header scrolls away with it; otherwise passed headers pile up and jumps back go nowhere.
+        return '<section class="stsec" id="st-' + i + '"><h2 class="sth">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
           x.items.map(function (it) { return itemCard(it, 0, { scope: scope, noStation: true }); }).join('') +
-          (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div>';
+          (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div></section>';
       }).join('');
   }
 
@@ -580,12 +582,17 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!bar || S.tab !== 'menu') return;
     var line = bar.getBoundingClientRect().bottom + 8, active = 0;
     for (var i = 0; i < S.menuSecs.length; i++) { var h = $('st-' + i); if (h && h.getBoundingClientRect().top <= line) active = i; }
+    // Short last stations can't scroll up to the bar; at the bottom, keep the chip the user tapped.
+    var atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    if (atEnd && S.jumped != null && S.jumped > active) active = S.jumped;
     var chips = bar.querySelectorAll('[data-jump]');
     Array.prototype.forEach.call(chips, function (c, i) { c.classList.toggle('on', i === active); });
     var c = chips[active];
     if (c && (c.offsetLeft < bar.scrollLeft || c.offsetLeft + c.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = c.offsetLeft - 16;
   }
   window.addEventListener('scroll', function () { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spyStations); } }, { passive: true });
+  // A finger or wheel scroll is the user taking over from a chip jump.
+  ['touchstart', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { S.jumped = null; }, { passive: true }); });
 
   function scopeKey(date, unit, meal) { return [date, unit, meal].join('|'); }
 
@@ -691,6 +698,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.dataset.meal) { if (S.tab === 'menu') S.allFilter.meal = t.dataset.meal; else S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
     if (t.dataset.jump) {
+      S.jumped = Number(t.dataset.jump);
       var h = $('st-' + t.dataset.jump), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (h) h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       return;
