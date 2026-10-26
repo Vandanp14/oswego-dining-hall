@@ -171,6 +171,18 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
 </nav>
 <script>window.__BOOT = <?!= bootJson ?>;</script>
+<script id="analytics">
+// Vercel Web Analytics on the Vercel page only: page views plus the app's named events. No cookies.
+// window.va queues calls until the script loads. Apps Script and local previews send nothing.
+(function () {
+  if (window.__BOOT || location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  var s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js';
+  document.head.appendChild(s);
+  var home = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  window.va('event', { name: 'Open', data: { mode: home ? 'home-screen' : 'browser' } });
+})();
+</script>
 <script id="net">
 // Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it reads
 // through the cached /api/read proxy. Everything is a read: goals are shared defaults.
@@ -313,6 +325,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
   var call = Net.call;
 
+  // Vercel Analytics custom event; a no-op where the analytics loader skipped itself.
+  function track(name, data) { if (window.va) window.va('event', { name: name, data: data }); }
+
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
 
   function pickMeal(meals, minutes) {
@@ -410,11 +425,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     showSheet(it.itemName, [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · '), sheetContent(it, scope));
     // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
     var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
+    track('Food', { tab: S.tab, item: it.itemName });
   }
 
   function openPlateSheet(i) {
     var p = S.plates && S.plates[i];
     if (!p) return;
+    track('Plate', { goal: p.goal });
     var t = p.totals || {}, meta = PLATE_GOALS[p.goal];
     showSheet(p.title, meta ? meta[0] + ' · ' + meta[1] : 'Chef pick',
       '<div class="group num">' + (p.items || []).map(function (x) { return '<div class="kv"><span>' + esc(x.itemName) + '</span><span>×' + x.servings + '</span></div>'; }).join('') + '</div>' +
@@ -691,8 +708,12 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.tab) { S.tab = t.dataset.tab; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
-    if (t.dataset.unit) { Net.rememberHall(t.dataset.unit); return setUnit(t.dataset.unit); }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; track('Tab', { tab: S.tab });document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
+    if (t.dataset.unit) {
+      var hall = S.boot.halls.filter(function (h) { return h.unitOid === t.dataset.unit; })[0];
+      track('Hall', { hall: hall ? hall.hallName : t.dataset.unit });
+      Net.rememberHall(t.dataset.unit); return setUnit(t.dataset.unit);
+    }
     if (t.dataset.meal) { if (S.tab === 'menu') S.allFilter.meal = t.dataset.meal; else S.meal = t.dataset.meal; render(); return; }
     if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
     if (t.dataset.jump) {
@@ -739,6 +760,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function resume() {
     if (!S.boot) return;
     S.checked = {}; S.dayErr = {};
+    // A home-screen app resumed from memory logs no page view, so count a return after a break.
+    var away = hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000;
+    if (away || Net.serviceDateNY(Date.now()) !== S.date) track('Return');
     if (Net.serviceDateNY(Date.now()) !== S.date) {
       S.gen++; S.days = {}; S.meals = {}; S.loadingDay = {}; S.meal = null; S.allFilter.date = null; S.allFilter.meal = null; S.boot = null; S.started = false;
       boot();
