@@ -108,3 +108,40 @@ test('a failed refresh waits 30 min before the worker tries again', () => {
   assert.strictEqual(g.hoursStale_(store, 1000 + 29 * 60000, g.CONFIG.hoursMaxAgeMs), false);
   assert.strictEqual(g.hoursStale_(store, 1000 + 31 * 60000, g.CONFIG.hoursMaxAgeMs), true);
 });
+
+const closedCooper = fixture('home_unitsPanel.html').replace("openHoursInModal(2)'>Open", "openHoursInModal(2)'>Closed")
+  .replace(/badge badge-success align-self-center' onclick='NetNutrition\.UI\.openHoursInModal\(2\)/, "badge badge-danger align-self-center' onclick='NetNutrition.UI.openHoursInModal(2)");
+
+test('parseBadges reads each hall Open/Closed badge by unit', () => {
+  assert.deepStrictEqual(plain(g.parseBadges(fixture('home_unitsPanel.html'))), { 1: 'open', 2: 'open', 3: 'open' });
+  assert.deepStrictEqual(plain(g.parseBadges(closedCooper)), { 1: 'open', 2: 'closed', 3: 'open' });
+  assert.deepStrictEqual(plain(g.parseBadges('<html></html>')), {});
+});
+
+const homeWith = units => fixture('home_hoursPanel.html') + units;
+function countingClient(home) {
+  const c = { starts: 0, start() { c.starts++; return home; }, hours: u => fixture({ 1: 'hours_lakeside.html', 2: 'hours_cooper.html', 3: 'hours_pathfinder.html' }[u]) };
+  return c;
+}
+
+test('liveTick_ stores badges and refreshes stale hours from the same page fetch', () => {
+  const store = memStore();
+  const c = countingClient(homeWith(closedCooper));
+  assert.deepStrictEqual(plain(g.liveTick_(store, c, 1000)), { badges: true, hours: true });
+  assert.strictEqual(c.starts, 1);
+  assert.deepStrictEqual(plain(g.statusPayload_(store)), { at: 1000, units: { 1: 'open', 2: 'closed', 3: 'open' } });
+  assert.strictEqual(g.hoursFor_(store).source, 'live');
+});
+
+test('liveTick_ reads badges at most every 4 min and skips fresh hours', () => {
+  const store = memStore();
+  const c = countingClient(homeWith(fixture('home_unitsPanel.html')));
+  g.liveTick_(store, c, 0);
+  assert.deepStrictEqual(plain(g.liveTick_(store, c, 3 * 60000)), { badges: false, hours: false });
+  assert.deepStrictEqual(plain(g.liveTick_(store, c, 5 * 60000)), { badges: true, hours: false });
+  assert.strictEqual(c.starts, 2);
+});
+
+test('statusPayload_ is null before any badge read', () => {
+  assert.strictEqual(g.statusPayload_(memStore()), null);
+});

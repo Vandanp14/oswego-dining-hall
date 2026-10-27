@@ -201,3 +201,10 @@ test('dayState: a saved file from before hall hours is stale, so phones refetch 
   const old = { serviceDate: '2026-10-22', complete: true, meals: {} };
   assert.strictEqual(Net.dayState({ fetchedAt: 0, file: old }, 1, '2026-10-22'), 'stale');
 });
+
+test('apiStatus reads through the proxy', async () => {
+  const calls = [];
+  const { Net } = load({ fetch: url => { calls.push(url); return Promise.resolve({ text: () => Promise.resolve('{"ok":true,"data":{"at":1,"units":{}}}') }); } });
+  await Net.call('apiStatus');
+  assert.ok(calls[0].startsWith('/api/read?action=status&args='));
+});

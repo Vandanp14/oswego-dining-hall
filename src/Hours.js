@@ -94,9 +94,10 @@ function fallbackHalls_() {
 
 // Live hours from the home page plus each hall's table. A failed table falls back to the meal rows;
 // an empty page keeps the last good copy. Returns whether anything was stored.
-function refreshHours_(store, client, nowMs) {
+// home is the already-fetched home page, when the caller has one.
+function refreshHours_(store, client, nowMs, home) {
   store.setProp('HOURS_TRIED', nowMs);
-  const cards = parseMealHours(client.start());
+  const cards = parseMealHours(home === undefined ? client.start() : home);
   const halls = {};
   CONFIG.units.forEach(u => {
     const name = Object.keys(cards).find(k => hallKey_(k) === hallKey_(u.hallName));
@@ -136,4 +137,38 @@ function mealEndsFor_(hours, unitOid, iso) {
   const wd = new Date(iso + 'T12:00:00Z').getUTCDay();
   hall.meals.forEach(r => { if (r.days.indexOf(wd) !== -1) out[r.name] = r.close; });
   return out;
+}
+
+// ---- Live Open/Closed badges: dining staff flip these when a hall closes for an incident ----
+
+// {unitOid: 'open' | 'closed'} from the unit list on the home page.
+function parseBadges(html) {
+  const out = {};
+  const re = /<a class='([^']*badge[^']*)'[^>]*openHoursInModal\((\d+)\)[^>]*>([^<]*)<\/a>/g;
+  let m;
+  while ((m = re.exec(String(html || '')))) {
+    const text = m[3].trim().toLowerCase();
+    out[m[2]] = text === 'open' || (!text && /badge-success/.test(m[1])) ? 'open' : 'closed';
+  }
+  return out;
+}
+
+const BADGE_EVERY_MS_ = 4 * 60 * 1000;
+
+// One home page fetch per worker run at most every 4 min: badges every time, hours when stale.
+function liveTick_(store, client, nowMs) {
+  const last = statusPayload_(store);
+  if (last && nowMs - last.at < BADGE_EVERY_MS_) return { badges: false, hours: false };
+  const home = client.start();
+  const units = parseBadges(home);
+  const badges = Object.keys(units).length > 0;
+  if (badges) store.setProp('BADGES_JSON', JSON.stringify({ at: nowMs, units }));
+  let hours = false;
+  if (hoursStale_(store, nowMs, CONFIG.hoursMaxAgeMs)) hours = refreshHours_(store, client, nowMs, home);
+  return { badges, hours };
+}
+
+// Last badge read for the page, or null before the first one.
+function statusPayload_(store) {
+  try { return JSON.parse(store.getProp('BADGES_JSON') || 'null'); } catch (e) { return null; }
 }

@@ -138,11 +138,9 @@ function runWorker_() {
   try {
     const now = nyNow_();
     if (scrapeAllowed_(store, now.iso)) {
-      // Hours change for breaks; re-read them every few hours, not just at the morning sync.
+      // Live Open/Closed badges every few minutes; hours change for breaks, so they ride the same fetch when stale.
       let hoursNew = false;
-      if (hoursStale_(store, Date.now(), CONFIG.hoursMaxAgeMs)) {
-        try { hoursNew = refreshHours_(store, createNnClient(gasHttp_), Date.now()); } catch (err) { logRun_('warn', 'Hours refresh: ' + err.message); }
-      }
+      try { hoursNew = liveTick_(store, createNnClient(gasHttp_), Date.now()).hours; } catch (err) { logRun_('warn', 'Live status: ' + err.message); }
       const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000, { today: serviceDate(now.iso, now.minutes) });
       remaining = r.remaining;
       if (hoursNew || r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);

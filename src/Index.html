@@ -46,7 +46,7 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
 .seg.halls button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15;padding:4px 2px}
 .seg.halls .hs{white-space:nowrap;font-size:11.5px;font-weight:500;color:var(--text2)}
-.seg.halls .hs.open{color:var(--accent-strong)}.seg.halls .hs.soon{color:var(--accent-strong);font-weight:700}
+.seg.halls .hs.shut{color:var(--text);font-weight:700}.seg.halls .hs.open{color:var(--accent-strong)}.seg.halls .hs.soon{color:var(--accent-strong);font-weight:700}
 .hrs{display:flex;align-items:center;gap:6px;min-height:44px;margin:4px 0 -8px;padding:0 4px;border:0;background:none;color:var(--text2);font-size:13.5px}
 .hrs:active{opacity:.5}
 .hk{align-items:flex-start}.hk>span:first-child{flex:1;min-width:0}.hk>span:last-child{flex:none;display:flex;flex-direction:column;gap:6px;white-space:nowrap}.hk small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
@@ -201,7 +201,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 (function (w) {
   'use strict';
   var READ_URL = '/api/read';
-  var READS = { apiDay: 'day', apiIngredients: 'ingredients' };
+  var READS = { apiDay: 'day', apiIngredients: 'ingredients', apiStatus: 'status' };
   var PREFIX = 'fa1:';
 
   function viaGas(fn, args) {
@@ -414,8 +414,19 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
   // "2:30", "8:00": short enough for the hall switcher at 320px; status is always about today.
   function short(m) { m = ((m % 1440) + 1440) % 1440; var mm = m % 60; return (Math.floor(m / 60) % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm; }
-  // Live status for a hall right now: {cls, text}. Null when there are no hours for it.
+  // A fresh "closed" badge from the dining site beats the posted hours (incidents, early closes).
+  // An "open" badge is ignored: it may stay on between meals.
+  function badgeClosed(unit) {
+    var b = S.badges;
+    return !!(b && b.units && b.units[unit] === 'closed' && Date.now() - Number(b.at) < 15 * 60 * 1000);
+  }
   function hallStatus(unit, wd, now) {
+    var st = scheduleStatus(unit, wd, now);
+    if (badgeClosed(unit) && (!st || st.cls === 'open' || st.cls === 'soon')) return { cls: 'shut', text: 'Closed now' };
+    return st;
+  }
+  // Live status for a hall right now from its posted hours: {cls, text}. Null when there are no hours for it.
+  function scheduleStatus(unit, wd, now) {
     var hall = hallHours(unit);
     if (!hall) return null;
     var ws = windowsOn(hall, wd);
@@ -860,6 +871,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   });
   function start() {
     S.started = true;
+    pollStatus();
     var remembered = Net.lastHall();
     var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
     setUnit(unit);
@@ -881,6 +893,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function resume() {
     if (!S.boot) return;
     S.checked = {}; S.dayErr = {};
+    pollStatus();
     // A home-screen app resumed from memory logs no page view, so count a return after a break.
     var away = hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000;
     if (away || Net.serviceDateNY(Date.now()) !== S.date) track('Return');
@@ -891,8 +904,15 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       S.meal = null; setUnit(S.unit);
     } else render();
   }
+  // Live badges from the dining site, at most once a minute (the proxy caches them 60 s).
+  function pollStatus() {
+    if (S.statusBusy || Date.now() - (S.statusAt || 0) < 55000) return;
+    S.statusBusy = true; S.statusAt = Date.now();
+    call('apiStatus').then(function (b) { S.statusBusy = false; S.badges = b || null; if (S.started) renderHalls(true); },
+      function () { S.statusBusy = false; });
+  }
   // Hall status counts down while the app is open.
-  setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') renderHalls(true); }, 30000);
+  setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') { renderHalls(true); pollStatus(); } }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();
   });

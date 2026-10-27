@@ -91,7 +91,7 @@ function apiStartImpl_(boot, mealFn) {
 
 // ---- JSON API for the Vercel-hosted page: GET ?action=&args=[...] for reads, POST {action,args} for writes ----
 
-const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients', 'day'];
+const API_READS_ = ['start', 'bootstrap', 'meal', 'ingredients', 'day', 'status'];
 
 var API_ACTIONS_ = {
   start: () => apiStart(),
@@ -99,6 +99,7 @@ var API_ACTIONS_ = {
   meal: (d, u, m) => apiMeal(d, u, m),
   ingredients: (d, u, m) => apiIngredients(d, u, m),
   day: d => apiDay(d),
+  status: () => apiStatus(),
 };
 
 // Never throws: the page always gets {ok:true,data} or {ok:false,error}.
@@ -163,4 +164,6 @@ function apiBootstrap() { return cachedBoot_(); }
 function apiStart() { return apiStartImpl_(cachedBoot_(), fastMeal_); }
 function apiMeal(menuDate, unitOid, mealName) { return fastMeal_(String(menuDate), String(unitOid), String(mealName)); }
 function apiDay(menuDate) { return fastDay_(String(menuDate)); }
+// Live hall badges; tiny, read straight from Script Properties.
+function apiStatus() { return statusPayload_(openStore_()); }
 function apiIngredients(menuDate, unitOid, mealName) { return fastIngredients_(String(menuDate), String(unitOid), String(mealName)); }

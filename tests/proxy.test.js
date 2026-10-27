@@ -97,3 +97,9 @@ test('day needs exactly one YYYY-MM-DD; ingredients needs date, numeric hall and
 test('extra query keys are rejected so the CDN cache cannot be bypassed', () => {
   assert.strictEqual(proxy.upstreamUrl({ action: 'day', args: '["2026-10-23"]', _: '123' }), null);
 });
+
+test('status takes no args and is CDN-cached 60 s', () => {
+  assert.ok(proxy.upstreamUrl({ action: 'status', args: '[]' }).startsWith(proxy.EXEC_URL + '?action=status&args='));
+  assert.strictEqual(proxy.upstreamUrl({ action: 'status', args: '["x"]' }), null);
+  assert.strictEqual(proxy.cdnHeaderFor({ ok: true, data: { at: 1, units: {} } }, 'status'), 's-maxage=60');
+});
