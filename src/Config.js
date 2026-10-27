@@ -13,7 +13,10 @@ var CONFIG = {
   // Favor lean protein; keep carbs secondary and excess-calorie/fat penalties modest.
   rank: { protein: 1.5, proteinPer100: 6, efficiencyProteinG: 20, netCarbs: 1, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
   chef: { goodMin: 3, goodScore: 40, mealShare: 1 / 3, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50,
-    listMax: 40, proteinCalories: 1.15, lowcarbProtein: 0.8, lighterCalories: 0.8, lighterProteinShare: 0.6, tastyCalories: 1.5, tastyNetCarbs: 2 },
+    // The whole eligible menu goes to Gemini so bases (bread, wraps, rice) are there to build dishes; listCap guards a broken scrape.
+    listCap: 400, itemsMax: 8, stepsMax: 6, stepMaxChars: 80,
+    proteinProtein: 0.8, proteinCalories: 1.3, lowcarbProtein: 0.7, lighterCalories: 0.85, lighterProteinShare: 0.5,
+    tastyProtein: 0.6, tastyCalories: 1.6, tastyNetCarbs: 2.5 },
   geminiModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   units: [
     { unitOid: '1', hallName: 'Lakeside Dining Hall' },

@@ -3,6 +3,8 @@
 
 // Plate goals, in display order.
 var CHEF_GOALS = ['protein', 'lowcarb', 'lighter', 'tasty'];
+var CHEF_DISHES = ['bowl', 'sandwich', 'wrap', 'salad', 'plate', 'breakfast'];
+var CHEF_ROLES = ['main', 'base', 'protein', 'topping', 'sauce', 'side'];
 
 function chooseChefMode(ranked, cfg) {
   if (!ranked.length) return 'none';
@@ -21,10 +23,10 @@ function chefBudget_(goals, cfg) {
 // The rounded limits each goal is held to; the prompt states the same numbers the validator checks.
 function goalLimits_(b, cfg) {
   return {
-    protein: { minProtein: b.protein, maxCalories: Math.round(b.calories * cfg.proteinCalories) },
+    protein: { minProtein: Math.round(b.protein * cfg.proteinProtein), maxCalories: Math.round(b.calories * cfg.proteinCalories) },
     lowcarb: { maxNetCarbs: b.netCarbs, minProtein: Math.round(b.protein * cfg.lowcarbProtein) },
     lighter: { maxCalories: Math.round(b.calories * cfg.lighterCalories), minProtein: Math.round(b.protein * cfg.lighterProteinShare) },
-    tasty: { minProtein: b.protein, maxCalories: Math.round(b.calories * cfg.tastyCalories), maxNetCarbs: Math.round(b.netCarbs * cfg.tastyNetCarbs) },
+    tasty: { minProtein: Math.round(b.protein * cfg.tastyProtein), maxCalories: Math.round(b.calories * cfg.tastyCalories), maxNetCarbs: Math.round(b.netCarbs * cfg.tastyNetCarbs) },
   };
 }
 
@@ -38,35 +40,61 @@ function plateMeetsGoal_(goal, totals, budget, cfg) {
 
 function chefLine_(it) {
   return [it.itemOid, it.itemName, it.servingText || '', it.caloriesKcal + ' kcal', it.proteinG + 'g protein',
-    netCarbs(it) + 'g net carbs', it.fatG + 'g fat', it.categoryName || ''].join(' | ');
+    netCarbs(it) + 'g net carbs', it.fatG + 'g fat'].join(' | ');
+}
+
+function chefStationOf_(it) { return it.categoryName || it.courseName || 'Other'; }
+
+// Items under "## Station" headers in the hall's order (unknown stations by name, Other last), rank order within.
+function chefMenuLines_(items, stations) {
+  const groups = {};
+  items.forEach(it => { const s = chefStationOf_(it); (groups[s] = groups[s] || []).push(it); });
+  const pos = s => { const i = (stations || []).indexOf(s); return i === -1 ? Infinity : i; };
+  return Object.keys(groups)
+    .sort((a, b) => (a === 'Other') - (b === 'Other') || pos(a) - pos(b) || a.localeCompare(b))
+    .reduce((out, s) => out.concat(['## ' + s], groups[s].map(chefLine_)), []);
 }
 
 function buildChefRequest(opts) {
-  const { mode, hallName, mealName, menuDate, ranked, goals, cfg } = opts;
-  const items = ranked.slice(0, cfg.listMax);
+  const { hallName, mealName, menuDate, ranked, goals, cfg, stations } = opts;
+  const items = ranked.slice(0, cfg.listCap);
   const b = chefBudget_(goals, cfg);
   const l = goalLimits_(b, cfg);
   const prompt = [
-    'You are a dining hall chef helping one student pick a plate at ' + hallName + ', ' + mealName + ' on ' + menuDate + '.',
+    'You are a dining hall line cook building meals for one student at ' + hallName + ', ' + mealName + ' on ' + menuDate + '.',
+    'The student walks between stations and assembles a real dish from what is served: a sandwich, wrap, bowl, salad, a main with sides, or a breakfast plate.',
     'A typical meal for them is about ' + b.calories + ' kcal, ' + b.protein + 'g protein, ' + b.netCarbs + 'g net carbs and ' + b.fat + 'g fat.',
-    'Build four different plates, one per goal:',
+    'Build four different dishes, one per goal:',
     '- protein: the most protein you can, at least ' + l.protein.minProtein + 'g protein and at most ' + l.protein.maxCalories + ' kcal.',
     '- lowcarb: as few net carbs as possible, at most ' + l.lowcarb.maxNetCarbs + 'g net carbs, with at least ' + l.lowcarb.minProtein + 'g protein.',
-    '- lighter: a smaller plate, at most ' + l.lighter.maxCalories + ' kcal, still at least ' + l.lighter.minProtein + 'g protein.',
-    '- tasty: foods that go together on one plate (a main with a side, a salad build plus a protein) that a student would enjoy eating; at least ' +
-      l.tasty.minProtein + 'g protein, at most ' + l.tasty.maxCalories + ' kcal and ' + l.tasty.maxNetCarbs + 'g net carbs.',
-    mode === 'mix' ? 'Few strong single items today, so mix and match components (e.g. a salad bar build plus a protein).' : '',
-    'Each plate: 2 to 6 items ONLY from this list, using the exact id; servings is a whole number from 1 to ' + cfg.servingsMax + '; a short appetizing title. Plates may share items but should differ.',
-    'Return JSON: {"plates": [{"goal": one of ' + CHEF_GOALS.join('/') + ', "title": short plate name, "items": [{"itemOid": id, "servings": n}]}]}.',
-    'Items (id | name | serving | kcal | protein | net carbs | fat | station):',
-  ].filter(Boolean).concat(items.map(chefLine_)).join('\n');
-  const itemList = { type: 'ARRAY', items: { type: 'OBJECT', properties: { itemOid: { type: 'STRING' }, servings: { type: 'INTEGER' } }, required: ['itemOid', 'servings'] } };
+    '- lighter: a smaller dish, at most ' + l.lighter.maxCalories + ' kcal, still at least ' + l.lighter.minProtein + 'g protein.',
+    '- tasty: the dish a student would most enjoy eating; at least ' + l.tasty.minProtein + 'g protein, at most ' + l.tasty.maxCalories + ' kcal and ' + l.tasty.maxNetCarbs + 'g net carbs.',
+    'Rules for every dish:',
+    '- It must be something a student would order by name ("Turkey Club Wrap", "Jerk Chicken Rice Bowl"), never a pile of parts.',
+    '- Use bases (bread, wraps, rice, noodles, greens) to carry proteins. Cheese, condiments, dressings and toppings appear only inside a dish.',
+    '- Every dish has a main, or a base plus a protein. Never list a single component on its own.',
+    '- Skip drinks and desserts unless they complete a breakfast.',
+    '- dish is one of ' + CHEF_DISHES.join('/') + '. Use 2 to ' + cfg.itemsMax + ' items ONLY from the menu below, by exact id; servings is a whole number from 1 to ' + cfg.servingsMax + '; each item has a role: one of ' + CHEF_ROLES.join('/') + '.',
+    '- steps: up to ' + cfg.stepsMax + ' short build steps in walking order, each naming the station exactly as in the menu headers and at most ' + cfg.stepMaxChars + ' characters.',
+    'Dishes may share items but should differ.',
+    'Return JSON: {"plates": [{"goal": one of ' + CHEF_GOALS.join('/') + ', "dish": type, "title": dish name, "items": [{"itemOid": id, "servings": n, "role": role}], "steps": [{"station": station, "text": step}]}]}.',
+    'Menu by station (id | name | serving | kcal | protein | net carbs | fat):',
+  ].concat(chefMenuLines_(items, stations)).join('\n');
+  const itemList = {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { itemOid: { type: 'STRING' }, servings: { type: 'INTEGER' }, role: { type: 'STRING', enum: CHEF_ROLES.slice() } }, required: ['itemOid', 'servings', 'role'] },
+  };
+  const steps = { type: 'ARRAY', items: { type: 'OBJECT', properties: { station: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['text'] } };
   const schema = {
     type: 'OBJECT',
     properties: {
       plates: {
         type: 'ARRAY',
-        items: { type: 'OBJECT', properties: { goal: { type: 'STRING', enum: CHEF_GOALS.slice() }, title: { type: 'STRING' }, items: itemList }, required: ['goal', 'title', 'items'] },
+        items: {
+          type: 'OBJECT',
+          properties: { goal: { type: 'STRING', enum: CHEF_GOALS.slice() }, dish: { type: 'STRING', enum: CHEF_DISHES.slice() }, title: { type: 'STRING' }, items: itemList, steps },
+          required: ['goal', 'dish', 'title', 'items'],
+        },
       },
     },
     required: ['plates'],

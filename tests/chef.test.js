@@ -22,30 +22,43 @@ test('chefBudget_ is one third of goals, rounded', () => {
   assert.deepStrictEqual({ ...B }, { calories: 467, protein: 53, netCarbs: 17, fat: 21 });
 });
 
-test('plateMeetsGoal_ applies each goal rule', () => {
-  assert.ok(g.plateMeetsGoal_('protein', tot(53, 40, 537), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('protein', tot(52, 0, 300), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('protein', tot(80, 0, 538), B, cfg));
-  assert.ok(g.plateMeetsGoal_('lowcarb', tot(43, 17, 900), B, cfg));
+test('plateMeetsGoal_ applies the loosened dish limits', () => {
+  assert.ok(g.plateMeetsGoal_('protein', tot(45, 40, 607), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('protein', tot(40, 0, 300), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('protein', tot(80, 0, 608), B, cfg));
+  assert.ok(g.plateMeetsGoal_('lowcarb', tot(37, 17, 900), B, cfg));
   assert.ok(!g.plateMeetsGoal_('lowcarb', tot(60, 18, 400), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('lowcarb', tot(41, 5, 400), B, cfg));
-  assert.ok(g.plateMeetsGoal_('lighter', tot(32, 30, 373), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('lighter', tot(4, 10, 150), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('lighter', tot(40, 10, 375), B, cfg));
-  assert.ok(g.plateMeetsGoal_('tasty', tot(53, 34, 700), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('tasty', tot(53, 35, 600), B, cfg));
-  assert.ok(!g.plateMeetsGoal_('tasty', tot(53, 10, 702), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('lowcarb', tot(36, 5, 400), B, cfg));
+  assert.ok(g.plateMeetsGoal_('lighter', tot(27, 30, 397), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('lighter', tot(26, 10, 300), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('lighter', tot(40, 10, 398), B, cfg));
+  assert.ok(g.plateMeetsGoal_('tasty', tot(32, 43, 747), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('tasty', tot(32, 44, 600), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('tasty', tot(31, 10, 600), B, cfg));
+  assert.ok(!g.plateMeetsGoal_('tasty', tot(53, 10, 748), B, cfg));
   assert.ok(!g.plateMeetsGoal_('bogus', tot(99, 0, 100), B, cfg));
 });
 
-test('request lists up to listMax ranked items with stations and names all four goals', () => {
-  const ranked = g.rankItems(Array.from({ length: 50 }, (_, i) => mk(i, 10 + i)), goals);
-  const req = g.buildChefRequest({ mode: 'normal', hallName: 'Lakeside', mealName: 'Dinner', menuDate: '2026-10-22', ranked, eligible: ranked, goals, cfg });
-  assert.strictEqual(new Set(req.prompt.match(/\bI\d+\b/g)).size, 40);
-  assert.ok(req.prompt.includes('I49') && !/\bI0\b/.test(req.prompt));
-  assert.ok(req.prompt.includes('Entree'));
-  for (const s of ['protein', 'lowcarb', 'lighter', 'tasty', '467', '53', '17', '701', '34', '32']) assert.ok(req.prompt.includes(s), s);
+test('request sends every eligible item grouped by station, Other last', () => {
+  const ranked = g.rankItems(Array.from({ length: 120 }, (_, i) =>
+    Object.assign(mk(i, 10 + (i % 30)), { categoryName: i % 3 === 0 ? 'Station - Deli' : i % 3 === 1 ? 'Cooper Rice Bar' : '' })), goals);
+  const req = g.buildChefRequest({ mode: 'normal', hallName: 'Cooper', mealName: 'Dinner', menuDate: '2026-10-27', ranked, goals, cfg,
+    stations: ['Cooper Rice Bar', 'Station - Deli'] });
+  assert.strictEqual(new Set(req.prompt.match(/\bI\d+\b/g)).size, 120);
+  assert.strictEqual(req.itemOids.length, 120);
+  const rice = req.prompt.indexOf('## Cooper Rice Bar'), deli = req.prompt.indexOf('## Station - Deli'), other = req.prompt.indexOf('## Other');
+  assert.ok(rice !== -1 && rice < deli && deli < other);
+  for (const s of ['bowl', 'sandwich', 'wrap', 'role', 'steps', '42', '607', '37', '397', '27', '32', '747', '43']) assert.ok(req.prompt.includes(s), s);
+  const p = req.schema.properties.plates.items.properties;
+  assert.deepStrictEqual([...p.dish.enum], ['bowl', 'sandwich', 'wrap', 'salad', 'plate', 'breakfast']);
+  assert.deepStrictEqual([...p.items.items.properties.role.enum], ['main', 'base', 'protein', 'topping', 'sauce', 'side']);
   assert.deepStrictEqual([...req.schema.properties.plates.items.properties.goal.enum], ['protein', 'lowcarb', 'lighter', 'tasty']);
+});
+
+test('request caps at listCap items', () => {
+  const ranked = g.rankItems(Array.from({ length: 450 }, (_, i) => mk(i, 10)), goals);
+  const req = g.buildChefRequest({ mode: 'normal', hallName: 'H', mealName: 'Dinner', menuDate: '2026-10-27', ranked, goals, cfg });
+  assert.strictEqual(req.itemOids.length, 400);
 });
 
 test('validateChefOutput keeps plates that meet their goal, in goal order', () => {
