@@ -1,6 +1,8 @@
 // Chef generation: rank → choose mode → Gemini → validate → store in ChefPicks.
 // A plate is current when it was made for the run's latest update and the current goals version.
 // Failures keep the last good plate and back off: 15 min, doubling, capped at 6 h.
+// Every model replying with well-formed dishes that all miss their goals is final (nomatch) until the menu changes;
+// broken output is an error and backs off like an outage.
 
 const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 
@@ -8,7 +10,7 @@ const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 function goalsFrom_(store) { return Object.assign({}, CONFIG.goals); }
 
 // Bumped when plate shape changes so every current meal is replanned once.
-function goalsVersion_(store) { return 'defaults-plates-1'; }
+function goalsVersion_(store) { return 'defaults-dishes-1'; }
 
 function liveRows_(store, scopeKey) {
   return store.load('MenuData').filter(r => r.scopeKey === scopeKey && r.status !== 'removed');
@@ -30,7 +32,9 @@ function chefDue_(store, nowMs) {
 function generateChef_(store, scopeKey, deps) {
   const cfg = CONFIG.chef;
   const goals = goalsFrom_(store);
-  const ranked = rankItems((deps.rows || liveRows_(store, scopeKey)).filter(r => r.status === 'ok'), goals);
+  const rows = deps.rows || liveRows_(store, scopeKey);
+  const stations = stationsOf_(rows);
+  const ranked = rankItems(rows.filter(r => r.status === 'ok'), goals);
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
@@ -40,16 +44,20 @@ function generateChef_(store, scopeKey, deps) {
     rec.status = 'empty';
   } else {
     try {
-      const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, eligible: ranked, goals, cfg });
+      const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, goals, cfg, stations });
       const byId = {};
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
-      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg, goals).ok);
-      const v = validateChefOutput(out.text, byId, cfg, goals);
-      // No plate met its goal: final until the menu changes, so no backoff retries.
-      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: v.plates.length ? 'ok' : 'nomatch', title: v.plates.length ? v.title : 'No plate fit a goal today',
+      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => {
+        const v = validateChefOutput(t, byId, cfg, goals, stations);
+        return v.ok || (v.parsed ? 'nofit' : 'unusable');
+      });
+      const v = validateChefOutput(out.text, byId, cfg, goals, stations);
+      Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: 'ok', title: v.title,
         itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals || {}), platesJson: JSON.stringify(v.plates) });
     } catch (e) {
-      Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
+      const nofit = !!(e.trail && e.trail.length) && e.trail.every(t => t.result === 'nofit');
+      if (nofit) Object.assign(rec, { status: 'nomatch', title: 'No plate fit a goal today', trail: trailText_(e.trail) });
+      else Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
     }
   }
 

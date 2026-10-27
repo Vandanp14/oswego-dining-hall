@@ -28,16 +28,23 @@ const store = memStore({
   ],
 });
 const ranked = g.rankItems(rows, g.CONFIG.goals).slice(0, 3);
-// Four goal plates with totals computed from the fixture rows, as the server would.
+// Four goal dishes with totals computed from the fixture rows, as the server would; the lighter one keeps the legacy shape (no dish, roles or steps).
 function previewPlates() {
   const top = g.rankItems(rows, g.CONFIG.goals);
-  const plate = (goal, title, picks) => {
-    const items = picks.map(([i, servings]) => ({ itemOid: top[i].itemOid, itemName: top[i].itemName, servings }));
+  const plate = (goal, title, picks, extra) => {
+    const items = picks.map(([i, servings, role]) => Object.assign({ itemOid: top[i].itemOid, itemName: top[i].itemName, servings }, role ? { role } : {}));
     const sum = f => items.reduce((s, x) => s + f(top.find(t => t.itemOid === x.itemOid)) * x.servings, 0);
-    return { goal, title, items, totals: { caloriesKcal: sum(r => r.caloriesKcal), proteinG: sum(r => r.proteinG), netCarbsG: sum(r => r.netCarbsG), fatG: sum(r => r.fatG) } };
+    return Object.assign({ goal, title, items, totals: { caloriesKcal: sum(r => r.caloriesKcal), proteinG: sum(r => r.proteinG), netCarbsG: sum(r => r.netCarbsG), fatG: sum(r => r.fatG) } }, extra);
   };
-  return [plate('protein', 'Double protein breakfast', [[0, 2], [1, 1], [2, 1]]), plate('lowcarb', 'Eggs and greens', [[1, 1], [3, 1]]),
-    plate('lighter', 'Light start', [[2, 1], [4, 1]]), plate('tasty', 'Breakfast sandwich plate', [[0, 1], [5, 1], [6, 1], [3, 1]])];
+  const st = (i, text) => ({ station: top[i].categoryName || '', text });
+  return [
+    plate('protein', 'Double Protein Breakfast Bowl', [[0, 2, 'protein'], [1, 1, 'base'], [2, 1, 'topping']], { dish: 'bowl',
+      steps: [st(1, 'Start with ' + top[1].itemName), st(0, 'Add two scoops of ' + top[0].itemName), st(2, 'Top with ' + top[2].itemName)] }),
+    plate('lowcarb', 'Eggs and Greens Plate', [[1, 1, 'main'], [3, 1, 'side']], { dish: 'plate', steps: [st(1, top[1].itemName), st(3, 'Side of ' + top[3].itemName)] }),
+    plate('lighter', 'Light start', [[2, 1], [4, 1]]),
+    plate('tasty', 'Breakfast Sandwich', [[0, 1, 'protein'], [5, 1, 'base'], [6, 1, 'topping'], [3, 1, 'sauce']], { dish: 'sandwich',
+      steps: [st(5, top[5].itemName + ', toasted'), st(0, 'Layer ' + top[0].itemName), { station: '', text: 'Add ' + top[6].itemName + ' and ' + top[3].itemName }] }),
+  ];
 }
 store.save('ChefPicks', [{ scopeKey: '2026-10-22|1|Breakfast', mode: 'normal', title: 'Protein-first breakfast', status: 'ok',
   itemsJson: JSON.stringify(ranked.map((r, i) => ({ itemOid: r.itemOid, itemName: r.itemName, servings: i === 0 ? 2 : 1 }))),
