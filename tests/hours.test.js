@@ -100,3 +100,11 @@ test('bootstrap and day payload carry hours', () => {
   const day = g.dayPayloadImpl_(boot, '2026-10-27', () => null, null, 1, 600);
   assert.strictEqual(day.hours.source, 'fallback');
 });
+
+test('a failed refresh waits 30 min before the worker tries again', () => {
+  const store = memStore();
+  assert.strictEqual(g.hoursStale_(store, 0, g.CONFIG.hoursMaxAgeMs), true);
+  assert.throws(() => g.refreshHours_(store, { start() { throw new Error('NN:start:http 500'); } }, 1000));
+  assert.strictEqual(g.hoursStale_(store, 1000 + 29 * 60000, g.CONFIG.hoursMaxAgeMs), false);
+  assert.strictEqual(g.hoursStale_(store, 1000 + 31 * 60000, g.CONFIG.hoursMaxAgeMs), true);
+});

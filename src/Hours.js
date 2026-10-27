@@ -95,6 +95,7 @@ function fallbackHalls_() {
 // Live hours from the home page plus each hall's table. A failed table falls back to the meal rows;
 // an empty page keeps the last good copy. Returns whether anything was stored.
 function refreshHours_(store, client, nowMs) {
+  store.setProp('HOURS_TRIED', nowMs);
   const cards = parseMealHours(client.start());
   const halls = {};
   CONFIG.units.forEach(u => {
@@ -119,7 +120,10 @@ function hoursFor_(store) {
   return { source: 'live', fetchedAt: live.fetchedAt, halls };
 }
 
+// Stale copies refresh at most every 30 min, so a NetNutrition outage doesn't cost fetches every worker run.
 function hoursStale_(store, nowMs, maxAgeMs) {
+  const tried = store.getProp('HOURS_TRIED');
+  if (tried !== null && nowMs - Number(tried) < 30 * 60 * 1000) return false;
   const h = hoursFor_(store);
   return h.source !== 'live' || !(nowMs - Number(h.fetchedAt) < maxAgeMs);
 }
