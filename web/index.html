@@ -283,6 +283,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
   function dayState(saved, nowMs, date) {
     if (!saved || !saved.file || saved.file.serviceDate !== date) return 'none';
+    // Files saved before hall hours shipped lack them; refetch once instead of waiting out the 4 h window.
+    if (!saved.file.hours) return 'stale';
     var age = nowMs - saved.fetchedAt;
     return age < (saved.file.complete === true ? FRESH_MS : PARTIAL_MS) ? 'fresh' : 'stale';
   }
