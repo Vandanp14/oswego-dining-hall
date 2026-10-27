@@ -10,6 +10,19 @@ var CONFIG = {
   serviceDayRolloverMinutes: 180,
   // Meal end times (minutes after midnight) used when picking the current meal.
   mealEnds: { 'Breakfast': 630, 'Brunch': 840, 'Lunch': 930, 'Dinner': 1200, 'Late Night': 1620 },
+  // Regular semester hours in NetNutrition's own wording, used until the live page has been read.
+  hoursFallback: {
+    1: ['Breakfast (Monday - Friday 7:30 am - 10:00 am)', 'Lunch (Monday - Friday 11:00 am - 2:00 pm)',
+      'Brunch (Saturday - Sunday 10:00 am - 2:00 pm)', 'Global Faire (Sunday - Thursday 3:00 pm - 8:00 pm)',
+      'Dinner (Monday - Sunday 4:30 pm - 8:00 pm)', 'Pizza and Deli (Friday - Saturday 3:00 pm - 8:00 pm)'],
+    2: ['Lunch (Monday - Friday 10:30 am - 2:30 pm)', 'Brunch (Saturday - Sunday 10:00 am - 3:00 pm)',
+      'Dinner (Monday - Sunday 4:30 pm - 7:00 pm)', 'Late Night (Sunday - Thursday 8:00 pm - 10:30 pm)',
+      'The Creamery (Sunday - Thursday 4:30 pm - 10:30 pm, Friday - Saturday 4:30 pm - 8:30 pm)'],
+    3: ['Breakfast (Monday - Friday 7:00 am - 10:00 am)', 'Continental Breakfast (Monday - Friday 10:00 am - 11:00 am)',
+      'Lunch (Monday - Friday 11:00 am - 3:00 pm)', 'Brunch (Saturday - Sunday 9:00 am - 2:00 pm)',
+      'Dinner (Monday - Thursday 4:30 pm - 7:30 pm, Friday - Sunday 4:30 pm - 7:00 pm)'],
+  },
+  hoursMaxAgeMs: 6 * 3600 * 1000,
   // Favor lean protein; keep carbs secondary and excess-calorie/fat penalties modest.
   rank: { protein: 1.5, proteinPer100: 6, efficiencyProteinG: 20, netCarbs: 1, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
   chef: { goodMin: 3, goodScore: 40, mealShare: 1 / 3, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50,

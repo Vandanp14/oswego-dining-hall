@@ -43,6 +43,11 @@ function createNnClient(httpFn) {
       request_('start', '');
       const res = request_('start', '');
       if (res.code !== 200) throw new Error('NN:start:http ' + res.code);
+      return res.body;
+    },
+    // The hall's weekly open/close table, as HTML.
+    hours(unitOid) {
+      return request_('hours', '/Unit/GetHoursOfOperationMarkup', { unitOid: String(unitOid) }).body;
     },
     selectUnit(unitOid) {
       const p = panels_('unit', request_('unit', '/Unit/SelectUnitFromUnitsList', { unitOid: String(unitOid) }));

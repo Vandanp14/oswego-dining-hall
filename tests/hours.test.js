@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas, fixture } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Html.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'Hours.js', 'Api.js', 'Snapshot.js']);
+const g = loadGas();
 const plain = v => JSON.parse(JSON.stringify(v));
 
 test('parseMealHours reads each hall card from the NetNutrition home page', () => {

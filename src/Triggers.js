@@ -100,6 +100,7 @@ function dailySync_() {
     () => pruneStore_(store, addDaysISO(today, -CONFIG.retentionDays), now.ms - 3 * 86400000, last));
   let n;
   try {
+    try { refreshHours_(store, createNnClient(gasHttp_), now.ms); } catch (err) { logRun_('warn', 'Hours refresh: ' + err.message); }
     n = enqueueSync_(store, createNnClient(gasHttp_), today, now.ms, null, { clock, toISO: last, leaseWaitMs: 6 * 60 * 1000, sleepFn: ms => Utilities.sleep(ms) });
   } finally {
     flushFetches_(store);
@@ -137,9 +138,14 @@ function runWorker_() {
   try {
     const now = nyNow_();
     if (scrapeAllowed_(store, now.iso)) {
+      // Hours change for breaks; re-read them every few hours, not just at the morning sync.
+      let hoursNew = false;
+      if (hoursStale_(store, Date.now(), CONFIG.hoursMaxAgeMs)) {
+        try { hoursNew = refreshHours_(store, createNnClient(gasHttp_), Date.now()); } catch (err) { logRun_('warn', 'Hours refresh: ' + err.message); }
+      }
       const r = workQueue_(store, createNnClient(gasHttp_), clock, 4 * 60 * 1000, { today: serviceDate(now.iso, now.minutes) });
       remaining = r.remaining;
-      if (r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
+      if (hoursNew || r.mealsCompleted.length || !CacheService.getScriptCache().get('warmed')) warmCaches_(store);
       if (r.processed) logRun_('info', 'Worker processed ' + r.processed + ', remaining ' + r.remaining + ', meals done ' + r.mealsCompleted.length);
     } else if (store.getProp('FETCH_PAUSED_DAY') !== now.iso) {
       store.setProp('FETCH_PAUSED_DAY', now.iso);
