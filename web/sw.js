@@ -1,4 +1,4 @@
-const VERSION = 'd688a16fbf0e';
+const VERSION = '50d971079c59';
 // App shell cache. VERSION is a hash of index.html stamped by `npm run sync:gas`, so every page change
 // ships a new worker. A new worker only takes over on the next open, so nobody gets a half-updated page.
 // Menu data is not handled here: the page keeps its own day file and /api/ always goes to the network.

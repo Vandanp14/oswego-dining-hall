@@ -21,7 +21,7 @@ test('tab bar is Menu, Picks, Chef and the app opens on Menu', () => {
 });
 
 test('each tab has an explainer line and Chef names its four goals', () => {
-  for (const s of ['Everything served today, by station.', 'Four plates the AI built from today', 'Tap one for the full plate.',
+  for (const s of ['Everything served today, by station.', 'Four real dishes the AI built from today', 'Tap one to see how to build it.',
     'Max protein', 'Low carb', 'Lighter', 'Tasty', 'No plate fit a goal today']) assert.ok(page.includes(s), s);
 });
 
@@ -37,4 +37,9 @@ test('Protein Picks title and goal subline', () => {
 test('the page loads its menu from day files only', () => {
   assert.ok(page.includes("call('apiDay'"));
   assert.ok(page.includes('Net.saveDay(') && page.includes('Net.dayState('));
+});
+
+test('Chef sheet shows build steps and dish types, with legacy fallback', () => {
+  for (const s of ['How to build it', 'var DISHES', "breakfast: 'Breakfast'", 'p.steps']) assert.ok(page.includes(s), s);
+  assert.ok(/count === 1 \? ' item' : ' items'/.test(page)); // legacy plates still show item count
 });
