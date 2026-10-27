@@ -44,6 +44,11 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .seg button{position:relative;flex:1;min-height:32px;border:0;background:none;color:var(--text2);font-size:13.5px;font-weight:500;border-radius:7px;transition:background .2s ease,box-shadow .2s ease}
 .seg button::after{content:"";position:absolute;inset:-6px 0}
 .seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
+.seg.halls button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15;padding:4px 2px}
+.seg.halls .hs{white-space:nowrap;font-size:11.5px;font-weight:500;color:var(--text2)}
+.seg.halls .hs.open{color:var(--accent-strong)}.seg.halls .hs.soon{color:var(--accent-strong);font-weight:700}
+.hrs{display:flex;align-items:center;gap:6px;min-height:44px;margin:4px 0 -8px;padding:0 4px;border:0;background:none;color:var(--text2);font-size:13.5px}
+.hrs:active{opacity:.5}.hrs b{font-weight:600;color:var(--text)}.hrs .chev{width:7px;height:11px}
 .chips{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 16px;border-radius:18px;background:var(--card);border:0;color:var(--text2);font-size:14px;font-weight:500;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
@@ -160,6 +165,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <p class="lede num" id="subLine" hidden></p>
   <div id="hallBar"></div>
   <div class="chips" id="mealBar"></div>
+  <button class="hrs num" id="hoursLine" data-hours hidden></button>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -336,7 +342,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function pickMeal(meals, minutes) {
     if (!meals || !meals.length) return null;
     var t = minutes < (S.boot.rollover || 180) ? minutes + 1440 : minutes;
-    for (var i = 0; i < meals.length; i++) { var end = S.boot.mealEnds[meals[i]]; if (end === undefined || t < end) return meals[i]; }
+    // The hall's real close time for each meal today, the fixed table for meals it doesn't list.
+    var ends = Object.assign({}, S.boot.mealEnds);
+    (hallHours(S.unit) || { meals: [] }).meals.forEach(function (r) { if (r.days.indexOf(weekdayOf(S.date)) !== -1) ends[r.name] = r.close; });
+    for (var i = 0; i < meals.length; i++) { var end = ends[meals[i]]; if (end === undefined || t < end) return meals[i]; }
     return meals[meals.length - 1];
   }
 
@@ -370,6 +379,83 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       return (Number(p[0]) % 24) * 60 + Number(p[1]);
     } catch (e) { return S.boot.minutes; }
   }
+  // ---- Hall hours: minutes after midnight, weekdays 0 (Sunday) to 6 ----
+  var DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function hallHours(unit) { var h = S.boot && S.boot.hours; return (h && h.halls && h.halls[unit]) || null; }
+  function weekdayOf(iso) { return new Date(iso + 'T12:00:00Z').getUTCDay(); }
+  function nyWeekday() {
+    try { return DAY_ABBR.indexOf(new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' })); } catch (e) { return new Date().getDay(); }
+  }
+  function clock(m, half) {
+    m = ((m % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h % 12 || 12) + (mm ? ':' + (mm < 10 ? '0' : '') + mm : '') + (half === false ? '' : (h < 12 ? ' AM' : ' PM'));
+  }
+  function span(o, c) {
+    var same = (Math.floor((o % 1440) / 720)) === (Math.floor((c % 1440) / 720));
+    return clock(o, !same) + '–' + clock(c);
+  }
+  function daysLabel(days) {
+    if (days.length === 7) return 'Daily';
+    if (days.length === 1) return DAY_ABBR[days[0]];
+    var run = days.every(function (d, i) { return i === 0 || d === (days[i - 1] + 1) % 7; });
+    return run ? DAY_ABBR[days[0]] + '–' + DAY_ABBR[days[days.length - 1]] : days.map(function (d) { return DAY_ABBR[d]; }).join(', ');
+  }
+  // Open windows touching a weekday, including last night's that run past midnight.
+  function windowsOn(hall, wd) {
+    var out = (hall.open[wd] || []).slice();
+    (hall.open[(wd + 6) % 7] || []).forEach(function (w) { if (w[1] > 1440) out.unshift([0, w[1] - 1440]); });
+    return out;
+  }
+  // "2:30", "8:00": short enough for the hall switcher at 320px; status is always about today.
+  function short(m) { m = ((m % 1440) + 1440) % 1440; var mm = m % 60; return (Math.floor(m / 60) % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm; }
+  // Live status for a hall right now: {cls, text}. Null when there are no hours for it.
+  function hallStatus(unit, wd, now) {
+    var hall = hallHours(unit);
+    if (!hall) return null;
+    var ws = windowsOn(hall, wd);
+    if (!ws.length) return { cls: '', text: 'Closed today' };
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i];
+      if (now >= w[0] && now < w[1]) {
+        var left = w[1] - now;
+        return left <= 60 ? { cls: 'soon', text: 'Closes in ' + left + 'm' } : { cls: 'open', text: 'Open till ' + short(w[1]) };
+      }
+      if (now < w[0]) return { cls: '', text: w[0] - now <= 60 ? 'Opens in ' + (w[0] - now) + 'm' : 'Opens ' + short(w[0]) };
+    }
+    return { cls: '', text: 'Closed' };
+  }
+  // "4:30–7 PM" for one meal at a hall on a date, or null when the hours don't list it that day.
+  function mealSpan(unit, date, meal) {
+    var hall = hallHours(unit), wd = weekdayOf(date);
+    var r = hall && hall.meals.filter(function (x) { return x.name === meal && x.days.indexOf(wd) !== -1; })[0];
+    return r ? span(r.open, r.close) : null;
+  }
+  function renderHalls() {
+    var b = S.boot, wd = nyWeekday(), now = nyMinutes();
+    $('hallBar').innerHTML = '<div class="seg halls">' + b.halls.map(function (h) {
+      var st = hallStatus(h.unitOid, wd, now);
+      return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '"' + (st ? ' aria-label="' + esc(h.hallName + ', ' + st.text) + '"' : '') + '>' + esc(h.hallName) +
+        (st ? '<span class="hs num ' + st.cls + '">' + esc(st.text) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function openHoursSheet() {
+    var h = S.boot.hours;
+    if (!h) return;
+    track('Hours');
+    var wd = nyWeekday(), now = nyMinutes();
+    var body = S.boot.halls.map(function (hall) {
+      var hh = hallHours(hall.unitOid), st = hallStatus(hall.unitOid, wd, now);
+      if (!hh) return '';
+      return '<div class="sec">' + esc(hall.hallName) + (st ? ' · ' + esc(st.text) : '') + '</div><div class="group num">' + hh.meals.map(function (r) {
+        return '<div class="kv"><span>' + esc(r.name) + '</span><span>' + daysLabel(r.days) + ' · ' + span(r.open, r.close) + '</span></div>';
+      }).join('') + '</div>';
+    }).join('');
+    var sub = h.source === 'live' && h.fetchedAt ? 'From the dining site, checked ' + new Date(Number(h.fetchedAt)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+      : 'Regular semester hours. Break hours may differ.';
+    showSheet('Hours', sub, body + '<p class="note">Times come from the dining site. Halls can change hours for breaks and holidays.</p>');
+  }
+
   function renderHeader() {
     var b = S.boot;
     var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
@@ -385,15 +471,17 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     }[S.tab];
     var hall = b.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
     $('miniSub').textContent = [hall && hall.hallName, S.tab === 'menu' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
-    $('hallBar').innerHTML = '<div class="seg">' + b.halls.map(function (h) {
-      return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '">' + esc(h.hallName) + '</button>';
-    }).join('') + '</div>';
+    renderHalls();
     var meals = mealsFor(S.unit);
     var on = S.tab === 'menu' ? S.allFilter.meal : S.meal;
     if (S.tab === 'menu') meals = mealsOn(S.allFilter.date || S.date, S.unit);
     $('mealBar').innerHTML = meals.map(function (m) {
       return '<button class="chip' + (m === on ? ' on' : '') + '" data-meal="' + esc(m) + '">' + esc(m) + '</button>';
     }).join('');
+    var when = on ? mealSpan(S.unit, S.tab === 'menu' ? (S.allFilter.date || S.date) : S.date, on) : null;
+    $('hoursLine').hidden = !b.hours;
+    $('hoursLine').innerHTML = b.hours ? (when ? '<b>' + esc(on) + '</b> · ' + when : 'Dining hours') +
+      ' <svg class="chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
   }
 
   function itemCard(it, i, opts) {
@@ -625,7 +713,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function bootFrom(f) {
     return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, goals: f.goals,
-      dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt };
+      dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt, hours: f.hours || null };
   }
 
   // One network fetch per date at most; success replaces the copy on the phone and in memory.
@@ -737,6 +825,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       var sc = scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal), name = S.menuSecs[Number(t.dataset.showall)];
       (S.menuOpen[sc] = S.menuOpen[sc] || {})[name] = true; render(); return;
     }
+    if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
     if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }
@@ -780,6 +869,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       S.meal = null; setUnit(S.unit);
     } else render();
   }
+  // Hall status counts down while the app is open.
+  setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') renderHalls(); }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();
   });

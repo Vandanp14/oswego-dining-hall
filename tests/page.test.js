@@ -43,3 +43,9 @@ test('Chef sheet shows build steps and dish types, with legacy fallback', () => 
   for (const s of ['How to build it', 'var DISHES', "breakfast: 'Breakfast'", 'p.steps']) assert.ok(page.includes(s), s);
   assert.ok(/count === 1 \? ' item' : ' items'/.test(page)); // legacy plates still show item count
 });
+
+test('halls show live status and the meal line opens an Hours sheet', () => {
+  for (const s of ['function hallStatus(', "'Closes in '", "'Open till '", "'Opens '", "'Closed today'", 'id="hoursLine" data-hours',
+    'function openHoursSheet(', "showSheet('Hours'", 'Break hours may differ.', 'hours: f.hours || null', 'setInterval(function () { if (S.started'])
+    assert.ok(page.includes(s), s);
+});
