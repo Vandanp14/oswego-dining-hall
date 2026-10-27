@@ -81,3 +81,14 @@ test('a menu with neither panel is an empty item list', () => {
   assert.strictEqual(m.kind, 'items');
   assert.strictEqual(m.items.length, 0);
 });
+
+test('start returns the home page and hours posts the unit', () => {
+  const http = fakeHttp(Object.assign({}, base, {
+    '': { code: 200, headers: {}, body: '<div id=staticPanel1>hours</div>' },
+    '/Unit/GetHoursOfOperationMarkup?unitOid=2': { code: 200, headers: {}, body: '<table>ok</table>' },
+  }));
+  const c = g.createNnClient(http);
+  assert.ok(c.start().includes('staticPanel1'));
+  assert.strictEqual(c.hours('2'), '<table>ok</table>');
+  assert.strictEqual(http.calls[http.calls.length - 1].method, 'post');
+});
