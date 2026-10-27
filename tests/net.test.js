@@ -116,7 +116,7 @@ test('serviceDateNY rolls over at 3 a.m. NY', () => {
 });
 
 const H = 3600000;
-const file = (date, complete) => ({ serviceDate: date, complete, meals: {} });
+const file = (date, complete) => ({ serviceDate: date, complete, meals: {}, hours: { source: 'live', halls: {} } });
 
 test('dayState: complete fresh 4 h, incomplete 15 min, other date none', () => {
   const { Net } = load();
@@ -194,4 +194,10 @@ test('only a file for the current service day may become the boot file', () => {
   const at0305 = Date.UTC(2026, 9, 23, 7, 5);
   assert.strictEqual(Net.isToday('2026-10-22', at0305), false);
   assert.strictEqual(Net.isToday('2026-10-23', at0305), true);
+});
+
+test('dayState: a saved file from before hall hours is stale, so phones refetch once', () => {
+  const { Net } = load();
+  const old = { serviceDate: '2026-10-22', complete: true, meals: {} };
+  assert.strictEqual(Net.dayState({ fetchedAt: 0, file: old }, 1, '2026-10-22'), 'stale');
 });
