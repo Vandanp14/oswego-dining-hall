@@ -102,23 +102,37 @@ function buildChefRequest(opts) {
   return { prompt, schema, itemOids: items.map(it => it.itemOid) };
 }
 
-// Known ids only, deduped, servings clamped; totals from stored nutrition.
-function plateFrom_(x, itemsById, cfg, dropped) {
+// Known ids only, deduped, capped at itemsMax, servings clamped, roles and dish type from the fixed lists;
+// totals from stored nutrition. Steps are display only: trimmed, capped, and a station not on this meal is blanked.
+function plateFrom_(x, itemsById, cfg, dropped, stations) {
   const items = [];
   ((x && Array.isArray(x.items)) ? x.items : []).forEach(y => {
     const it = y && itemsById[String(y.itemOid)];
     if (!it) { dropped.push(String(y && y.itemOid)); return; }
-    if (items.some(i => i.itemOid === it.itemOid)) return;
+    if (items.length >= cfg.itemsMax || items.some(i => i.itemOid === it.itemOid)) return;
     const servings = Math.min(cfg.servingsMax, Math.max(1, Math.round(Number(y.servings) || 1)));
-    items.push({ itemOid: it.itemOid, itemName: it.itemName, servings });
+    const role = CHEF_ROLES.indexOf(y.role) !== -1 ? y.role : 'topping';
+    items.push({ itemOid: it.itemOid, itemName: it.itemName, servings, role });
   });
   const sum = f => items.reduce((s, i) => s + f(itemsById[i.itemOid]) * i.servings, 0);
   const totals = { caloriesKcal: sum(i => i.caloriesKcal), proteinG: sum(i => i.proteinG), netCarbsG: sum(i => netCarbs(i)), fatG: sum(i => i.fatG) };
-  return { goal: String(x && x.goal), title: String((x && x.title) || 'Chef pick').slice(0, 60), items, totals };
+  const steps = ((x && Array.isArray(x.steps)) ? x.steps : [])
+    .map(st => ({ station: String((st && st.station) || '').trim(), text: String((st && st.text) || '').trim().slice(0, cfg.stepMaxChars) }))
+    .filter(st => st.text)
+    .map(st => (stations && stations.indexOf(st.station) === -1 ? { station: '', text: st.text } : st))
+    .slice(0, cfg.stepsMax);
+  const dish = x && CHEF_DISHES.indexOf(x.dish) !== -1 ? x.dish : 'plate';
+  return { goal: String(x && x.goal), dish, title: String((x && x.title) || 'Chef pick').slice(0, 60), items, steps, totals };
 }
 
-// ok means usable output (some plate names a known item); plates are the ones that meet their own goal.
-function validateChefOutput(raw, itemsById, cfg, goals) {
+// A dish, not a pile of parts: a main, or a base carrying a protein.
+function dishHasStructure_(items) {
+  const has = r => items.some(i => i.role === r);
+  return has('main') || (has('base') && has('protein'));
+}
+
+// ok means at least one dish has structure and meets its own goal, so a reply of loose parts falls through to the next model.
+function validateChefOutput(raw, itemsById, cfg, goals, stations) {
   let obj = raw;
   if (typeof raw === 'string') {
     try { obj = JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '')); } catch (e) { obj = null; }
@@ -126,11 +140,12 @@ function validateChefOutput(raw, itemsById, cfg, goals) {
   const fail = { ok: false, plates: [], title: '', items: [], totals: null, dropped: [] };
   if (!obj || !Array.isArray(obj.plates)) return fail;
   const dropped = [];
-  const built = obj.plates.map(x => plateFrom_(x, itemsById, cfg, dropped));
-  if (!built.some(p => p.items.length)) return Object.assign(fail, { dropped });
+  const built = obj.plates.map(x => plateFrom_(x, itemsById, cfg, dropped, stations));
   const budget = chefBudget_(goals, cfg);
   const byGoal = {};
-  built.forEach(p => { if (!byGoal[p.goal] && p.items.length && plateMeetsGoal_(p.goal, p.totals, budget, cfg)) byGoal[p.goal] = p; });
+  built.forEach(p => {
+    if (!byGoal[p.goal] && p.items.length && dishHasStructure_(p.items) && plateMeetsGoal_(p.goal, p.totals, budget, cfg)) byGoal[p.goal] = p;
+  });
   const seen = {};
   const plates = CHEF_GOALS.filter(k => byGoal[k]).map(k => byGoal[k]).filter(p => {
     const sig = p.items.map(i => i.itemOid + ':' + i.servings).sort().join(',');
@@ -139,5 +154,5 @@ function validateChefOutput(raw, itemsById, cfg, goals) {
     return true;
   });
   const first = plates[0];
-  return { ok: true, plates, title: first ? first.title : '', items: first ? first.items : [], totals: first ? first.totals : null, dropped };
+  return { ok: plates.length > 0, plates, title: first ? first.title : '', items: first ? first.items : [], totals: first ? first.totals : null, dropped };
 }
