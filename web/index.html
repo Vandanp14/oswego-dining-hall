@@ -50,7 +50,10 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .seg.halls .hs{white-space:nowrap;font-size:11.5px;font-weight:500;color:var(--text2)}
 .seg.halls .hs.open{color:var(--accent-strong)}.seg.halls .hs.soon{color:var(--accent-strong);font-weight:700}
 .hrs{display:flex;align-items:center;gap:6px;min-height:44px;margin:4px 0 -8px;padding:0 4px;border:0;background:none;color:var(--text2);font-size:13.5px}
-.hrs:active{opacity:.5}.hrs b{font-weight:600;color:var(--text)}.hrs .chev{width:7px;height:11px}
+.hrs:active{opacity:.5}
+.hk{align-items:flex-start}.hk>span:first-child{flex:1;min-width:0}.hk>span:last-child{flex:none;display:flex;flex-direction:column;gap:6px;white-space:nowrap}.hk small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.hk>span:last-child{color:var(--text2);align-items:flex-end}.hk>span:last-child>span{color:inherit}.hk>span:last-child>span.off,.hk.off>span:first-child{color:var(--muted)}
+.note,.sheet-head .sub{text-wrap:pretty}.sheet-head h2{text-wrap:balance}.hrs b{font-weight:600;color:var(--text)}.hrs .chev{width:7px;height:11px}
 .chips{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 16px;border-radius:18px;background:var(--card);border:0;color:var(--text2);font-size:14px;font-weight:500;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
@@ -433,8 +436,19 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var r = hall && hall.meals.filter(function (x) { return x.name === meal && x.days.indexOf(wd) !== -1; })[0];
     return r ? span(r.open, r.close) : null;
   }
-  function renderHalls() {
+  function renderHalls(tick) {
     var b = S.boot, wd = nyWeekday(), now = nyMinutes();
+    // The timer only rewrites the status text, so a focused hall button keeps focus.
+    var spans = tick ? $('hallBar').querySelectorAll('.hs') : [];
+    if (tick && spans.length === b.halls.length) {
+      b.halls.forEach(function (h, i) {
+        var st = hallStatus(h.unitOid, wd, now);
+        if (!st) return;
+        spans[i].className = 'hs num ' + st.cls; spans[i].textContent = st.text;
+        spans[i].parentNode.setAttribute('aria-label', h.hallName + ', ' + st.text);
+      });
+      return;
+    }
     $('hallBar').innerHTML = '<div class="seg halls">' + b.halls.map(function (h) {
       var st = hallStatus(h.unitOid, wd, now);
       return '<button data-unit="' + esc(h.unitOid) + '" class="' + (h.unitOid === S.unit ? 'on' : '') + '"' + (st ? ' aria-label="' + esc(h.hallName + ', ' + st.text) + '"' : '') + '>' + esc(h.hallName) +
@@ -449,8 +463,14 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var body = S.boot.halls.map(function (hall) {
       var hh = hallHours(hall.unitOid), st = hallStatus(hall.unitOid, wd, now);
       if (!hh) return '';
-      return '<div class="sec">' + esc(hall.hallName) + (st ? ' · ' + esc(st.text) : '') + '</div><div class="group num">' + hh.meals.map(function (r) {
-        return '<div class="kv"><span>' + esc(r.name) + '</span><span>' + daysLabel(r.days) + ' · ' + span(r.open, r.close) + '</span></div>';
+      // One row per meal; a meal with several day ranges stacks them. Ranges that don't include today are dimmed.
+      var names = [], by = {};
+      hh.meals.forEach(function (r) { if (!by[r.name]) { by[r.name] = []; names.push(r.name); } by[r.name].push(r); });
+      return '<div class="sec">' + esc(hall.hallName) + (st ? ' · ' + esc(st.text) : '') + '</div><div class="group num">' + names.map(function (name) {
+        var today = by[name].some(function (r) { return r.days.indexOf(wd) !== -1; });
+        return '<div class="kv hk' + (today ? '' : ' off') + '"><span>' + esc(name) + '</span><span>' + by[name].map(function (r) {
+          return '<span class="' + (r.days.indexOf(wd) !== -1 ? '' : 'off') + '">' + span(r.open, r.close) + '<small>' + daysLabel(r.days) + '</small></span>';
+        }).join('') + '</span></div>';
       }).join('') + '</div>';
     }).join('');
     var sub = h.source === 'live' && h.fetchedAt ? 'From the dining site, checked ' + new Date(Number(h.fetchedAt)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
@@ -872,7 +892,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     } else render();
   }
   // Hall status counts down while the app is open.
-  setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') renderHalls(); }, 30000);
+  setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') renderHalls(true); }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();
   });
