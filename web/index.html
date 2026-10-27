@@ -925,7 +925,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 (function () {
   if (!window.__BOOT && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'all' }).catch(function () { /* page works without it */ });
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () { /* page works without it */ });
     });
   }
 })();

@@ -76,14 +76,22 @@ test('sw precaches the shell: page, manifest and every icon', () => {
     .forEach(p => assert.ok(sw.includes(p), 'precache ' + p));
 });
 
-test('sw never intercepts the data proxy and never skips waiting', () => {
+test('sw never intercepts the data proxy and a new worker takes over at once', () => {
   const sw = swText();
   assert.ok(sw.includes("'/api/'"));
-  assert.ok(!sw.includes('skipWaiting'));
+  // Without these a reloaded tab keeps the old worker, and the old page, until every copy is closed.
+  assert.ok(sw.includes('self.skipWaiting()'));
+  assert.ok(sw.includes('self.clients.claim()'));
+});
+
+test('sw.js is never HTTP-cached, so phones see a new worker on the next open', () => {
+  const v = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+  const h = v.headers.find(x => x.source === '/sw.js');
+  assert.strictEqual(h.headers.find(x => x.key === 'Cache-Control').value, 'no-cache');
 });
 
 test('page registers the worker only outside Apps Script', () => {
-  assert.ok(/!window\.__BOOT[\s\S]{0,200}serviceWorker[\s\S]{0,300}updateViaCache:\s*'all'/.test(page));
+  assert.ok(/!window\.__BOOT[\s\S]{0,200}serviceWorker[\s\S]{0,300}updateViaCache:\s*'none'/.test(page));
 });
 
 test('stampSw rewrites only the version line', () => {
