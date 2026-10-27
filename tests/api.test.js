@@ -200,6 +200,14 @@ test('generateChef marks nomatch after every model returns no usable dish', () =
   assert.strictEqual(g.chefDue_(store, 20).length, 1);
 });
 
+test('generateChef treats broken JSON from every model as an error with backoff, not nomatch', () => {
+  const store = seeded();
+  const http = () => ({ code: 200, headers: {}, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"plates": [{"goal": "prot' }] } }] }) });
+  const rec = g.generateChef_(store, SCOPE, { httpFn: http, apiKey: 'K', nowMs: 5 });
+  assert.strictEqual(rec.status, 'error');
+  assert.ok(store.tables.ChefPicks[0].nextTryAt > 5);
+});
+
 test('generateChef treats an outage mixed with bad replies as an error with backoff', () => {
   const store = seeded(); let n = 0;
   const http = req => (++n === 1 ? { code: 503, headers: {}, body: '' } : geminiOk(['A'])(req));

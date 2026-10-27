@@ -1,7 +1,8 @@
 // Chef generation: rank → choose mode → Gemini → validate → store in ChefPicks.
 // A plate is current when it was made for the run's latest update and the current goals version.
 // Failures keep the last good plate and back off: 15 min, doubling, capped at 6 h.
-// Every model replying with no usable dish is final (nomatch) until the menu changes, so it costs no retries.
+// Every model replying with well-formed dishes that all miss their goals is final (nomatch) until the menu changes;
+// broken output is an error and backs off like an outage.
 
 const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 
@@ -46,13 +47,16 @@ function generateChef_(store, scopeKey, deps) {
       const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, goals, cfg, stations });
       const byId = {};
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
-      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => validateChefOutput(t, byId, cfg, goals, stations).ok);
+      const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => {
+        const v = validateChefOutput(t, byId, cfg, goals, stations);
+        return v.ok || (v.parsed ? 'nofit' : 'unusable');
+      });
       const v = validateChefOutput(out.text, byId, cfg, goals, stations);
       Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: 'ok', title: v.title,
         itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals || {}), platesJson: JSON.stringify(v.plates) });
     } catch (e) {
-      const unusable = !!(e.trail && e.trail.length) && e.trail.every(t => t.result === 'unusable');
-      if (unusable) Object.assign(rec, { status: 'nomatch', title: 'No plate fit a goal today', trail: trailText_(e.trail) });
+      const nofit = !!(e.trail && e.trail.length) && e.trail.every(t => t.result === 'nofit');
+      if (nofit) Object.assign(rec, { status: 'nomatch', title: 'No plate fit a goal today', trail: trailText_(e.trail) });
       else Object.assign(rec, { status: 'error', error: String(e.message || e).slice(0, 200), trail: trailText_(e.trail) });
     }
   }

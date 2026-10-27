@@ -21,7 +21,9 @@ function geminiGenerate_(request, httpFn, apiKey, models, acceptFn) {
     let text = '';
     try { text = JSON.parse(res.body).candidates[0].content.parts.map(p => p.text || '').join(''); } catch (e) { text = ''; }
     if (!text) { note(model, 'empty', t0); errors.push(model + ': empty'); continue; }
-    if (acceptFn && !acceptFn(text)) { note(model, 'unusable', t0); errors.push(model + ': unusable output'); continue; }
+    // acceptFn returns true to accept, or false / a short reason string that lands in the trail.
+    const verdict = acceptFn ? acceptFn(text) : true;
+    if (verdict !== true) { const why = verdict || 'unusable'; note(model, why, t0); errors.push(model + ': ' + why + ' output'); continue; }
     note(model, 'ok', t0);
     return { text, model, trail };
   }

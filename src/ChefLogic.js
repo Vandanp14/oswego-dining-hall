@@ -132,6 +132,7 @@ function dishHasStructure_(items) {
 }
 
 // ok means at least one dish has structure and meets its own goal, so a reply of loose parts falls through to the next model.
+// parsed tells a well-formed reply with no fitting dish apart from broken output.
 function validateChefOutput(raw, itemsById, cfg, goals, stations) {
   let obj = raw;
   if (typeof raw === 'string') {
@@ -154,5 +155,5 @@ function validateChefOutput(raw, itemsById, cfg, goals, stations) {
     return true;
   });
   const first = plates[0];
-  return { ok: plates.length > 0, plates, title: first ? first.title : '', items: first ? first.items : [], totals: first ? first.totals : null, dropped };
+  return { ok: plates.length > 0, parsed: true, plates, title: first ? first.title : '', items: first ? first.items : [], totals: first ? first.totals : null, dropped };
 }
