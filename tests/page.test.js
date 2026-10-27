@@ -49,3 +49,8 @@ test('halls show live status and the meal line opens an Hours sheet', () => {
     'function openHoursSheet(', "showSheet('Hours'", 'Break hours may differ.', 'hours: f.hours || null', 'setInterval(function () { if (S.started'])
     assert.ok(page.includes(s), s);
 });
+
+test('a fresh closed badge from the dining site overrides posted hours', () => {
+  for (const s of ['function badgeClosed(', "'Closed now'", "call('apiStatus')", 'function pollStatus(', '15 * 60 * 1000'])
+    assert.ok(page.includes(s), s);
+});

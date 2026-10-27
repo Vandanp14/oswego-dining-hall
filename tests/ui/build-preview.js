@@ -61,7 +61,7 @@ Object.keys(day.meals).forEach(k => { const [u, m] = k.split('|'); ingredients['
 // The preview pins "today" to the fixture date so the saved-copy logic matches the data.
 const mock = `<script>window.__R=${JSON.stringify({ day, ingredients })};Date.now=(function(t){return function(){return t}})(Date.parse('2026-10-22T12:00:00-04:00'));
 window.google={script:{run:(function mk(ok,fail){var api={withSuccessHandler:function(f){return mk(f,fail)},withFailureHandler:function(f){return mk(ok,f)},
-apiDay:function(d){setTimeout(function(){d===__R.day.serviceDate?ok(__R.day):ok(Object.assign({},__R.day,{serviceDate:d,meals:{},mealsByHall:{},complete:false}))},150)},
+apiStatus:function(){setTimeout(function(){ok({at:Date.now(),units:{1:'open',2:'closed',3:'open'}})},100)},apiDay:function(d){setTimeout(function(){d===__R.day.serviceDate?ok(__R.day):ok(Object.assign({},__R.day,{serviceDate:d,meals:{},mealsByHall:{},complete:false}))},150)},
 apiIngredients:function(d,u,m){setTimeout(function(){ok(__R.ingredients[[d,u,m].join('|')]||{})},100)}};return api})()}};</script>`;
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'index.html'), 'utf8').replace('<head>', '<head>' + mock);
 fs.writeFileSync(path.join(__dirname, 'preview.html'), html);
