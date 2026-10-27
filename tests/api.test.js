@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js']);
+const g = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js']);
 const SCOPE = '2026-10-22|1|Dinner';
 
 const row = (id, extra) => Object.assign({

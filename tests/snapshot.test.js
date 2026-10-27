@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
+const g = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
 
 const row = (date, meal, id, extra) => Object.assign({
   recordKey: [date, '1', meal, id].join('|'), scopeKey: [date, '1', meal].join('|'), menuDate: date, unitOid: '1', mealName: meal,
@@ -160,7 +160,7 @@ test('a large day file (~1.5 MB) still fits the chunked cache', () => {
 });
 
 test('putDay_ keeps a half-built day 5 min on the server, a complete one 6 h', () => {
-  const gc = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
+  const gc = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
   const cache = fakeCache();
   gc.CacheService = { getScriptCache: () => cache };
   gc.putDay_({ serviceDate: '2026-10-22', complete: false });

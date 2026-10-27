@@ -39,7 +39,7 @@ function apiBootstrapImpl_(store, now) {
   return {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
-    mealsByHall, mealsByDate, lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, goals: goalsFrom_(store), defaults: CONFIG.goals, goalLimits: CONFIG.goalLimits, updatedAt: updated || null,
+    mealsByHall, mealsByDate, hours: hoursFor_(store), lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, goals: goalsFrom_(store), defaults: CONFIG.goals, goalLimits: CONFIG.goalLimits, updatedAt: updated || null,
   };
 }
 
@@ -84,7 +84,8 @@ function pickMeal_(meals, minutes, mealEnds, rollover) {
 // First paint for the external page: boot plus the meal it will show first, in one round trip.
 function apiStartImpl_(boot, mealFn) {
   const unitOid = boot.halls.some(h => h.unitOid === boot.lastUnit) ? boot.lastUnit : boot.halls[0].unitOid;
-  const mealName = pickMeal_(boot.mealsByHall[unitOid] || [], boot.minutes, boot.mealEnds, boot.rollover);
+  const ends = Object.assign({}, boot.mealEnds, mealEndsFor_(boot.hours, unitOid, boot.serviceDate));
+  const mealName = pickMeal_(boot.mealsByHall[unitOid] || [], boot.minutes, ends, boot.rollover);
   return { boot, unitOid, mealName, meal: mealName ? mealFn(boot.serviceDate, unitOid, mealName) : null };
 }
 

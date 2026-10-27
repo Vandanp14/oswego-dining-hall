@@ -74,7 +74,7 @@ function dayPayloadImpl_(boot, date, cachedMeal, buildMeal, nowMs, minutes) {
     serviceDate: date, today: boot.serviceDate, generatedAt: nowMs,
     complete: dayComplete_(meals, mealsByHall, boot.mealEnds || {}, boot.rollover, date === boot.serviceDate ? minutes : null),
     halls: boot.halls, mealEnds: boot.mealEnds, rollover: boot.rollover, keys: boot.keys, goals: Object.assign({}, CONFIG.goals),
-    dates: boot.dates, mealsByDate: boot.mealsByDate, updatedAt: boot.updatedAt, mealsByHall, meals,
+    dates: boot.dates, mealsByDate: boot.mealsByDate, updatedAt: boot.updatedAt, hours: boot.hours || null, mealsByHall, meals,
   };
 }
 
@@ -122,7 +122,7 @@ function warmCaches_(store) {
 function cachedBoot_() {
   const now = nyNow_();
   let boot = getJsonCache_('boot');
-  if (!boot || !boot.keys || !boot.goalLimits || boot.keys.nutritionScore !== PAYLOAD_KEYS_.nutritionScore || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
+  if (!boot || !boot.keys || !boot.goalLimits || !boot.hours || boot.keys.nutritionScore !== PAYLOAD_KEYS_.nutritionScore || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
     boot = apiBootstrapImpl_(openStore_(), now);
     putJsonCache_('boot', boot, 6 * 3600);
   }

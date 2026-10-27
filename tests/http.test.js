@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
+const g = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
 const plain = v => JSON.parse(JSON.stringify(v));
 
 function bootStore(lastUnit) {
