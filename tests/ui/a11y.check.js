@@ -35,8 +35,6 @@ window.__a11y = {
     for (const t of ['menu', 'picks', 'chef']) { await tab(t); click('header [data-help]'); await w(500); out.push(...await this.scan('help ' + t)); await close(); }
     click('#view .foot'); await w(500); out.push(...await this.scan('about')); await close();
     click('[data-hours]'); await w(500); out.push(...await this.scan('hours')); await close();
-    click('#view .foot'); await w(400); click('#sheetBody [data-contact]'); await w(500); click('#cSend'); await w(300);
-    out.push(...await this.scan('contact form with errors')); await close();
     return out;
   },
 };

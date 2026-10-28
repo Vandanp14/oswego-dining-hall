@@ -122,13 +122,6 @@ test('the notice counts as seen however it is closed', () => {
   assert.ok(body.indexOf("Net.cacheSet('notice', NOTICE_VERSION)") !== -1 && body.indexOf("Net.cacheSet('notice'") < body.indexOf('showSheet('));
 });
 
-test('contact form: topics, states, honeypot, labels, item entry point', () => {
-  for (const s of ['Wrong allergen or nutrition info', 'Accessibility barrier', "['bug', 'Bug']", "['other', 'Other']", 'Sent. Thanks.',
-    'Couldn’t send. Email vpatel4@oswego.edu instead.', 'Report a problem with this item', "fetch('/api/contact'",
-    'tabindex="-1" autocomplete="off"', 'for="cMsg"', 'for="cEmail"', 'for="cTopic"', 'aria-describedby="cMsgErr"', "track('Contact'"]) assert.ok(page.includes(s), s);
-  assert.ok(!page.includes('// The contact form arrives with the contact task'));
-});
-
 test('sheet body is keyboard-scrollable and focus returns to the first opener', () => {
   assert.ok(/<div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle">/.test(page));
   assert.ok(page.includes("if ($('sheet').hidden) sheet.from = document.activeElement;"));
@@ -141,6 +134,19 @@ test('accessibility statement names the standard, the automated check date and t
 
 test('AGENTS.md product rules match the compliance pass', () => {
   const agents = fs.readFileSync(path.join(__dirname, '..', 'AGENTS.md'), 'utf8');
-  for (const s of ['1,400 kcal', 'There are no write actions', 'everyone gets the default goals']) assert.ok(!agents.includes(s), s);
-  for (const s of ['The only write is the contact form, which sends one email and stores nothing', 'protein per calorie', 'allergen-free']) assert.ok(agents.includes(s), s);
+  for (const s of ['1,400 kcal', 'everyone gets the default goals']) assert.ok(!agents.includes(s), s);
+  for (const s of ['no write actions', 'feat/contact-form', 'protein per calorie', 'allergen-free']) assert.ok(agents.includes(s), s);
+});
+
+// The contact form is parked on the feat/contact-form branch; this release has no write path and no mail scope.
+test('no contact form or mail in this release; Report a problem is an email link', () => {
+  const manifest = fs.readFileSync(path.join(__dirname, '..', 'src', 'appsscript.json'), 'utf8');
+  assert.ok(!manifest.includes('send_mail'));
+  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'api', 'contact.js')));
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'src')).filter(f => f.endsWith('.js'))) {
+    assert.ok(!fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8').includes('MailApp'), f);
+  }
+  for (const s of ["fetch('/api/contact'", 'id="cForm"', '<script id="contact">', 'The contact form sends your message']) assert.ok(!page.includes(s), s);
+  assert.ok(page.includes('mailto:vpatel4@oswego.edu?subject='));
+  assert.ok(page.includes('Report a problem with this item'));
 });

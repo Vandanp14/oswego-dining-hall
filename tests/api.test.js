@@ -255,16 +255,3 @@ test('bootstrap lists the allergen switches without keywords', () => {
   assert.ok(b.allergenSwitches.every(s => s.kw === undefined));
 });
 
-test('POST action contact goes to the contact handler; reads still route as before', () => {
-  const seen = [];
-  const contact = r => { seen.push(r.action); return { ok: true }; };
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(g.handlePost_('{"action":"contact","message":"x"}', undefined, contact))), { ok: true });
-  assert.deepStrictEqual(seen, ['contact']);
-  assert.strictEqual(g.handlePost_('{"action":"nope"}', undefined, contact).error, 'Unknown action');
-  assert.strictEqual(g.handlePost_('not json', undefined, contact).error, 'Bad request');
-});
-
-test('appsscript.json asks for the send_mail scope', () => {
-  const m = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'appsscript.json'), 'utf8'));
-  assert.ok(m.oauthScopes.includes('https://www.googleapis.com/auth/script.send_mail'));
-});

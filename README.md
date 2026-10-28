@@ -10,7 +10,7 @@ I built this app to answer one question while I’m at SUNY Oswego: **what at th
 - **Picks** ranks items by protein per calorie; lower net carbs rank higher. There are no personal targets.
 - **Chef** suggests four plates made from real menu items. The app calculates their nutrition totals from the menu data.
 - **Allergens** filter hides items that list a chosen allergen or lack allergen or ingredient info. It's saved on the phone only.
-- **About** carries the disclaimers (unofficial, data source, cross-contact, not medical advice, AI, privacy, accessibility) and a contact form.
+- **About** carries the disclaimers (unofficial, data source, cross-contact, not medical advice, AI, privacy, accessibility) and a way to report a problem by email.
 
 Beef and items with unknown ingredients stay out of Picks and Chef. They still appear in Menu. Net carbs are total carbs minus fiber when both values are available.
 

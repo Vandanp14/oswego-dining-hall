@@ -119,11 +119,6 @@ ul.help{margin:0;padding:12px 16px 12px 34px;font-size:15px;color:var(--text2);l
 .about p{margin:0;padding:12px 16px;font-size:14px;color:var(--text2);line-height:1.5}.about p+p{padding-top:0}
 .foot{display:block;margin:24px auto 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--muted);font-size:12.5px}
 .lnkrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 16px 0}.lnkrow .lnk{min-height:44px;padding:0;border:0;background:none;color:var(--accent);font-size:15px;font-weight:600}
-.form{padding:4px 16px 16px}.form label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
-.form select,.form textarea,.form input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:.5px solid var(--sep);border-radius:10px;background:#fff;color:var(--text);font:16px/1.4 var(--font)}
-.form textarea{min-height:120px;resize:vertical}.form .err{font-size:13px;color:var(--beef);margin-top:6px}.form .err:empty{display:none}
-.form .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
-.form .res{font-size:15px;margin-top:12px;color:var(--text)}
 ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);line-height:1.5}
 .banner{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-bottom:12px;background:var(--card);color:var(--text2)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;font-size:14px}.empty b{display:block;color:var(--text);font-size:17px;font-weight:600;margin-bottom:6px}
@@ -378,22 +373,6 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     labels: labels, bannerText: bannerText, chips: chips };
 })(window);
 </script>
-<script id="contact">
-// Contact form validation (pure). The server checks the same limits.
-(function (w) {
-  'use strict';
-  var EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[A-Za-z]{2,}$/;
-  function validate(f) {
-    var errors = {}, msg = String(f.message || '').trim(), email = String(f.email || '').trim();
-    if (!f.topic) errors.topic = 'Pick a topic.';
-    if (msg.length < 10) errors.message = 'Write at least 10 characters.';
-    else if (msg.length > 2000) errors.message = 'Keep it under 2,000 characters.';
-    if (email && !EMAIL.test(email)) errors.email = 'Enter a full email address, or leave it blank.';
-    return { ok: !Object.keys(errors).length, errors: errors };
-  }
-  w.Contact = { validate: validate };
-})(window);
-</script>
 <script id="menu">
 // Menu tab helpers (pure): group a meal's items by station in the dining hall's order.
 (function (w) {
@@ -515,9 +494,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     ['Allergens and cross-contact', 'Allergens are shown as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. The allergen filter only hides what the dining hall lists or what ingredients mention. If you have a food allergy, talk to dining staff or the campus dietitian before eating.'],
     ['Not medical or dietary advice', 'Rankings and Chef plates are general information. Talk to a doctor or the campus Registered Dietitian about a medical diet, eating disorder concerns, pregnancy or other needs.'],
     ['AI-generated content', 'Chef plates are suggested by Google Gemini from items on today’s menu, then checked against the dining hall’s nutrition data. AI can make odd choices.'],
-    ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone. The contact form sends your message, and your email if you add one, to the developer by email. Nothing else is stored.'],
-    ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Automated checks (axe-core) passed on 2026-10-28 for every tab and sheet at phone sizes, with keyboard use and 200% zoom checked by hand. Manual screen-reader testing with VoiceOver is in progress. Known limits: dining hall data can lack allergen or ingredient details, and the hours and menu come from another site. If something is hard to use, report it below or email ' + CONTACT_EMAIL + '.'],
-    ['Contact', 'Questions, wrong information or an accessibility barrier: use Report a problem or email ' + CONTACT_EMAIL + '.'],
+    ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone.'],
+    ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Automated checks (axe-core) passed on 2026-10-28 for every tab and sheet at phone sizes, with keyboard use and 200% zoom checked by hand. Manual screen-reader testing with VoiceOver is in progress. Known limits: dining hall data can lack allergen or ingredient details, and the hours and menu come from another site. If something is hard to use, email ' + CONTACT_EMAIL + '.'],
+    ['Contact', 'Questions, wrong information or an accessibility barrier: email ' + CONTACT_EMAIL + '.'],
   ];
   function linkRow(extra) {
     return '<div class="lnkrow">' + (extra || '') + '<button class="lnk" data-contact>Report a problem</button></div>';
@@ -543,56 +522,14 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       '<div class="row-btns" style="margin:16px 0 0"><button class="btn go" data-notice-ok>Got it</button></div>' +
       '<div class="lnkrow"><button class="lnk" data-about>About and disclaimers</button></div>');
   }
-  // Report a problem: posts to the Vercel proxy, which emails the developer. The Apps Script page has no proxy.
-  var CONTACT = { ctx: null, openedAt: 0, busy: false };
-  var TOPICS = [['data', 'Wrong allergen or nutrition info'], ['a11y', 'Accessibility barrier'], ['bug', 'Bug'], ['other', 'Other']];
+  // Report a problem opens an email to the developer with the screen's context filled in.
   function openContact(ctx) {
-    track('Contact', { step: 'open' });
-    CONTACT.ctx = ctx || {}; CONTACT.openedAt = Date.now(); CONTACT.busy = false;
     var hall = S.boot && S.boot.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
-    CONTACT.ctx = Object.assign({ tab: S.tab, hall: hall ? hall.hallName : '', date: S.date || '', meal: S.tab === 'menu' ? S.allFilter.meal : S.meal }, CONTACT.ctx);
-    if (window.__BOOT) {
-      showSheet('Report a problem', 'Oswego Dining', '<div class="group"><p class="ing-box" style="font-size:15px">Email <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a> with what went wrong.</p></div>');
-      return;
-    }
-    var about = CONTACT.ctx.itemName ? '<p class="note" style="margin:0 0 4px">About: ' + esc(CONTACT.ctx.itemName) + '</p>' : '';
-    showSheet('Report a problem', 'Goes to the developer by email', '<form class="form" id="cForm" novalidate>' + about +
-      '<label for="cTopic">Topic</label><select id="cTopic" aria-describedby="cTopicErr"><option value="">Choose…</option>' +
-      TOPICS.map(function (t) { return '<option value="' + t[0] + '"' + (CONTACT.ctx.topic === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>' +
-      '<div class="err" id="cTopicErr"></div>' +
-      '<label for="cMsg">What happened?</label><textarea id="cMsg" maxlength="2000" aria-describedby="cMsgErr"></textarea><div class="err" id="cMsgErr"></div>' +
-      '<label for="cEmail">Your email (optional, for a reply)</label><input id="cEmail" type="email" autocomplete="email" inputmode="email" aria-describedby="cEmailErr"><div class="err" id="cEmailErr"></div>' +
-      '<input class="hp" id="cHp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<div class="row-btns" style="margin-top:16px"><button class="btn go" id="cSend" type="submit">Send</button></div>' +
-      '<div class="res" id="cRes" role="status"></div></form>' +
-      '<p class="note">Your message, and your email if you add one, are sent to the developer by email. Nothing else is stored.</p>');
-  }
-  function contactError(id, msg) {
-    var el = $(id + 'Err'); if (el) el.textContent = msg || '';
-    var f = $(id); if (f) f.setAttribute('aria-invalid', msg ? 'true' : 'false');
-  }
-  function submitContact() {
-    if (CONTACT.busy) return;
-    var f = { topic: $('cTopic').value, message: $('cMsg').value, email: $('cEmail').value };
-    var v = Contact.validate(f);
-    contactError('cTopic', v.errors.topic); contactError('cMsg', v.errors.message); contactError('cEmail', v.errors.email);
-    if (!v.ok) { var first = v.errors.topic ? 'cTopic' : v.errors.message ? 'cMsg' : 'cEmail'; $(first).focus(); return; }
-    CONTACT.busy = true;
-    var btn = $('cSend'); btn.disabled = true; btn.textContent = 'Sending…';
-    var done = function (ok) {
-      CONTACT.busy = false; btn.disabled = false; btn.textContent = 'Send';
-      var msg = ok ? 'Sent. Thanks.' : 'Couldn’t send. Email vpatel4@oswego.edu instead.';
-      $('cRes').innerHTML = ok ? msg : 'Couldn’t send. Email <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a> instead.';
-      var sr = $('srLive'); if (sr) sr.textContent = msg;
-      if (ok) { $('cMsg').value = ''; }
-      track('Contact', { step: ok ? 'sent' : 'failed', topic: f.topic });
-    };
-    var body = { topic: f.topic, message: f.message.trim(), email: f.email.trim() || undefined, hp: $('cHp').value, fillMs: Date.now() - CONTACT.openedAt,
-      context: Object.assign({ version: (S.boot && S.boot.updatedAt) || '' }, CONTACT.ctx) };
-    delete body.context.topic;
-    fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { done(r.ok && j && j.ok === true); }); })
-      .catch(function () { done(false); });
+    var c = Object.assign({ tab: S.tab, hall: hall ? hall.hallName : '', date: S.date || '', meal: S.tab === 'menu' ? S.allFilter.meal : S.meal }, ctx || {});
+    var lines = ['tab', 'hall', 'date', 'meal', 'itemName'].filter(function (k) { return c[k]; }).map(function (k) { return k + ': ' + c[k]; });
+    track('Contact', { item: !!c.itemName });
+    location.href = 'mailto:vpatel4@oswego.edu?subject=' + encodeURIComponent('[Oswego Dining] ' + (c.itemName ? 'Problem with ' + c.itemName : 'Report a problem')) +
+      '&body=' + encodeURIComponent('What happened?\n\n\n---\n' + lines.join('\n'));
   }
   function footHtml() { return '<button class="foot" data-about>Unofficial · Data from SUNY Oswego Dining</button>'; }
 
@@ -1192,7 +1129,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.hasAttribute('data-allergens')) { openAllergenSheet(); return; }
     if (t.hasAttribute('data-help')) { openHelp(S.tab); return; }
     if (t.hasAttribute('data-about')) { openAbout(); return; }
-    if (t.hasAttribute('data-contact')) { openContact(t.dataset.item ? { itemOid: t.dataset.item, itemName: t.dataset.name, topic: 'data' } : {}); return; }
+    if (t.hasAttribute('data-contact')) { openContact(t.dataset.item ? { itemName: t.dataset.name } : {}); return; }
     if (t.hasAttribute('data-notice-ok')) { closeSheet(); return; }
     if (t.dataset.alg) { toggleAllergen(t.dataset.alg); return; }
     if (t.hasAttribute('data-showhidden')) { ALG.showHidden = !ALG.showHidden; render(); return; }
@@ -1201,10 +1138,6 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }
     if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
     if (t.dataset.retry) { S.checked = {}; S.dayErr = {}; if (!S.boot) { boot(); return; } render(); return; }
-  });
-
-  document.addEventListener('submit', function (e) {
-    if (e.target.id === 'cForm') { e.preventDefault(); submitContact(); }
   });
 
   document.addEventListener('input', function (e) {
