@@ -1,17 +1,18 @@
 # Oswego Dining Hall Food Advisor
 
-I built this app to answer one question while I’m at SUNY Oswego: **what can I eat at this meal that fits my goals?** It works in a phone browser and uses the dining hall menu for the selected hall and meal.
+I built this app to answer one question while I’m at SUNY Oswego: **what at this meal gives the most protein for the calories?** It works in a phone browser and uses the dining hall menu for the selected hall and meal.
 
 [Open the app](https://oswego-dining.vercel.app) — on iPhone, tap Share → Add to Home Screen to install it like an app. The original [Apps Script link](https://script.google.com/macros/s/AKfycbyc-GS9eQPFQggi072DWR9RyLmHk9aygbjiFAP03PjtFCkYhXYdS8fTil_9OjrQoNWXFw/exec) still works.
 
 ## What it does
 
-- **Picks** ranks menu items by protein and net carbs.
-- **Chef** suggests a plate made from real menu items. The app calculates its nutrition totals from the menu data.
-- **All Foods** shows the full menu, including beef items and items with unchecked ingredients.
-- **Priorities** lets me set daily targets. Defaults are 1,400 kcal, 160 g protein, 50 g net carbs, and 62 g fat.
+- **Menu** shows everything served, by station, with each item's nutrition label, allergens and ingredients.
+- **Picks** ranks items by protein per calorie; lower net carbs rank higher. There are no personal targets.
+- **Chef** suggests four plates made from real menu items. The app calculates their nutrition totals from the menu data.
+- **Allergens** filter hides items that list a chosen allergen or lack allergen or ingredient info. It's saved on the phone only.
+- **About** carries the disclaimers (unofficial, data source, cross-contact, not medical advice, AI, privacy, accessibility) and a way to report a problem by email.
 
-Beef and items with unknown ingredients stay out of Picks and Chef. They still appear in All Foods. Net carbs are total carbs minus fiber when both values are available.
+Beef and items with unknown ingredients stay out of Picks and Chef. They still appear in Menu. Net carbs are total carbs minus fiber when both values are available.
 
 ## How it works
 

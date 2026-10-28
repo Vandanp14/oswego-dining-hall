@@ -13,10 +13,9 @@ const items = [
   mk('-4303', 'Black Beans', 110, 7, 20, 7, 0, 'Station - Salad'), mk('-4304', 'Balsamic Vinaigrette', 60, 0, 3, 0, 5, 'Station - Salad'),
   mk('301', 'Mac and Cheese', 450, 14, 50, 2, 20, 'Entree'),
 ];
-const goals = g.CONFIG.goals;
-const ranked = g.rankItems(items, goals);
+const ranked = g.rankItems(items);
 const mode = g.chooseChefMode(ranked, g.CONFIG.chef);
-const req = g.buildChefRequest({ mode, hallName: 'Cooper Dining Hall', mealName: 'Lunch', menuDate: '2026-10-22', ranked, eligible: ranked, goals, cfg: g.CONFIG.chef });
+const req = g.buildChefRequest({ mode, hallName: 'Cooper Dining Hall', mealName: 'Lunch', menuDate: '2026-10-22', ranked, eligible: ranked, cfg: g.CONFIG.chef });
 const byId = {};
 ranked.filter(r => req.itemOids.includes(r.itemOid)).forEach(r => { byId[r.itemOid] = r; });
 const t0 = Date.now();

@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas, fixture } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Html.js', 'Parse.js', 'Label.js', 'Beef.js', 'Table.js', 'Queue.js', 'Scrape.js']);
+const g = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Parse.js', 'Label.js', 'Beef.js', 'Table.js', 'Queue.js', 'Scrape.js']);
 
 const labelHtml = (name, protein) =>
   `<div id='nutritionLabel'><td class='cbo_nn_LabelHeader'>${name}</td> Serving Size: 1 ea Calories 200 Total Fat 5g Total Carbohydrate 3g Dietary Fiber 1g Protein ${protein}g Ingredients: chicken, salt</div>`;
@@ -228,4 +228,35 @@ test('runMenuJob_ records each course position as courseIndex', () => {
     selectCourse: oid => [{ itemOid: oid + 'x', itemName: 'X', categoryName: null }] };
   const r = g.runMenuJob_({ menuDate: '2026-10-22', unitOid: '1', menuOid: 'M', mealName: 'Dinner', scopeKey: '2026-10-22|1|Dinner', hallName: 'L' }, client);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.occurrences.map(o => [o.courseName, o.courseIndex]))), [['Grill', 0], ['Entree', 1]]);
+});
+
+// Menu items carrying NetNutrition icons, for trait capture.
+function traitClient() {
+  const c = fakeClient();
+  c.selectCourse = cid => (cid === 'C1' ? ['X', 'A'] : ['X', 'B']).map(id => ({ itemOid: id, itemName: 'Item ' + id, categoryName: null, servingUnit: 'ea',
+    traits: id === 'A' ? ['Soy Allergen', 'Vegan'] : [] }));
+  return c;
+}
+
+test('menu job stores allergen and diet traits with the traits version', () => {
+  const store = memStore();
+  syncOnce(store, traitClient());
+  const a = store.tables.MenuData.find(r => r.itemOid === 'A');
+  assert.deepStrictEqual(JSON.parse(a.traitsJson), { allergens: ['Soy'], diet: ['Vegan'] });
+  assert.strictEqual(a.traitsVersion, 't1');
+  assert.deepStrictEqual(JSON.parse(store.tables.MenuData.find(r => r.itemOid === 'B').traitsJson), { allergens: [], diet: [] });
+  assert.ok(store.tables.Runs.every(r => r.traitsVersion === 't1'));
+});
+
+test('an unchanged future meal scraped before traits existed is rediscovered once', () => {
+  const store = memStore();
+  const client = traitClient();
+  g.enqueueSync_(store, client, '2026-10-21', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }]);
+  g.workQueue_(store, client, clock, 60000, { today: '2026-10-20' });
+  store.save('MenuData', store.load('MenuData').map(r => Object.assign({}, r, { traitsJson: '', traitsVersion: '' })));
+  store.save('Runs', store.load('Runs').map(r => Object.assign({}, r, { traitsVersion: '' })));
+  g.enqueueSync_(store, client, '2026-10-21', clock.now(), [{ unitOid: '2', hallName: 'Cooper Dining Hall' }]);
+  g.workQueue_(store, client, clock, 60000, { today: '2026-10-20' });
+  assert.deepStrictEqual(JSON.parse(store.tables.MenuData.find(r => r.itemOid === 'A').traitsJson).allergens, ['Soy']);
+  assert.ok(store.tables.Runs.every(r => r.traitsVersion === 't1'));
 });

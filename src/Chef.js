@@ -6,11 +6,8 @@
 
 const CHEF_BACKOFF_MS_ = 15 * 60 * 1000;
 
-// Everyone gets the owner's defaults; the old GOALS/GOALS_VERSION properties are ignored.
-function goalsFrom_(store) { return Object.assign({}, CONFIG.goals); }
-
 // Bumped when plate shape changes so every current meal is replanned once.
-function goalsVersion_(store) { return 'defaults-dishes-1'; }
+function goalsVersion_(store) { return 'standard-1'; }
 
 function liveRows_(store, scopeKey) {
   return store.load('MenuData').filter(r => r.scopeKey === scopeKey && r.status !== 'removed');
@@ -31,10 +28,9 @@ function chefDue_(store, nowMs) {
 
 function generateChef_(store, scopeKey, deps) {
   const cfg = CONFIG.chef;
-  const goals = goalsFrom_(store);
   const rows = deps.rows || liveRows_(store, scopeKey);
   const stations = stationsOf_(rows);
-  const ranked = rankItems(rows.filter(r => r.status === 'ok'), goals);
+  const ranked = rankItems(rows.filter(r => r.status === 'ok'));
   const mode = chooseChefMode(ranked, cfg);
   const [menuDate, unitOid, mealName] = scopeKey.split('|');
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey) || {};
@@ -44,14 +40,14 @@ function generateChef_(store, scopeKey, deps) {
     rec.status = 'empty';
   } else {
     try {
-      const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, goals, cfg, stations });
+      const req = buildChefRequest({ mode, hallName: run.hallName || '', mealName, menuDate, ranked, cfg, stations });
       const byId = {};
       ranked.filter(r => req.itemOids.indexOf(r.itemOid) !== -1).forEach(r => { byId[r.itemOid] = r; });
       const out = geminiGenerate_(req, deps.httpFn, deps.apiKey, CONFIG.geminiModels, t => {
-        const v = validateChefOutput(t, byId, cfg, goals, stations);
+        const v = validateChefOutput(t, byId, cfg, stations);
         return v.ok || (v.parsed ? 'nofit' : 'unusable');
       });
-      const v = validateChefOutput(out.text, byId, cfg, goals, stations);
+      const v = validateChefOutput(out.text, byId, cfg, stations);
       Object.assign(rec, { model: out.model, trail: trailText_(out.trail), status: 'ok', title: v.title,
         itemsJson: JSON.stringify(v.items), totalsJson: JSON.stringify(v.totals || {}), platesJson: JSON.stringify(v.plates) });
     } catch (e) {

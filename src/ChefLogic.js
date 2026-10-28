@@ -12,26 +12,9 @@ function chooseChefMode(ranked, cfg) {
   return good >= cfg.goodMin ? 'normal' : 'mix';
 }
 
-// One meal's share of the daily goals.
-function chefBudget_(goals, cfg) {
-  return {
-    calories: Math.round(goals.calories * cfg.mealShare), protein: Math.round(goals.protein * cfg.mealShare),
-    netCarbs: Math.round(goals.netCarbs * cfg.mealShare), fat: Math.round(goals.fat * cfg.mealShare),
-  };
-}
-
-// The rounded limits each goal is held to; the prompt states the same numbers the validator checks.
-function goalLimits_(b, cfg) {
-  return {
-    protein: { minProtein: Math.round(b.protein * cfg.proteinProtein), maxCalories: Math.round(b.calories * cfg.proteinCalories) },
-    lowcarb: { maxNetCarbs: b.netCarbs, minProtein: Math.round(b.protein * cfg.lowcarbProtein) },
-    lighter: { maxCalories: Math.round(b.calories * cfg.lighterCalories), minProtein: Math.round(b.protein * cfg.lighterProteinShare) },
-    tasty: { minProtein: Math.round(b.protein * cfg.tastyProtein), maxCalories: Math.round(b.calories * cfg.tastyCalories), maxNetCarbs: Math.round(b.netCarbs * cfg.tastyNetCarbs) },
-  };
-}
-
-function plateMeetsGoal_(goal, totals, budget, cfg) {
-  const l = goalLimits_(budget, cfg)[goal];
+// Fixed per-plate limits (CONFIG.chef.plateLimits); the prompt states the same numbers the validator checks.
+function plateMeetsGoal_(goal, totals, cfg) {
+  const l = cfg.plateLimits[goal];
   if (!l) return false;
   return (l.minProtein === undefined || totals.proteinG >= l.minProtein) &&
     (l.maxCalories === undefined || totals.caloriesKcal <= l.maxCalories) &&
@@ -56,19 +39,17 @@ function chefMenuLines_(items, stations) {
 }
 
 function buildChefRequest(opts) {
-  const { hallName, mealName, menuDate, ranked, goals, cfg, stations } = opts;
+  const { hallName, mealName, menuDate, ranked, cfg, stations } = opts;
   const items = ranked.slice(0, cfg.listCap);
-  const b = chefBudget_(goals, cfg);
-  const l = goalLimits_(b, cfg);
+  const l = cfg.plateLimits;
   const prompt = [
     'You are a dining hall line cook building meals for one student at ' + hallName + ', ' + mealName + ' on ' + menuDate + '.',
     'The student walks between stations and assembles a real dish from what is served: a sandwich, wrap, bowl, salad, a main with sides, or a breakfast plate.',
-    'A typical meal for them is about ' + b.calories + ' kcal, ' + b.protein + 'g protein, ' + b.netCarbs + 'g net carbs and ' + b.fat + 'g fat.',
     'Build four different dishes, one per goal:',
     '- protein: the most protein you can, at least ' + l.protein.minProtein + 'g protein and at most ' + l.protein.maxCalories + ' kcal.',
     '- lowcarb: as few net carbs as possible, at most ' + l.lowcarb.maxNetCarbs + 'g net carbs, with at least ' + l.lowcarb.minProtein + 'g protein.',
     '- lighter: a smaller dish, at most ' + l.lighter.maxCalories + ' kcal, still at least ' + l.lighter.minProtein + 'g protein.',
-    '- tasty: the dish a student would most enjoy eating; at least ' + l.tasty.minProtein + 'g protein, at most ' + l.tasty.maxCalories + ' kcal and ' + l.tasty.maxNetCarbs + 'g net carbs.',
+    '- tasty: the dish a student would most enjoy eating; at least ' + l.tasty.minProtein + 'g protein, at most ' + l.tasty.maxCalories + ' kcal and at most ' + l.tasty.maxNetCarbs + 'g net carbs.',
     'Rules for every dish:',
     '- It must be something a student would order by name ("Turkey Club Wrap", "Jerk Chicken Rice Bowl"), never a pile of parts.',
     '- Use bases (bread, wraps, rice, noodles, greens) to carry proteins. Cheese, condiments, dressings and toppings appear only inside a dish.',
@@ -133,7 +114,7 @@ function dishHasStructure_(items) {
 
 // ok means at least one dish has structure and meets its own goal, so a reply of loose parts falls through to the next model.
 // parsed tells a well-formed reply with no fitting dish apart from broken output.
-function validateChefOutput(raw, itemsById, cfg, goals, stations) {
+function validateChefOutput(raw, itemsById, cfg, stations) {
   let obj = raw;
   if (typeof raw === 'string') {
     try { obj = JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '')); } catch (e) { obj = null; }
@@ -142,10 +123,9 @@ function validateChefOutput(raw, itemsById, cfg, goals, stations) {
   if (!obj || !Array.isArray(obj.plates)) return fail;
   const dropped = [];
   const built = obj.plates.map(x => plateFrom_(x, itemsById, cfg, dropped, stations));
-  const budget = chefBudget_(goals, cfg);
   const byGoal = {};
   built.forEach(p => {
-    if (!byGoal[p.goal] && p.items.length && dishHasStructure_(p.items) && plateMeetsGoal_(p.goal, p.totals, budget, cfg)) byGoal[p.goal] = p;
+    if (!byGoal[p.goal] && p.items.length && dishHasStructure_(p.items) && plateMeetsGoal_(p.goal, p.totals, cfg)) byGoal[p.goal] = p;
   });
   const seen = {};
   const plates = CHEF_GOALS.filter(k => byGoal[k]).map(k => byGoal[k]).filter(p => {

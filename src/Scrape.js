@@ -71,6 +71,7 @@ function runMenuJob_(job, client) {
       recordKey, scopeKey: job.scopeKey, menuDate: job.menuDate, hallName: job.hallName, unitOid: job.unitOid,
       mealName: job.mealName, menuOid: job.menuOid, courseOid: gp.courseOid, courseName: gp.courseName, courseIndex: gi,
       categoryName: it.categoryName || gp.courseName, itemOid: it.itemOid, itemName: it.itemName, servingUnit: it.servingUnit,
+      traitsJson: Array.isArray(it.traits) ? JSON.stringify(splitTraits(it.traits)) : '', traitsVersion: CONFIG.traitsVersion,
     });
     itemJobs.push({
       jobKey: 'item|' + recordKey, kind: 'item', contextKey: [job.unitOid, job.menuOid, gp.courseOid].join('|'),
@@ -149,7 +150,8 @@ function applyMenuJob_(st, job, result, nowMs) {
   // A future meal whose item list is unchanged keeps its data; only today's meals are always re-fetched.
   const keys = JSON.stringify(result.occurrences.map(o => o.recordKey));
   const prevRun = st.runs.find(r => r.scopeKey === job.scopeKey);
-  if (st.today && job.menuDate > st.today && prevRun && prevRun.complete === true && prevRun.expectedJson === keys) {
+  if (st.today && job.menuDate > st.today && prevRun && prevRun.complete === true && prevRun.expectedJson === keys &&
+    prevRun.traitsVersion === CONFIG.traitsVersion) {
     const qj = st.queue.find(j => j.jobKey === job.jobKey);
     if (qj) completeJob(qj, nowMs);
     return [];
@@ -164,7 +166,7 @@ function applyMenuJob_(st, job, result, nowMs) {
   mergeJobs(st.queue, result.itemJobs);
   upsertRecords(st.runs, [{
     scopeKey: job.scopeKey, menuDate: job.menuDate, unitOid: job.unitOid, hallName: job.hallName, mealName: job.mealName,
-    expectedJson: JSON.stringify(result.occurrences.map(o => o.recordKey)), complete: false, discovered: result.occurrences.length, updatedAt: nowMs,
+    expectedJson: JSON.stringify(result.occurrences.map(o => o.recordKey)), complete: false, discovered: result.occurrences.length, updatedAt: nowMs, traitsVersion: CONFIG.traitsVersion,
   }], 'scopeKey');
   const qj = st.queue.find(j => j.jobKey === job.jobKey);
   if (qj) completeJob(qj, nowMs);

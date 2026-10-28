@@ -12,7 +12,9 @@ function hasScoreInputs(item) {
 
 function isEligible(item) { return item.beefStatus === 'clear' && hasScoreInputs(item); }
 
-function scoreItem(item, goals) {
+// Protein per calorie first (spec §6), lower net carbs rank higher, servings past one-third of the
+// FDA 2,000 kcal reference lose points. No daily targets: every student gets the same ranking.
+function scoreItem(item) {
   const w = CONFIG.rank;
   const nc = netCarbs(item);
   const kcal = item.caloriesKcal;
@@ -20,12 +22,8 @@ function scoreItem(item, goals) {
   // Scale up to the full efficiency bonus at 20g protein per serving, so tiny
   // portions cannot win on their calorie ratio alone. They remain eligible.
   const efficiency = per100 * Math.min(1, item.proteinG / w.efficiencyProteinG);
-  const mealKcal = goals.calories * w.mealShare;
-  const mealFat = goals.fat * w.mealShare;
-  const score = w.protein * item.proteinG + w.proteinPer100 * efficiency - w.netCarbs * nc
-    - w.overCalories * Math.max(0, kcal - mealKcal) * 10
-    - w.overFat * Math.max(0, item.fatG - mealFat)
-    - (nc > goals.netCarbs ? 200 : 0);
+  const score = w.proteinPer100 * efficiency + w.protein * item.proteinG - w.netCarbs * nc
+    - w.overCalories * Math.max(0, kcal - w.kcalCap) * 10;
 
   const reasons = [];
   if (item.proteinG >= 10) reasons.push(item.proteinG + 'g protein');
@@ -35,9 +33,9 @@ function scoreItem(item, goals) {
   return { score: Math.round(score * 10) / 10, reasons: reasons.slice(0, 2) };
 }
 
-function rankItems(items, goals) {
+function rankItems(items) {
   return items.filter(isEligible)
-    .map(it => Object.assign({}, it, scoreItem(it, goals), { netCarbsG: netCarbs(it) }))
+    .map(it => Object.assign({}, it, scoreItem(it), { netCarbsG: netCarbs(it) }))
     .sort((a, b) => b.score - a.score || b.proteinG - a.proteinG)
     .map((it, i) => Object.assign(it, { rank: i + 1 }));
 }

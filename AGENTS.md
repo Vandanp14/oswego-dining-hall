@@ -11,10 +11,10 @@
 
 ## What this is
 
-A phone web app that ranks SUNY Oswego dining-hall menu items for the user's nutrition goals.
+A phone web app that shows SUNY Oswego dining-hall menus with nutrition and allergens, and ranks items by protein per calorie.
 
 - `web/index.html`: the whole front end (static, no build). Served by Vercel.
-- `src/*.js`: Google Apps Script backend (NetNutrition scraper, Sheets storage, ranking, Gemini "Chef"). `src/Api.js` holds the read-only JSON API: `GET /exec?action=day|ingredients|start|bootstrap|meal&args=[…]`. The page uses only `day` (every hall and meal for one service date) and `ingredients`, through `api/read.js`, a Vercel Function that CDN-caches them. There are no write actions: everyone gets the default goals. Responses are `{ok:true,data}` or `{ok:false,error}`.
+- `src/*.js`: Google Apps Script backend (NetNutrition scraper, Sheets storage, ranking, Gemini "Chef"). `src/Api.js` holds the read-only JSON API: `GET /exec?action=day|ingredients|start|bootstrap|meal&args=[…]`. The page uses only `day` (every hall and meal for one service date) and `ingredients`, through `api/read.js`, a Vercel Function that CDN-caches them. Everyone gets the same ranking; there are no per-user settings and no write actions. "Report a problem" opens an email (mailto). A contact form that emails through Apps Script is parked on branch `feat/contact-form`; it needs the `script.send_mail` scope, so the owner must re-authorize the script before it ships. Responses are `{ok:true,data}` or `{ok:false,error}`.
 - `web/sw.js`: service worker for the app shell. `npm run sync:gas` stamps its `VERSION`; commit it with `web/index.html`.
 - `src/Index.html` is **generated** from `web/index.html` by `npm run sync:gas`. Never edit it by hand. `tests/ui-sync.test.js` fails if it drifts.
 
@@ -38,5 +38,7 @@ Light-only, iOS-native look. Don't reintroduce the old dark green "Vandan UI" th
 ## Product rules (from the owner)
 
 - Beef and unverified-ingredient items stay out of Picks and Chef but remain visible in the Menu tab.
-- Default goals: 1,400 kcal, 160 g protein, 50 g net carbs, 62 g fat. Net carbs = total carbs − fiber.
+- No personal daily targets anywhere. Picks ranks by protein per calorie; lower net carbs rank higher; servings over 670 kcal (one-third of the FDA 2,000 kcal reference) rank lower. Chef plate limits are fixed in `CONFIG.chef.plateLimits` and listed in the Chef help sheet. Net carbs = total carbs − fiber, labeled "Not an FDA label value".
+- Allergens come from NetNutrition's item icons (`src/Allergen.js`). Show them as the dining hall names them. Never call an item "allergen-free", "safe" or "free of" anything; absence reads "None listed by the dining hall". The allergen filter (saved on the phone) hides items that list a selected allergen, have no allergen info, have no ingredient list, or whose ingredients mention it. Tree Nuts also hides coconut.
+- Keep the disclaimers, first-visit notice, About sheet and accessibility statement (WCAG 2.1 AA) current. Contact address shown: vpatel4@oswego.edu.
 - Service day rolls over at 3:00 a.m. America/New_York.

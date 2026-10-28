@@ -36,7 +36,8 @@ function parseCourses(html) {
   return out;
 }
 
-// Returns unique items [{itemOid, itemName, categoryName, servingUnit}] in panel order.
+// Returns unique items [{itemOid, itemName, categoryName, servingUnit, traits}] in panel order.
+// traits: allergen and diet icon titles from the item link, in page order.
 // Item ids may be negative (salad bar); rows are either primary or alternate class.
 function parseItems(html) {
   const src = String(html || '');
@@ -54,8 +55,12 @@ function parseItems(html) {
     if (!link || seen[link[1]]) continue;
     seen[link[1]] = true;
     const name = htmlToText(link[2].replace(/<span[\s\S]*?<\/span>/g, ''));
+    const traits = [];
+    const imgRe = /<img[^>]*\btitle=['"]([^'"]+)['"]/g;
+    let t;
+    while ((t = imgRe.exec(link[2]))) traits.push(htmlToText(t[1]));
     const unit = /<\/a><\/td><td class='align-middle'>([^<]*)<\/td>/.exec(row);
-    out.push({ itemOid: link[1], itemName: name, categoryName: categories[m[1]] || null, servingUnit: unit ? htmlToText(unit[1]) || null : null });
+    out.push({ itemOid: link[1], itemName: name, categoryName: categories[m[1]] || null, servingUnit: unit ? htmlToText(unit[1]) || null : null, traits });
   }
   return out;
 }

@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
+const g = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js']);
 
 const row = (date, meal, id, extra) => Object.assign({
   recordKey: [date, '1', meal, id].join('|'), scopeKey: [date, '1', meal].join('|'), menuDate: date, unitOid: '1', mealName: meal,
@@ -36,10 +36,11 @@ test('meal payload uses short keys, merges ranks, and leaves ingredients out', (
   assert.strictEqual(p.coverage.complete, true);
 });
 
-test('ingredients payload maps item ids to text', () => {
+test('ingredients payload maps item ids to text and the extra label values', () => {
   const m = JSON.parse(JSON.stringify(g.ingredientsPayload_(g.apiMealImpl_(store(), '2026-10-22', '1', 'Dinner'))));
-  assert.strictEqual(m.A, 'chicken');
-  assert.strictEqual(Object.keys(m).length, 3);
+  assert.strictEqual(m.i.A, 'chicken');
+  assert.strictEqual(Object.keys(m.i).length, 3);
+  assert.deepStrictEqual(m.l.A, { sg: 1, so: 300 });
 });
 
 test('short keys round-trip through the shared key map', () => {
@@ -105,7 +106,7 @@ test('dayComplete_ counts the small hours as after every meal', () => {
 });
 
 test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () => {
-  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, goals: {}, dates: ['2026-10-22'],
+  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, allergenSwitches: [{ id: 'milk', label: 'Milk', nn: ['Milk'] }], dates: ['2026-10-22'],
     mealsByDate: { '2026-10-22': { 1: ['Lunch', 'Dinner'] } }, updatedAt: 5 };
   const cached = { '2026-10-22|1|Lunch': done({}) };
   const built = [];
@@ -114,7 +115,8 @@ test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () =>
   assert.strictEqual(a.complete, true);
   assert.deepStrictEqual(Object.keys(a.meals).sort(), ['1|Dinner', '1|Lunch']);
   assert.strictEqual(a.serviceDate, '2026-10-22'); assert.strictEqual(a.today, '2026-10-22'); assert.strictEqual(a.generatedAt, 99);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.goals)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+  assert.strictEqual(a.goals, undefined);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.allergenSwitches)), [{ id: 'milk', label: 'Milk', nn: ['Milk'] }]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(a.mealsByHall)), { 1: ['Lunch', 'Dinner'] });
   const b = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, null, 99, 600);
   assert.deepStrictEqual(Object.keys(b.meals), ['1|Lunch']);
@@ -160,10 +162,49 @@ test('a large day file (~1.5 MB) still fits the chunked cache', () => {
 });
 
 test('putDay_ keeps a half-built day 5 min on the server, a complete one 6 h', () => {
-  const gc = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
+  const gc = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
   const cache = fakeCache();
   gc.CacheService = { getScriptCache: () => cache };
   gc.putDay_({ serviceDate: '2026-10-22', complete: false });
   gc.putDay_({ serviceDate: '2026-10-23', complete: true });
   assert.deepStrictEqual(cache.puts.map(p => p.ttl), [300, 6 * 3600]);
+});
+
+test('meal payload carries allergens, diet, inferred switches and full label values', () => {
+  const s = store();
+  s.save('MenuData', s.load('MenuData').map(r => r.itemOid === 'A' ? Object.assign({}, r, { traitsJson: JSON.stringify({ allergens: ['Soy'], diet: ['Vegan'] }), ingredientsRaw: 'tofu, cheese', notes: 'fatG<1' })
+    : r.itemOid === 'B' ? Object.assign({}, r, { traitsJson: JSON.stringify({ allergens: [], diet: [] }), ingredientStatus: 'missing', ingredientsRaw: '' }) : r));
+  const p = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'))));
+  const a = p.all.find(i => i.o === 'A'), b = p.all.find(i => i.o === 'B'), beef = p.all.find(i => i.o === 'BEEF');
+  assert.deepStrictEqual(a.a, ['Soy']);
+  assert.deepStrictEqual(a.d, ['Vegan']);
+  assert.deepStrictEqual(a.ax, ['milk', 'soy']);
+  assert.strictEqual(a.sg, undefined, 'sugar, sodium and notes ride in the ingredients payload');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(g.ingredientsPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')))).l.A, { sg: 1, so: 300, nt: 'fatG<1' });
+  assert.deepStrictEqual(b.a, []);
+  assert.strictEqual(b.is, 'missing');
+  assert.strictEqual(b.ax, undefined);
+  assert.strictEqual(beef.a, undefined, 'not captured stays absent');
+  assert.strictEqual(a.is, undefined, "ingredientStatus 'ok' is the default");
+});
+
+test('day, meal and ingredient caches use the v4 keys', () => {
+  const gc = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
+  const cache = fakeCache();
+  gc.CacheService = { getScriptCache: () => cache };
+  gc.putDay_({ serviceDate: '2026-10-22', complete: true });
+  assert.ok(Object.keys(cache.m).some(k => k.startsWith('day4|')), Object.keys(cache.m).join());
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'Snapshot.js'), 'utf8');
+  assert.ok(!/'(day|meal|ingr)3\|/.test(src));
+  assert.ok(src.includes("'meal4|'") && src.includes("'ingr4|'"));
+});
+
+// Review #1: a row whose label never loaded (pending or errored) must not read as "ingredients ok" on the phone.
+test('pending or errored rows are sent with ingredientStatus missing', () => {
+  const s = store();
+  s.save('MenuData', s.load('MenuData').map(r => r.itemOid === 'A' ? Object.assign({}, r, { ingredientStatus: '', ingredientsRaw: '', status: 'pending', traitsJson: JSON.stringify({ allergens: ['Soy'], diet: [] }) })
+    : r.itemOid === 'B' ? Object.assign({}, r, { ingredientStatus: undefined, ingredientsRaw: '', status: 'error', traitsJson: JSON.stringify({ allergens: [], diet: [] }) }) : r));
+  const p = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'))));
+  assert.strictEqual(p.all.find(i => i.o === 'A').is, 'missing');
+  assert.strictEqual(p.all.find(i => i.o === 'B').is, 'missing');
 });

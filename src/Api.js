@@ -3,7 +3,7 @@
 
 const ITEM_FIELDS_ = ['itemOid', 'itemName', 'courseName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG',
   'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason',
-  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex'];
+  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex', 'traitsJson', 'notes'];
 
 // Station names in the dining hall's own order (scrape position), unpositioned by name, 'Other' last.
 function stationsOf_(rows) {
@@ -39,17 +39,17 @@ function apiBootstrapImpl_(store, now) {
   return {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
-    mealsByHall, mealsByDate, hours: hoursFor_(store), lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, goals: goalsFrom_(store), defaults: CONFIG.goals, goalLimits: CONFIG.goalLimits, updatedAt: updated || null,
+    mealsByHall, mealsByDate, hours: hoursFor_(store), lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, updatedAt: updated || null,
+    allergenSwitches: ALLERGEN_SWITCHES.map(s => Object.assign({ id: s.id, label: s.label, nn: s.nn.slice() }, s.note ? { note: s.note } : {})),
   };
 }
 
 function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
   const scopeKey = [menuDate, unitOid, mealName].join('|');
-  const goals = goalsFrom_(store);
   const rows = preloadedRows || liveRows_(store, scopeKey);
   const run = store.load('Runs').find(r => r.scopeKey === scopeKey);
   const chefRow = store.load('ChefPicks').find(c => c.scopeKey === scopeKey);
-  const picks = rankItems(rows.filter(r => r.status === 'ok'), goals)
+  const picks = rankItems(rows.filter(r => r.status === 'ok'))
     .map(r => Object.assign(pick_(r, ITEM_FIELDS_), { score: r.score, reasons: r.reasons, rank: r.rank }));
   return {
     menuDate, unitOid, mealName,
@@ -57,7 +57,7 @@ function apiMealImpl_(store, menuDate, unitOid, mealName, preloadedRows) {
     stations: stationsOf_(rows),
     all: rows.map(r => {
       const item = pick_(r, ITEM_FIELDS_);
-      if (hasScoreInputs(item)) item.nutritionScore = scoreItem(item, goals).score;
+      if (hasScoreInputs(item)) item.nutritionScore = scoreItem(item).score;
       return item;
     }).sort((a, b) => String(a.itemName).localeCompare(String(b.itemName))),
     chef: chefRow ? {
