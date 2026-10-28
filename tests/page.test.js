@@ -63,3 +63,18 @@ test('Picks copy states the standard ranking and no personal targets', () => {
   assert.ok(page.includes('Today’s items with the most protein per calorie. Lower net carbs rank higher.'));
   for (const s of ['ranked for', 'b.goals', '1,400', '1400', '160 g', 'your goals', 'goals are shared defaults']) assert.ok(!page.includes(s), s);
 });
+
+test('food sheet lists label values in label order with the FDA statement and net carbs note', () => {
+  const body = page.slice(page.indexOf('function sheetContent('), page.indexOf('function setSheetY('));
+  const rows = ['Serving size', 'Calories', 'Total fat', 'Sodium', 'Total carbohydrate', 'Dietary fiber', 'Total sugars', 'Protein'];
+  let at = -1;
+  for (const r of rows) { const i = body.indexOf("'" + r + "'"); assert.ok(i > at, r); at = i; }
+  assert.ok(page.includes('2,000 calories a day is used for general nutrition advice, but calorie needs vary.'));
+  assert.ok(page.includes('Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.'));
+  assert.ok(page.includes("'Not listed'"));
+  assert.ok(page.includes('data-lbl='), 'sodium and sugar fill in when the ingredients payload arrives');
+});
+
+test('"<1" label notes apply after the ingredients payload arrives', () => {
+  assert.ok(page.includes('data-nk='), 'label rows can be re-rendered with the notes');
+});

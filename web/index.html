@@ -372,7 +372,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!meal || !meal.all || !S.boot || !S.boot.keys) return norm(meal);
     var reverse = {};
     Object.keys(S.boot.keys).forEach(function (key) { reverse[S.boot.keys[key]] = key; });
-    var defaults = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'clear', beefReason: 'no beef detected in ingredients' };
+    var defaults = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'clear', beefReason: 'no beef detected in ingredients', ingredientStatus: 'ok' };
     meal.all = meal.all.map(function (short) {
       var item = {};
       Object.keys(short).forEach(function (key) { item[reverse[key] || key] = short[key]; });
@@ -534,14 +534,45 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   // ---- Food details sheet ----
   var sheet = { el: null, from: null, y: 0, drag: null };
 
+  // A label value exactly as published: "Not listed" when absent, "<1 g" when the label says "less than".
+  function lv(v, unit, notes, key) {
+    var lt = String(notes || '').split(',').filter(function (x) { return x.indexOf(key + '<') === 0; })[0];
+    if (lt) return '&lt;' + esc(lt.slice(key.length + 1)) + (unit ? ' ' + unit : '');
+    return v == null ? 'Not listed' : (Math.round(v * 10) / 10) + (unit ? ' ' + unit : '');
+  }
+  function lblRow(label, key, unit, scope, oid) {
+    return '<div class="kv"><span>' + label + '</span><span data-lbl="' + key + '" data-unit="' + unit + '" data-scope="' + esc(scope) + '" data-oid="' + esc(oid) + '">' + lblText(scope, oid, key, unit) + '</span></div>';
+  }
+  function lblText(scope, oid, key, unit) {
+    if (!S.lbl[scope]) return '…';
+    var l = S.lbl[scope][oid] || {};
+    return lv(l[key], unit, l.nt, { sg: 'sugarG', so: 'sodiumMg' }[key]);
+  }
+
   function sheetContent(it, scope) {
     var beef = it.beefStatus === 'beef' ? 'bad' : it.beefStatus === 'clear' ? 'ok' : '';
     var beefText = it.beefStatus === 'beef' ? 'Contains beef' : it.beefStatus === 'clear' ? 'No beef found' : 'Unverified';
+    var kv = function (label, value) { return '<div class="kv"><span>' + label + '</span><span>' + value + '</span></div>'; };
+    var nt = (S.lbl[scope] && S.lbl[scope][it.itemOid] && S.lbl[scope][it.itemOid].nt) || '';
+    // Values whose "<1" note arrives with the ingredients payload re-render in fillIngredients.
+    var lvk = function (key, unit) {
+      return '<span data-nk="' + key + '" data-v="' + (it[key] == null ? '' : it[key]) + '" data-unit="' + unit + '" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + lv(it[key], unit, nt, key) + '</span>';
+    };
     return '<div class="stats num"><div class="stat"><b>' + n(it.proteinG, 'g') + '</b><span>protein</span></div><div class="stat"><b>' + n(it.netCarbsG, 'g') + '</b><span>net carbs</span></div><div class="stat"><b>' + n(it.caloriesKcal) + '</b><span>cal</span></div></div>' +
-      '<div class="group num"><div class="kv"><span>Fat</span><span>' + n(it.fatG, 'g') + '</span></div><div class="kv"><span>Carbs</span><span>' + n(it.totalCarbsG, 'g') + ' (fiber ' + n(it.fiberG, 'g') + ')</span></div>' +
-      '<div class="kv"><span>Beef check</span><span class="' + beef + '">' + beefText + '</span></div>' +
-      (it.beefReason && it.beefStatus !== 'clear' ? '<div class="kv"><span>Why</span><span>' + esc(it.beefReason) + '</span></div>' : '') + '</div>' +
-      '<div class="sec">Ingredients</div><div class="group"><div class="ing ing-box" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(scope, it.itemOid) + '</div></div>';
+      '<p class="note">' + 'Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.' + '</p>' +
+      '<div class="sec" style="margin-top:16px">Nutrition label</div><div class="group num">' +
+      kv('Serving size', esc(it.servingText || 'Not listed')) +
+      kv('Calories', lvk('caloriesKcal', '')) +
+      kv('Total fat', lvk('fatG', 'g')) +
+      lblRow('Sodium', 'so', 'mg', scope, it.itemOid) +
+      kv('Total carbohydrate', lvk('totalCarbsG', 'g')) +
+      kv('Dietary fiber', lvk('fiberG', 'g')) +
+      lblRow('Total sugars', 'sg', 'g', scope, it.itemOid) +
+      kv('Protein', lvk('proteinG', 'g')) + '</div>' +
+      '<p class="note">2,000 calories a day is used for general nutrition advice, but calorie needs vary.</p>' +
+      '<div class="group" style="margin-top:16px"><div class="kv"><span>Beef check</span><span class="' + beef + '">' + beefText + '</span></div>' +
+      (it.beefReason && it.beefStatus !== 'clear' ? kv('Why', esc(it.beefReason)) : '') + '</div>' +
+      '<div class="sec" style="margin-top:16px">Ingredients</div><div class="group"><div class="ing ing-box" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(scope, it.itemOid) + '</div></div>';
   }
 
   function setSheetY(y) { sheet.y = y; $('sheet').style.transform = y ? 'translateY(' + y + 'px)' : ''; }
@@ -641,6 +672,14 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function fillIngredients(scope) {
     var els = document.querySelectorAll('.ing[data-scope="' + scope.replace(/"/g, '\\"') + '"]');
     Array.prototype.forEach.call(els, function (el) { el.textContent = S.ingr[scope][el.getAttribute('data-oid')] || 'No ingredient list from the dining site.'; });
+    var sel = '[data-lbl][data-scope="' + scope.replace(/"/g, '\\"') + '"]';
+    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
+      el.innerHTML = lblText(scope, el.getAttribute('data-oid'), el.getAttribute('data-lbl'), el.getAttribute('data-unit'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nk][data-scope="' + scope.replace(/"/g, '\\"') + '"]'), function (el) {
+      var l = S.lbl[scope][el.getAttribute('data-oid')] || {}, v = el.getAttribute('data-v');
+      el.innerHTML = lv(v === '' ? null : Number(v), el.getAttribute('data-unit'), l.nt, el.getAttribute('data-nk'));
+    });
   }
   function loadIngredients(date, unit, meal) {
     var k = scopeKey(date, unit, meal);
