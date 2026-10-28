@@ -78,3 +78,27 @@ test('food sheet lists label values in label order with the FDA statement and ne
 test('"<1" label notes apply after the ingredients payload arrives', () => {
   assert.ok(page.includes('data-nk='), 'label rows can be re-rendered with the notes');
 });
+
+test('allergen filter UI: header button, switches, banners, Chef guardrail and copy', () => {
+  for (const s of ['id="allergenBtn"', 'Hide items that list ', 'Saved on this phone only.',
+    'No Chef plate fits your allergen filter today', 'Show hidden', ' hidden by your allergen filter',
+    'Allergens as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. If you have a food allergy, talk to dining staff or the campus dietitian before eating.',
+    'None listed by the dining hall', 'Not available', 'Suggested by AI from items on today’s menu. Check each item’s allergens; the AI does not know about your allergies.',
+    'role="switch"', "Net.cacheGet('allergens')", "track('Allergens'"]) assert.ok(page.includes(s), s);
+  assert.ok(/id="allergenBtn"[^>]*aria-haspopup="dialog"/.test(page));
+});
+
+test('no item is ever called allergen-free or safe', () => {
+  for (const s of ['allergen-free', 'Allergen-free', 'safe to eat', 'Safe to eat', 'free of ']) assert.ok(!page.includes(s), s);
+});
+
+test('Menu keeps the filter banner and Show hidden when the filter hides every item', () => {
+  const body = page.slice(page.indexOf('function viewMenu('), page.indexOf('function spyStations('));
+  assert.ok(/if \(!secs\.length\)[^\n]*algBanner\(/.test(body));
+});
+
+test('Chef shows the allergen empty state only when the filter hid every plate', () => {
+  const body = page.slice(page.indexOf('function viewChef('), page.indexOf('function tomorrowOf('));
+  assert.ok(!/algSel\(\)\.length && \(!c \|\|/.test(body));
+  assert.ok(body.includes('if (!plates.length) return coverageBanner(meal) + noFit;'));
+});

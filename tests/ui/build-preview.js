@@ -15,7 +15,8 @@ const rows = items.map((it, i) => {
     menuOid: '9527036', courseOid: '', categoryName: it.categoryName, itemOid: it.itemOid, itemName: it.itemName, servingText: '1 serving (120g)',
     caloriesKcal: rnd(40, 520), proteinG: p, totalCarbsG: c, fiberG: f, netCarbsG: Math.max(0, c - f), fatG: rnd(0, 25),
     ingredientsRaw: beef === 'unknown' ? '' : 'Ingredients for ' + it.itemName, beefStatus: beef, beefReason: beef === 'beef' ? 'mentions "beef"' : 'no beef detected in ingredients',
-    nutritionStatus: 'ok', ingredientStatus: beef === 'unknown' ? 'missing' : 'ok', status: 'ok' };
+    nutritionStatus: 'ok', ingredientStatus: beef === 'unknown' ? 'missing' : 'ok', status: 'ok',
+    traitsJson: i % 11 === 5 ? '' : JSON.stringify(g.splitTraits(it.traits)) };
 });
 const store = memStore({
   MenuData: rows,

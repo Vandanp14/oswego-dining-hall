@@ -99,6 +99,20 @@ main.fade{animation:fadeIn .15s ease}
 html.locked,html.locked body{overflow:hidden}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:1px;letter-spacing:.01em}
 .tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--unk-soft);color:var(--unk)}
+.tag.alg{background:#EDEDF0;color:#3C3C43;font-weight:500}
+.hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.hrs.on{color:var(--accent-strong);font-weight:600}
+.banner.filt{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.banner.filt .lnk{min-height:44px;margin:-10px 0 -12px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 16px;border:0;background:none;text-align:left;font-size:16px;color:var(--text);position:relative}
+.sw+.sw::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.sw small{display:block;font-size:13px;color:var(--muted)}
+.sw .tg{flex:none;width:51px;height:31px;border-radius:16px;background:#E5E5EA;position:relative;transition:background .2s ease}
+.sw .tg::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s ease}
+.sw[aria-checked="true"] .tg{background:var(--accent)}.sw[aria-checked="true"] .tg::after{transform:translateX(20px)}
+.chipset{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px}.chipset .tag{margin-left:0;font-size:13px;padding:4px 8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);line-height:1.5}
 .banner{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-bottom:12px;background:var(--card);color:var(--text2)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;font-size:14px}.empty b{display:block;color:var(--text);font-size:17px;font-weight:600;margin-bottom:6px}
 .btn{min-height:44px;padding:0 18px;border-radius:var(--r);border:0;background:var(--card);color:var(--accent);font-size:16px;font-weight:600;transition:background .1s ease,transform .1s ease}
@@ -168,10 +182,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <p class="lede num" id="subLine" hidden></p>
   <div id="hallBar"></div>
   <div class="chips" id="mealBar"></div>
-  <button class="hrs num" id="hoursLine" data-hours hidden></button>
+  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button></div>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr" id="srLive" aria-live="polite"></div>
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
   <div class="grip" id="grip"><div class="grabber"></div><div class="sheet-head"><div style="flex:1"><h2 id="sheetTitle"></h2><div class="sub" id="sheetSub"></div></div><button class="done" data-close>Done</button></div></div>
@@ -294,6 +309,63 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
 })(window);
 </script>
+<script id="allergens">
+// Allergen filter helpers (pure). The selection lives on this phone only; nothing here touches the DOM.
+// An item hides when it lists a selected allergen, when its allergen info or ingredient list is missing,
+// or when its ingredients mention a selected allergen without the dining hall's icon.
+(function (w) {
+  'use strict';
+  function lower(a) { return (a || []).map(function (x) { return String(x).toLowerCase(); }); }
+  function listsAny(names, selected, switches) {
+    var have = lower(names);
+    return switches.some(function (s) {
+      return selected.indexOf(s.id) !== -1 && lower(s.nn).some(function (n) { return have.indexOf(n) !== -1; });
+    });
+  }
+  function hideReason(it, selected, switches) {
+    if (!selected || !selected.length) return null;
+    if (!Array.isArray(it.allergens)) return 'incomplete';
+    if (listsAny(it.allergens, selected, switches)) return 'listed';
+    if (it.ingredientStatus !== 'ok') return 'incomplete';
+    if ((it.inferred || []).some(function (id) { return selected.indexOf(id) !== -1; })) return 'ingredients';
+    return null;
+  }
+  function filterItems(items, selected, switches) {
+    var shown = [], hidden = [];
+    (items || []).forEach(function (it) { (hideReason(it, selected, switches) ? hidden : shown).push(it); });
+    return { shown: shown, hidden: hidden };
+  }
+  function plateHidden(plate, itemsById, selected, switches) {
+    if (!selected || !selected.length) return false;
+    return ((plate && plate.items) || []).some(function (p) {
+      var it = itemsById[p.itemOid];
+      return !it || !!hideReason(it, selected, switches);
+    });
+  }
+  function parseSelection(raw, switches) {
+    var v;
+    try { v = JSON.parse(raw); } catch (e) { return []; }
+    if (!Array.isArray(v)) return [];
+    var ids = switches.map(function (s) { return s.id; });
+    return v.filter(function (id, i) { return ids.indexOf(id) !== -1 && v.indexOf(id) === i; });
+  }
+  function labels(selected, switches) {
+    return switches.filter(function (s) { return selected.indexOf(s.id) !== -1; }).map(function (s) { return s.label; });
+  }
+  function bannerText(count, selected, switches) {
+    if (!count) return 'Allergen filter on: ' + labels(selected, switches).join(', ') + '. Nothing here is hidden. Cross-contact is still possible.';
+    var one = count === 1;
+    return 'Hiding ' + count + (one ? ' item that lists ' : ' items that list ') + labels(selected, switches).join(', ') +
+      (one ? ', or has incomplete info.' : ', or have incomplete info.') + ' Cross-contact is still possible.';
+  }
+  function chips(names) {
+    var list = names || [];
+    return { shown: list.slice(0, 3), more: Math.max(0, list.length - 3) };
+  }
+  w.Allergens = { hideReason: hideReason, filterItems: filterItems, plateHidden: plateHidden, parseSelection: parseSelection,
+    labels: labels, bannerText: bannerText, chips: chips };
+})(window);
+</script>
 <script id="menu">
 // Menu tab helpers (pure): group a meal's items by station in the dining hall's order.
 (function (w) {
@@ -342,6 +414,59 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   // Vercel Analytics custom event; a no-op where the analytics loader skipped itself.
   function track(name, data) { if (window.va) window.va('event', { name: name, data: data }); }
+
+  // ---- Allergen filter (selection saved on this phone only) ----
+  var ALG = { sel: null, showHidden: false, lastCount: null };
+  function switches() { return (S.boot && S.boot.allergenSwitches) || []; }
+  function algSel() {
+    if (ALG.sel === null && S.boot) ALG.sel = Allergens.parseSelection(JSON.stringify(Net.cacheGet('allergens')), switches());
+    return ALG.sel || [];
+  }
+  function algFilter(items) { return Allergens.filterItems(items, algSel(), switches()); }
+  function algBanner(hidden, withToggle) {
+    if (!algSel().length) return '';
+    var text = Allergens.bannerText(hidden, algSel(), switches());
+    if (ALG.lastCount !== text) { ALG.lastCount = text; var sr = $('srLive'); if (sr) sr.textContent = text; }
+    return '<div class="banner filt"><span>' + esc(text) + '</span><span>' +
+      (withToggle && hidden ? '<button class="lnk" data-showhidden>' + (ALG.showHidden ? 'Hide them again' : 'Show hidden') + '</button> · ' : '') +
+      '<button class="lnk" data-allergens>Change filter</button></span></div>';
+  }
+  function algChips(it) {
+    var c = Allergens.chips(it.allergens);
+    return c.shown.map(function (a) { return '<span class="tag alg">' + esc(a) + '</span>'; }).join('') +
+      (c.more ? '<span class="tag alg" aria-label="' + c.more + ' more allergens">+' + c.more + '</span>' : '');
+  }
+  function renderAlgBtn() {
+    var b = $('allergenBtn'); if (!b) return;
+    var k = algSel().length;
+    b.hidden = !switches().length;
+    b.textContent = k ? 'Allergens · ' + k : 'Allergens';
+    b.classList.toggle('on', !!k);
+    b.setAttribute('aria-label', k ? 'Allergen filter, ' + k + ' on' : 'Allergen filter, off');
+  }
+  function algSheetBody() {
+    var sel = algSel();
+    return '<p class="note" style="margin:0 16px 12px">Turn on an allergen to hide items from Menu, Picks and Chef. Saved on this phone only.</p>' +
+      '<div class="group">' + switches().map(function (s) {
+        var on = sel.indexOf(s.id) !== -1;
+        return '<button class="sw" role="switch" aria-checked="' + on + '" data-alg="' + esc(s.id) + '" aria-label="Hide items that list ' + esc(s.label) + (s.note ? ' (' + esc(s.note) + ')' : '') + '">' +
+          '<span>' + esc(s.label) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span><span class="tg" aria-hidden="true"></span></button>';
+      }).join('') + '</div>' +
+      '<div class="sec" style="margin-top:16px">What gets hidden</div><div class="group"><ol class="rules">' +
+      '<li>Items the dining hall lists with that allergen.</li><li>Items with no allergen info from the dining hall.</li>' +
+      '<li>Items with no ingredient list.</li><li>Items whose ingredients mention it, even without the dining hall’s icon.</li></ol></div>' +
+      '<p class="note">This uses what the dining hall lists. Shared equipment means cross-contact is still possible. If you have a food allergy, talk to dining staff or the campus dietitian.</p>';
+  }
+  function openAllergenSheet() { track('AllergenSheet', {}); showSheet('Allergens', 'Hide items that list…', algSheetBody()); }
+  function toggleAllergen(id) {
+    var sel = algSel().slice(), i = sel.indexOf(id);
+    if (i === -1) sel.push(id); else sel.splice(i, 1);
+    ALG.sel = sel; ALG.showHidden = false;
+    Net.cacheSet('allergens', sel);
+    track('Allergens', { count: sel.length });
+    var b = document.querySelector('[data-alg="' + id + '"]'); if (b) b.setAttribute('aria-checked', String(sel.indexOf(id) !== -1));
+    render();
+  }
 
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3200); }
 
@@ -504,6 +629,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var hall = b.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
     $('miniSub').textContent = [hall && hall.hallName, S.tab === 'menu' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
     renderHalls();
+    renderAlgBtn();
     var meals = mealsFor(S.unit);
     var on = S.tab === 'menu' ? S.allFilter.meal : S.meal;
     if (S.tab === 'menu') meals = mealsOn(S.allFilter.date || S.date, S.unit);
@@ -521,6 +647,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (it.beefStatus === 'beef') tags += '<span class="tag beef">Beef</span>';
     else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
     if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
+    tags += algChips(it);
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + it.rank + '</div>' : '';
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
     S.shown[scope + '|' + it.itemOid] = it;
@@ -547,6 +674,15 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     return lv(l[key], unit, l.nt, { sg: 'sugarG', so: 'sodiumMg' }[key]);
   }
 
+  function allergenGroup(it) {
+    var list = !Array.isArray(it.allergens) ? '<div class="ing-box">Not available</div>'
+      : it.allergens.length ? '<div class="chipset">' + it.allergens.map(function (a) { return '<span class="tag alg">' + esc(a) + '</span>'; }).join('') + '</div>'
+      : '<div class="ing-box">None listed by the dining hall</div>';
+    return '<div class="sec" style="margin-top:16px">Allergens</div><div class="group">' + list +
+      (it.diet && it.diet.length ? '<div class="kv"><span>Dietary</span><span>' + esc(it.diet.join(' · ')) + '</span></div>' : '') + '</div>' +
+      '<p class="note">Allergens as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. If you have a food allergy, talk to dining staff or the campus dietitian before eating.</p>';
+  }
+
   function sheetContent(it, scope) {
     var beef = it.beefStatus === 'beef' ? 'bad' : it.beefStatus === 'clear' ? 'ok' : '';
     var beefText = it.beefStatus === 'beef' ? 'Contains beef' : it.beefStatus === 'clear' ? 'No beef found' : 'Unverified';
@@ -570,6 +706,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       '<p class="note">2,000 calories a day is used for general nutrition advice, but calorie needs vary.</p>' +
       '<div class="group" style="margin-top:16px"><div class="kv"><span>Beef check</span><span class="' + beef + '">' + beefText + '</span></div>' +
       (it.beefReason && it.beefStatus !== 'clear' ? kv('Why', esc(it.beefReason)) : '') + '</div>' +
+      allergenGroup(it) +
       '<div class="sec" style="margin-top:16px">Ingredients</div><div class="group"><div class="ing ing-box" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + ingredientText(scope, it.itemOid) + '</div></div>';
   }
 
@@ -596,7 +733,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
         return '<div class="kv"><span>' + esc(x.itemName) + (x.role ? '<span class="role">' + esc(x.role) + '</span>' : '') + '</span><span>×' + x.servings + '</span></div>';
       }).join('') + '</div>' +
       '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
-      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div>');
+      '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div>' +
+      '<p class="note">Suggested by AI from items on today’s menu. Check each item’s allergens; the AI does not know about your allergies.</p>');
   }
 
   function showSheet(title, sub, bodyHtml) {
@@ -707,8 +845,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!S.meal) return '<div class="empty"><b>No meals listed</b>The dining site has no menu for this hall today.</div>';
     if (!meal.coverage.scraped) return '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
     var html = coverageBanner(meal);
+    var pf = algFilter(meal.picks);
+    if (algSel().length) html += algBanner(pf.hidden.length, false);
+    if (meal.picks.length && !pf.shown.length) return html + '<div class="empty"><b>Nothing fits your allergen filter</b>Open the Menu tab to see everything served.<div style="margin-top:14px"><button class="btn go" data-goto="menu">Open Menu</button></div></div>';
     if (!meal.picks.length) return html + '<div class="empty"><b>Nothing verified to pick</b>No beef-free items with full nutrition on this menu.<div style="margin-top:14px"><button class="btn go" data-goto="chef">Ask the Chef</button></div></div>';
-    return html + '<div class="group ranked">' + meal.picks.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true, scope: scopeKey(S.date, S.unit, S.meal) }); }).join('') + '</div>';
+    return html + '<div class="group ranked">' + pf.shown.slice(0, 25).map(function (it, i) { return itemCard(it, i, { ranked: true, scope: scopeKey(S.date, S.unit, S.meal) }); }).join('') + '</div>';
   }
 
   var PLATE_GOALS = { protein: ['Max protein', 'Most protein for the calories'], lowcarb: ['Low carb', 'Lowest carbs, protein still high'],
@@ -718,13 +859,18 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function viewChef(meal) {
     if (!S.meal) return '<div class="empty"><b>No meals listed</b>Nothing to cook with today.</div>';
     var c = meal.chef;
+    var noFit = '<div class="empty"><b>No Chef plate fits your allergen filter today</b>Open the Menu tab to see everything served.<div style="margin-top:14px"><button class="btn go" data-goto="menu">Open Menu</button></div></div>';
     if (!c) return coverageBanner(meal) + '<div class="empty"><b>Chef hasn’t planned this meal yet</b>It runs after the menu loads.</div>';
     if (c.status === 'empty' || c.mode === 'none') return '<div class="empty"><b>Nothing verified on this menu yet</b>The Chef only uses beef-free items with full nutrition.</div>';
     if (c.status === 'error') return '<div class="empty"><b>Chef is busy</b>' + esc(c.error) + '</div>';
     if (c.status === 'nomatch') return coverageBanner(meal) + '<div class="empty"><b>No plate fit a goal today</b>Browse the Menu tab for everything served.<div style="margin-top:14px"><button class="btn go" data-goto="menu">Open Menu</button></div></div>';
     // Rows from before four-plate plans carry one plate in the legacy fields.
-    var plates = S.plates = c.plates && c.plates.length ? c.plates : [{ goal: null, title: c.title, items: c.items || [], totals: c.totals || {} }];
-    return coverageBanner(meal) + '<div class="group">' + plates.map(function (p, i) {
+    var all = c.plates && c.plates.length ? c.plates : [{ goal: null, title: c.title, items: c.items || [], totals: c.totals || {} }];
+    var byId = {}; (meal.all || []).forEach(function (it) { byId[it.itemOid] = it; });
+    var plates = S.plates = all.filter(function (p) { return !Allergens.plateHidden(p, byId, algSel(), switches()); });
+    var gone = all.length - plates.length;
+    if (!plates.length) return coverageBanner(meal) + noFit;
+    return coverageBanner(meal) + (gone ? '<div class="banner filt"><span>' + gone + (gone === 1 ? ' plate' : ' plates') + ' hidden by your allergen filter. Cross-contact is still possible.</span><span><button class="lnk" data-allergens>Change filter</button></span></div>' : '') + '<div class="group">' + plates.map(function (p, i) {
       var t = p.totals || {}, label = PLATE_GOALS[p.goal] ? PLATE_GOALS[p.goal][0] : 'Chef pick', count = (p.items || []).length;
       return '<div class="row"><button class="item plate" data-plate="' + i + '" aria-label="' + esc(label + ': ' + p.title + ', ' + n(t.proteinG) + ' grams protein') + '">' +
         '<div><div class="pk">' + label + '</div><div class="pt">' + esc(p.title) + '</div>' +
@@ -745,10 +891,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (meal.error) return ctrl + errorView(meal.error, 'menu');
     if (!meal.coverage.scraped) return ctrl + '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
     var scope = scopeKey(f.date, S.unit, f.meal);
-    var secs = Menu.sections(meal.all, meal.stations, f.q.trim(), S.menuOpen[scope]);
+    var mf = algFilter(meal.all);
+    var secs = Menu.sections(ALG.showHidden ? meal.all : mf.shown, meal.stations, f.q.trim(), S.menuOpen[scope]);
     S.menuSecs = secs.map(function (x) { return x.name; });
-    if (!secs.length) return ctrl + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
-    return ctrl + coverageBanner(meal) +
+    if (!secs.length) return ctrl + algBanner(mf.hidden.length, true) + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : mf.hidden.length && !ALG.showHidden ? '<div class="empty"><b>Everything here is hidden by your allergen filter</b>Tap Show hidden to see the full menu.</div>' : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
+    return ctrl + coverageBanner(meal) + algBanner(mf.hidden.length, true) +
       '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
       secs.map(function (x, i) {
         // Each station is its own section so its sticky header scrolls away with it; otherwise passed headers pile up and jumps back go nowhere.
@@ -897,6 +1044,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       (S.menuOpen[sc] = S.menuOpen[sc] || {})[name] = true; render(); return;
     }
     if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }
+    if (t.hasAttribute('data-allergens')) { openAllergenSheet(); return; }
+    if (t.dataset.alg) { toggleAllergen(t.dataset.alg); return; }
+    if (t.hasAttribute('data-showhidden')) { ALG.showHidden = !ALG.showHidden; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
     if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }

@@ -1,0 +1,90 @@
+// Runs the page's <script id="allergens"> block (pure allergen filter helpers) in a vm.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const PAGE = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
+const SRC = (PAGE.match(/<script id="allergens">([\s\S]*?)<\/script>/) || [])[1];
+const window = {};
+if (SRC) vm.runInContext(SRC, vm.createContext({ window }));
+const A = window.Allergens;
+const plain = v => JSON.parse(JSON.stringify(v));
+
+// Same shape as boot.allergenSwitches (src/Allergen.js without keywords).
+const S = [
+  { id: 'milk', label: 'Milk', nn: ['Milk', 'Dairy'] }, { id: 'eggs', label: 'Eggs', nn: ['Eggs', 'Egg'] },
+  { id: 'shellfish', label: 'Shellfish', nn: ['Shellfish', 'Crustacean Shellfish', 'Crustacean', 'Shrimp'] },
+  { id: 'treenuts', label: 'Tree Nuts', note: 'Includes coconut', nn: ['Tree Nuts', 'Tree Nut', 'Coconut'] },
+  { id: 'peanuts', label: 'Peanuts', nn: ['Peanut', 'Peanuts'] }, { id: 'coconut', label: 'Coconut', nn: ['Coconut'] },
+];
+const ok = extra => Object.assign({ allergens: [], inferred: undefined, ingredientStatus: 'ok' }, extra);
+
+test('allergens block exists', () => { assert.ok(SRC && A, 'web/index.html needs <script id="allergens"> setting window.Allergens'); });
+
+test('no selection hides nothing, even items without allergen info', () => {
+  assert.strictEqual(A.hideReason({}, [], S), null);
+});
+
+test('an item that lists a selected allergen is hidden as listed', () => {
+  assert.strictEqual(A.hideReason(ok({ allergens: ['Milk'] }), ['milk'], S), 'listed');
+});
+
+test('items scraped before allergens were captured hide as incomplete', () => {
+  assert.strictEqual(A.hideReason({ ingredientStatus: 'ok' }, ['milk'], S), 'incomplete');
+});
+
+test('items with no ingredient list hide as incomplete', () => {
+  assert.strictEqual(A.hideReason(ok({ ingredientStatus: 'missing' }), ['milk'], S), 'incomplete');
+});
+
+test('ingredients that mention a selected allergen hide the item', () => {
+  assert.strictEqual(A.hideReason(ok({ inferred: ['milk'] }), ['milk'], S), 'ingredients');
+});
+
+test('an item with none listed, clean ingredients is shown', () => {
+  assert.strictEqual(A.hideReason(ok({ inferred: ['eggs'] }), ['milk'], S), null);
+});
+
+test('Tree Nuts hides coconut items', () => {
+  assert.strictEqual(A.hideReason(ok({ allergens: ['Coconut'] }), ['treenuts'], S), 'listed');
+});
+
+test('a shellfish icon title is matched by name', () => {
+  assert.strictEqual(A.hideReason(ok({ allergens: ['Shellfish'] }), ['shellfish'], S), 'listed');
+});
+
+test('filterItems splits shown and hidden', () => {
+  const r = A.filterItems([ok({ itemOid: 'a', allergens: ['Milk'] }), ok({ itemOid: 'b' })], ['milk'], S);
+  assert.deepStrictEqual(plain(r.shown.map(i => i.itemOid)), ['b']);
+  assert.deepStrictEqual(plain(r.hidden.map(i => i.itemOid)), ['a']);
+});
+
+test('a plate hides when any item would hide or is unknown', () => {
+  const byId = { a: ok({ allergens: ['Peanut'] }), b: ok() };
+  assert.strictEqual(A.plateHidden({ items: [{ itemOid: 'b' }] }, byId, ['peanuts'], S), false);
+  assert.strictEqual(A.plateHidden({ items: [{ itemOid: 'b' }, { itemOid: 'a' }] }, byId, ['peanuts'], S), true);
+  assert.strictEqual(A.plateHidden({ items: [{ itemOid: 'zz' }] }, byId, ['peanuts'], S), true);
+  assert.strictEqual(A.plateHidden({ items: [{ itemOid: 'zz' }] }, byId, [], S), false);
+});
+
+test('saved selection survives bad JSON and unknown ids', () => {
+  assert.deepStrictEqual(plain(A.parseSelection('{bad', S)), []);
+  assert.deepStrictEqual(plain(A.parseSelection(null, S)), []);
+  assert.deepStrictEqual(plain(A.parseSelection('["milk","nope"]', S)), ['milk']);
+  assert.deepStrictEqual(plain(A.parseSelection('"milk"', S)), []);
+});
+
+test('banner names the selected allergens and the cross-contact warning', () => {
+  assert.strictEqual(A.bannerText(3, ['milk', 'peanuts'], S),
+    'Hiding 3 items that list Milk, Peanuts, or have incomplete info. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText(1, ['milk'], S),
+    'Hiding 1 item that lists Milk, or has incomplete info. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText(0, ['milk'], S), 'Allergen filter on: Milk. Nothing here is hidden. Cross-contact is still possible.');
+});
+
+test('chips keep the dining hall names, up to three plus a count', () => {
+  assert.deepStrictEqual(plain(A.chips(['Milk', 'Eggs', 'Wheat', 'Soy', 'Fish'])), { shown: ['Milk', 'Eggs', 'Wheat'], more: 2 });
+  assert.deepStrictEqual(plain(A.chips(undefined)), { shown: [], more: 0 });
+});
