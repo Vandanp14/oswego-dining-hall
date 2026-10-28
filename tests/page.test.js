@@ -138,3 +138,9 @@ test('accessibility statement names the standard, the automated check date and t
   for (const s of ['WCAG 2.1 AA', 'Automated checks (axe-core) passed on 2026-10-28', 'Manual screen-reader testing with VoiceOver is in progress',
     'Known limits:']) assert.ok(page.includes(s), s);
 });
+
+test('AGENTS.md product rules match the compliance pass', () => {
+  const agents = fs.readFileSync(path.join(__dirname, '..', 'AGENTS.md'), 'utf8');
+  for (const s of ['1,400 kcal', 'There are no write actions', 'everyone gets the default goals']) assert.ok(!agents.includes(s), s);
+  for (const s of ['The only write is the contact form, which sends one email and stores nothing', 'protein per calorie', 'allergen-free']) assert.ok(agents.includes(s), s);
+});
