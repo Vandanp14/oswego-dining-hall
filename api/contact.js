@@ -44,7 +44,8 @@ async function handler(req, res, fetchImpl, now) {
   const origin = String((req.headers && req.headers.origin) || '');
   if (!ORIGINS.some(re => re.test(origin))) return send(res, 403, { ok: false, error: 'Forbidden' });
   // Bots fill the hidden field or submit instantly; they get a quiet success and nothing is sent.
-  if (body.hp || !(Number(body.openedAt) > 0) || t - Number(body.openedAt) < MIN_FILL_MS) return send(res, 200, { ok: true });
+  // fillMs is measured on the phone, so its clock never has to agree with ours.
+  if (body.hp || !(Number(body.fillMs) >= MIN_FILL_MS)) return send(res, 200, { ok: true });
   const secret = process.env.CONTACT_SECRET;
   if (!secret) return send(res, 503, { ok: false, error: 'Contact form is not set up' });
   if (limited(rateKey(req), t)) return send(res, 429, { ok: false, error: 'Too many messages' });

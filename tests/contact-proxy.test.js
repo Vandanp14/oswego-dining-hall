@@ -15,7 +15,7 @@ const NOW = 1_800_000_000_000;
 let ip = 0;
 function req(body, extra) {
   return Object.assign({ method: 'POST', headers: { origin: 'https://oswego-dining.vercel.app', 'x-forwarded-for': '10.0.0.' + (++ip) },
-    body: JSON.stringify(Object.assign({ topic: 'bug', message: 'The hours sheet is wrong.', hp: '', openedAt: NOW - 10000, context: { tab: 'menu' } }, body)) }, extra);
+    body: JSON.stringify(Object.assign({ topic: 'bug', message: 'The hours sheet is wrong.', hp: '', fillMs: 10000, context: { tab: 'menu' } }, body)) }, extra);
 }
 const upOk = calls => async (url, init) => { calls.push({ url, init }); return { ok: true, text: async () => '{"ok":true}' }; };
 const json = r => JSON.parse(r.body);
@@ -61,7 +61,7 @@ test('localhost origin is allowed for the preview', async () => {
 });
 
 test('honeypot or a too-fast submit is silently dropped', async () => {
-  for (const b of [{ hp: 'spam' }, { openedAt: NOW - 1000 }, { openedAt: 'x' }]) {
+  for (const b of [{ hp: 'spam' }, { fillMs: 1000 }, { fillMs: 'x' }, { fillMs: undefined }]) {
     const calls = [], r = res();
     await proxy(req(b), r, upOk(calls), NOW);
     assert.strictEqual(r.statusCode, 200);
@@ -103,4 +103,10 @@ test('no secret configured is 503 and never fetched', async () => {
   process.env.CONTACT_SECRET = saved;
   assert.strictEqual(r.statusCode, 503);
   assert.strictEqual(calls.length, 0);
+});
+
+test('a phone clock far from the server clock does not matter', async () => {
+  const calls = [], r = res();
+  await proxy(req({ fillMs: 8000, openedAt: NOW + 3600 * 1000 }), r, upOk(calls), NOW);
+  assert.strictEqual(calls.length, 1);
 });

@@ -121,3 +121,10 @@ test('the notice counts as seen however it is closed', () => {
   const body = page.slice(page.indexOf('function maybeNotice('), page.indexOf('function openContact('));
   assert.ok(body.indexOf("Net.cacheSet('notice', NOTICE_VERSION)") !== -1 && body.indexOf("Net.cacheSet('notice'") < body.indexOf('showSheet('));
 });
+
+test('contact form: topics, states, honeypot, labels, item entry point', () => {
+  for (const s of ['Wrong allergen or nutrition info', 'Accessibility barrier', "['bug', 'Bug']", "['other', 'Other']", 'Sent. Thanks.',
+    'Couldn’t send. Email vpatel4@oswego.edu instead.', 'Report a problem with this item', "fetch('/api/contact'",
+    'tabindex="-1" autocomplete="off"', 'for="cMsg"', 'for="cEmail"', 'for="cTopic"', 'aria-describedby="cMsgErr"', "track('Contact'"]) assert.ok(page.includes(s), s);
+  assert.ok(!page.includes('// The contact form arrives with the contact task'));
+});
