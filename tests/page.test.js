@@ -128,3 +128,13 @@ test('contact form: topics, states, honeypot, labels, item entry point', () => {
     'tabindex="-1" autocomplete="off"', 'for="cMsg"', 'for="cEmail"', 'for="cTopic"', 'aria-describedby="cMsgErr"', "track('Contact'"]) assert.ok(page.includes(s), s);
   assert.ok(!page.includes('// The contact form arrives with the contact task'));
 });
+
+test('sheet body is keyboard-scrollable and focus returns to the first opener', () => {
+  assert.ok(/<div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle">/.test(page));
+  assert.ok(page.includes("if ($('sheet').hidden) sheet.from = document.activeElement;"));
+});
+
+test('accessibility statement names the standard, the automated check date and the manual test in progress', () => {
+  for (const s of ['WCAG 2.1 AA', 'Automated checks (axe-core) passed on 2026-10-28', 'Manual screen-reader testing with VoiceOver is in progress',
+    'Known limits:']) assert.ok(page.includes(s), s);
+});

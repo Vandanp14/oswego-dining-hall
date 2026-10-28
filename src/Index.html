@@ -46,6 +46,7 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
 .seg.halls button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15;padding:4px 2px}
 .seg.halls .hs{white-space:nowrap;font-size:11.5px;font-weight:500;color:var(--text2)}
+@media (max-width:300px){.seg.halls button{min-width:0}.seg.halls .hs{white-space:normal;text-align:center}}
 .seg.halls .hs.shut{color:var(--text);font-weight:700}.seg.halls .hs.open{color:var(--accent-strong)}.seg.halls .hs.soon{color:var(--accent-strong);font-weight:700}
 .hrs{display:flex;align-items:center;gap:6px;min-height:44px;margin:4px 0 -8px;padding:0 4px;border:0;background:none;color:var(--text2);font-size:13.5px}
 .hrs:active{opacity:.5}
@@ -199,7 +200,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
   <div class="grip" id="grip"><div class="grabber"></div><div class="sheet-head"><div style="flex:1"><h2 id="sheetTitle"></h2><div class="sub" id="sheetSub"></div></div><button class="done" data-close>Done</button></div></div>
-  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle"></div>
 </div>
 <nav id="tabs">
   <button data-tab="menu" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
@@ -513,7 +514,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     ['Not medical or dietary advice', 'Rankings and Chef plates are general information. Talk to a doctor or the campus Registered Dietitian about a medical diet, eating disorder concerns, pregnancy or other needs.'],
     ['AI-generated content', 'Chef plates are suggested by Google Gemini from items on today’s menu, then checked against the dining hall’s nutrition data. AI can make odd choices.'],
     ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone. The contact form sends your message, and your email if you add one, to the developer by email. Nothing else is stored.'],
-    ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Manual screen-reader testing with VoiceOver is in progress. If something is hard to use, report it below or email ' + CONTACT_EMAIL + '.'],
+    ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Automated checks (axe-core) passed on 2026-10-28 for every tab and sheet at phone sizes, with keyboard use and 200% zoom checked by hand. Manual screen-reader testing with VoiceOver is in progress. Known limits: dining hall data can lack allergen or ingredient details, and the hours and menu come from another site. If something is hard to use, report it below or email ' + CONTACT_EMAIL + '.'],
     ['Contact', 'Questions, wrong information or an accessibility barrier: use Report a problem or email ' + CONTACT_EMAIL + '.'],
   ];
   function linkRow(extra) {
@@ -876,7 +877,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function showSheet(title, sub, bodyHtml) {
     var el = $('sheet');
-    sheet.from = document.activeElement;
+    // A sheet opened from inside another keeps the first opener, so closing returns focus to the page.
+    if ($('sheet').hidden) sheet.from = document.activeElement;
     $('sheetTitle').textContent = title;
     $('sheetSub').textContent = sub;
     $('sheetBody').innerHTML = bodyHtml;
