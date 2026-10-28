@@ -112,6 +112,10 @@ html.locked,html.locked body{overflow:hidden}
 .sw[aria-checked="true"] .tg{background:var(--accent)}.sw[aria-checked="true"] .tg::after{transform:translateX(20px)}
 .chipset{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px}.chipset .tag{margin-left:0;font-size:13px;padding:4px 8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ul.help{margin:0;padding:12px 16px 12px 34px;font-size:15px;color:var(--text2);line-height:1.5}ul.help li+li{margin-top:6px}
+.about p{margin:0;padding:12px 16px;font-size:14px;color:var(--text2);line-height:1.5}.about p+p{padding-top:0}
+.foot{display:block;margin:24px auto 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--muted);font-size:12.5px}
+.lnkrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 16px 0}.lnkrow .lnk{min-height:44px;padding:0;border:0;background:none;color:var(--accent);font-size:15px;font-weight:600}
 ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);line-height:1.5}
 .banner{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-bottom:12px;background:var(--card);color:var(--text2)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;font-size:14px}.empty b{display:block;color:var(--text);font-size:17px;font-weight:600;margin-bottom:6px}
@@ -182,7 +186,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <p class="lede num" id="subLine" hidden></p>
   <div id="hallBar"></div>
   <div class="chips" id="mealBar"></div>
-  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button></div>
+  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button><button class="hrs" data-help aria-haspopup="dialog" aria-label="How this tab works">How this works</button></div>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -457,6 +461,68 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       '<li>Items with no ingredient list.</li><li>Items whose ingredients mention it, even without the dining hall’s icon.</li></ol></div>' +
       '<p class="note">This uses what the dining hall lists. Shared equipment means cross-contact is still possible. If you have a food allergy, talk to dining staff or the campus dietitian.</p>';
   }
+  // ---- Help, About and the first-visit notice ----
+  var NOTICE_VERSION = '2026-10-28';
+  var NOTICE = 'Oswego Dining is a student-built app. It is not run by SUNY Oswego Auxiliary Services. Menus, nutrition, and allergens come from the dining hall’s NetNutrition site and can change. If you have a food allergy or a medical diet, talk to dining staff or the campus dietitian.';
+  var NN_URL = 'https://netnutrition.cbord.com/nn-prod/oswego';
+  var CONTACT_EMAIL = 'vpatel4@oswego.edu';
+  var HELP = {
+    menu: ['How the Menu tab works', [
+      'Everything the dining hall lists for the hall, day and meal you pick, grouped by station.',
+      'Tap an item for its nutrition label, allergens and ingredients.',
+      '“Beef” marks items whose ingredients name beef. “Unverified” means the dining site gave no ingredient list.',
+      'Turn on the Allergens filter to hide items that list an allergen. “Show hidden” brings them back here.',
+      'Values are per listed serving, as published by the dining hall.']],
+    picks: ['How Picks are ranked', [
+      'Items are ranked by protein per calorie. Lower net carbs rank higher, and servings over 670 kcal rank lower.',
+      'Beef items and items without a verified ingredient list are left out.',
+      'Values are per listed serving, as published by the dining hall.',
+      'Rankings are general information, not dietary advice.']],
+    chef: ['How the Chef works', [
+      'An AI (Google Gemini) combines real items from today’s menu into four plate styles. Totals come from the dining hall’s nutrition data, not the AI.',
+      'Max protein: at least 35 g protein, at most 670 kcal. Low carb: at most 20 g net carbs, at least 25 g protein.',
+      'Lighter: at most 450 kcal, at least 20 g protein. Tasty: at least 20 g protein, at most 670 kcal and 60 g net carbs.',
+      '670 kcal is one-third of the 2,000-calorie reference used on food labels; the other limits are this app’s own rules, not targets for you.',
+      'Check each item’s allergens. The AI does not know about you.']],
+  };
+  var ABOUT = [
+    ['Not affiliated', 'Oswego Dining is an independent student project. It is not operated or endorsed by SUNY Oswego or Auxiliary Services. “SUNY Oswego” is used only to name the dining halls.'],
+    ['Data source and accuracy', 'Menus, nutrition, ingredients and allergens come from the dining hall’s NetNutrition site and are shown as published. This app does not change or add to official nutrition data, except net carbs (total carbohydrate − dietary fiber), which is labeled. Menus, recipes and suppliers change, so the app can be out of date or wrong. NetNutrition and dining staff are the official source.'],
+    ['Allergens and cross-contact', 'Allergens are shown as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. The allergen filter only hides what the dining hall lists or what ingredients mention. If you have a food allergy, talk to dining staff or the campus dietitian before eating.'],
+    ['Not medical or dietary advice', 'Rankings and Chef plates are general information. Talk to a doctor or the campus Registered Dietitian about a medical diet, eating disorder concerns, pregnancy or other needs.'],
+    ['AI-generated content', 'Chef plates are suggested by Google Gemini from items on today’s menu, then checked against the dining hall’s nutrition data. AI can make odd choices.'],
+    ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone. The contact form sends your message, and your email if you add one, to the developer by email. Nothing else is stored.'],
+    ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Manual screen-reader testing with VoiceOver is in progress. If something is hard to use, report it below or email ' + CONTACT_EMAIL + '.'],
+    ['Contact', 'Questions, wrong information or an accessibility barrier: use Report a problem or email ' + CONTACT_EMAIL + '.'],
+  ];
+  function linkRow(extra) {
+    return '<div class="lnkrow">' + (extra || '') + '<button class="lnk" data-contact>Report a problem</button></div>';
+  }
+  function openHelp(tab) {
+    var h = HELP[tab] || HELP.menu;
+    track('Help', { tab: tab });
+    showSheet(h[0], 'Oswego Dining', '<div class="group"><ul class="help">' + h[1].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
+      linkRow('<button class="lnk" data-about>About and disclaimers</button>'));
+  }
+  function openAbout() {
+    track('About', {});
+    showSheet('About', 'Last updated ' + NOTICE_VERSION, '<div class="about">' + ABOUT.map(function (a) {
+      return '<div class="sec" style="margin-top:16px">' + esc(a[0]) + '</div><div class="group"><p>' + esc(a[1]) + '</p>' +
+        (a[0] === 'Data source and accuracy' ? '<p><a href="' + NN_URL + '" target="_blank" rel="noopener">Open NetNutrition</a></p>' : '') +
+        (a[0] === 'Contact' ? '<p><a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a></p>' : '') + '</div>';
+    }).join('') + '</div>' + linkRow());
+  }
+  function maybeNotice() {
+    if (Net.cacheGet('notice') === NOTICE_VERSION) return;
+    Net.cacheSet('notice', NOTICE_VERSION);
+    showSheet('Before you start', 'Oswego Dining', '<div class="group"><p class="ing-box" style="font-size:15px">' + esc(NOTICE) + '</p></div>' +
+      '<div class="row-btns" style="margin:16px 0 0"><button class="btn go" data-notice-ok>Got it</button></div>' +
+      '<div class="lnkrow"><button class="lnk" data-about>About and disclaimers</button></div>');
+  }
+  // The contact form arrives with the contact task; until then the address is the way to reach the developer.
+  function openContact(ctx) { openAbout(); }
+  function footHtml() { return '<button class="foot" data-about>Unofficial · Data from SUNY Oswego Dining</button>'; }
+
   function openAllergenSheet() { track('AllergenSheet', {}); showSheet('Allergens', 'Hide items that list…', algSheetBody()); }
   function toggleAllergen(id) {
     var sel = algSel().slice(), i = sel.indexOf(id);
@@ -612,7 +678,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     }).join('');
     var sub = h.source === 'live' && h.fetchedAt ? 'From the dining site, checked ' + new Date(Number(h.fetchedAt)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
       : 'Regular semester hours. Break hours may differ.';
-    showSheet('Hours', sub, body + '<p class="note">Times come from the dining site. Halls can change hours for breaks and holidays.</p>');
+    showSheet('Hours', sub, body + '<p class="note">Times come from the dining site. Halls can change hours for breaks and holidays, and a live “Closed” badge appears when the dining site says a hall is closed.</p>');
   }
 
   function renderHeader() {
@@ -987,6 +1053,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
 
   function render() {
+    renderView();
+    if (S.boot) $('view').insertAdjacentHTML('beforeend', footHtml());
+  }
+  function renderView() {
     S.shown = {};
     renderHeader();
     var v = $('view');
@@ -1045,6 +1115,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     }
     if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }
     if (t.hasAttribute('data-allergens')) { openAllergenSheet(); return; }
+    if (t.hasAttribute('data-help')) { openHelp(S.tab); return; }
+    if (t.hasAttribute('data-about')) { openAbout(); return; }
+    if (t.hasAttribute('data-contact')) { openContact({ tab: S.tab }); return; }
+    if (t.hasAttribute('data-notice-ok')) { closeSheet(); return; }
     if (t.dataset.alg) { toggleAllergen(t.dataset.alg); return; }
     if (t.hasAttribute('data-showhidden')) { ALG.showHidden = !ALG.showHidden; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
@@ -1063,6 +1137,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var remembered = Net.lastHall();
     var unit = S.boot.halls.some(function (h) { return h.unitOid === remembered; }) ? remembered : S.boot.halls[0].unitOid;
     setUnit(unit);
+    maybeNotice();
   }
 
   // Paint today's saved day file at once if there is one; fetch only when it is stale or missing.

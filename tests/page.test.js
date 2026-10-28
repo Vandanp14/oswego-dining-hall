@@ -102,3 +102,22 @@ test('Chef shows the allergen empty state only when the filter hid every plate',
   assert.ok(!/algSel\(\)\.length && \(!c \|\|/.test(body));
   assert.ok(body.includes('if (!plates.length) return coverageBanner(meal) + noFit;'));
 });
+
+test('first-visit notice, About with disclaimers, per-tab help, footer', () => {
+  for (const s of [
+    'Oswego Dining is a student-built app. It is not run by SUNY Oswego Auxiliary Services. Menus, nutrition, and allergens come from the dining hall’s NetNutrition site and can change. If you have a food allergy or a medical diet, talk to dining staff or the campus dietitian.',
+    '>Got it<', "NOTICE_VERSION = '2026-10-28'", 'Unofficial · Data from SUNY Oswego Dining', 'aria-label="How this tab works"',
+    'vpatel4@oswego.edu', 'https://netnutrition.cbord.com/nn-prod/oswego', 'function openAbout(', 'function openHelp(',
+    'at least 35 g protein, at most 670 kcal', 'at most 20 g net carbs', 'at most 450 kcal',
+    'a live “Closed” badge',
+  ]) assert.ok(page.includes(s), s);
+  const about = page.slice(page.indexOf('var ABOUT = ['), page.indexOf('function openAbout('));
+  let at = -1;
+  for (const h of ['Not affiliated', 'Data source and accuracy', 'Allergens and cross-contact', 'Not medical or dietary advice',
+    'AI-generated content', 'Privacy', 'Accessibility', 'Contact']) { const i = about.indexOf("'" + h + "'"); assert.ok(i > at, h); at = i; }
+});
+
+test('the notice counts as seen however it is closed', () => {
+  const body = page.slice(page.indexOf('function maybeNotice('), page.indexOf('function openContact('));
+  assert.ok(body.indexOf("Net.cacheSet('notice', NOTICE_VERSION)") !== -1 && body.indexOf("Net.cacheSet('notice'") < body.indexOf('showSheet('));
+});
