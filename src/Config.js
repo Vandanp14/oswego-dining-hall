@@ -40,6 +40,8 @@ var CONFIG = {
   itemBatch: 40,
   staleJobMs: 10 * 60 * 1000,
   parserVersion: 'p3',
+  // Bump to rediscover every scraped meal once so allergen and diet icons are captured again.
+  traitsVersion: 't1',
   workBudgetMs: 4.5 * 60 * 1000,
   // Scrape today and tomorrow only; the student never looks further ahead.
   syncDays: 2,

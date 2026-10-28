@@ -85,11 +85,11 @@ test('uses google.script.run when present', async () => {
   assert.strictEqual(calls.length, 0);
 });
 
-test('cache round-trips under the fa1: prefix', () => {
+test('cache round-trips under the fa2: prefix', () => {
   const ls = memStorage();
   const { Net } = load({ localStorage: ls });
   Net.cacheSet('hall', '2');
-  assert.ok('fa1:hall' in ls.m);
+  assert.ok('fa2:hall' in ls.m);
   assert.strictEqual(Net.cacheGet('hall'), '2');
   assert.strictEqual(Net.cacheGet('missing'), null);
 });
@@ -103,7 +103,7 @@ test('cache survives throwing localStorage', () => {
 
 test('cache survives corrupt JSON', () => {
   const ls = memStorage();
-  ls.setItem('fa1:day:2026-10-22', '{oops');
+  ls.setItem('fa2:day:2026-10-22', '{oops');
   const { Net } = load({ localStorage: ls });
   assert.strictEqual(Net.savedDay('2026-10-22'), null);
 });
@@ -148,7 +148,7 @@ test('saveDay drops past dates and keeps tomorrow', () => {
   assert.strictEqual(Net.savedDay('2026-10-22'), null);
   assert.strictEqual(Net.savedDay('2026-10-23').fetchedAt, noon);
   assert.ok(Net.savedDay('2026-10-24'));
-  assert.ok(ls.m['fa1:hall'] === undefined);
+  assert.ok(ls.m['fa2:hall'] === undefined);
 });
 
 test('throwing localStorage: saveDay/savedDay never throw', () => {
@@ -207,4 +207,13 @@ test('apiStatus reads through the proxy', async () => {
   const { Net } = load({ fetch: url => { calls.push(url); return Promise.resolve({ text: () => Promise.resolve('{"ok":true,"data":{"at":1,"units":{}}}') }); } });
   await Net.call('apiStatus');
   assert.ok(calls[0].startsWith('/api/read?action=status&args='));
+});
+
+test('saveDay clears data saved under the old fa1: prefix', () => {
+  const ls = memStorage();
+  ls.setItem('fa1:day:2026-10-23', '{"fetchedAt":1,"file":{}}');
+  const { Net } = load({ localStorage: ls });
+  Net.saveDay(file('2026-10-23', true), Date.UTC(2026, 9, 23, 16, 0));
+  assert.strictEqual(ls.m['fa1:day:2026-10-23'], undefined);
+  assert.ok(ls.m['fa2:day:2026-10-23']);
 });

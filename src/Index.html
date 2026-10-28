@@ -202,7 +202,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   'use strict';
   var READ_URL = '/api/read';
   var READS = { apiDay: 'day', apiIngredients: 'ingredients', apiStatus: 'status' };
-  var PREFIX = 'fa1:';
+  var PREFIX = 'fa2:';
 
   function viaGas(fn, args) {
     return new Promise(function (resolve, reject) {
@@ -274,6 +274,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       for (var i = 0; i < w.localStorage.length; i++) {
         var k = w.localStorage.key(i);
         if (k && k.indexOf(PREFIX + 'day:') === 0 && k.slice(PREFIX.length + 4) < today) old.push(k);
+        else if (k && k.indexOf('fa1:') === 0) old.push(k);
       }
       old.forEach(function (k) { w.localStorage.removeItem(k); });
     } catch (e) { /* storage unavailable: nothing to prune */ }
@@ -333,7 +334,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   'use strict';
   // days: day files by date (memory); checked: dates whose saved copy was judged this session; meals: expanded meals by scope.
   var S = { boot: null, tab: 'menu', unit: null, meal: null, date: null, allFilter: { q: '', date: null, meal: null }, shown: {},
-    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [], jumped: null };
+    gen: 0, days: {}, checked: {}, loadingDay: {}, dayErr: {}, meals: {}, ingr: {}, lbl: {}, ingrInflight: {}, started: false, menuOpen: {}, menuSecs: [], jumped: null };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var n = function (v, unit) { return v == null ? '—' : (Math.round(v * 10) / 10) + (unit || ''); };
@@ -646,8 +647,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (S.ingr[k] || S.ingrInflight[k]) return;
     S.ingrInflight[k] = true;
     call('apiIngredients', date, unit, meal).then(function (items) {
-      S.ingr[k] = items || {}; delete S.ingrInflight[k]; fillIngredients(k);
-    }, function () { S.ingr[k] = {}; delete S.ingrInflight[k]; fillIngredients(k); });
+      S.ingr[k] = (items && items.i) || {}; S.lbl[k] = (items && items.l) || {}; delete S.ingrInflight[k]; fillIngredients(k);
+    }, function () { S.ingr[k] = {}; S.lbl[k] = {}; delete S.ingrInflight[k]; fillIngredients(k); });
   }
 
   function skeleton() {

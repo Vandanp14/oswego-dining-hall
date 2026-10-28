@@ -54,3 +54,8 @@ test('a fresh closed badge from the dining site overrides posted hours', () => {
   for (const s of ['function badgeClosed(', "'Closed now'", "call('apiStatus')", 'function pollStatus(', '15 * 60 * 1000'])
     assert.ok(page.includes(s), s);
 });
+
+test('ingredients payload is read as {i: text, l: label values}', () => {
+  assert.ok(page.includes('S.ingr[k] = (items && items.i) || {}'));
+  assert.ok(page.includes('S.lbl[k] = (items && items.l) || {}'));
+});

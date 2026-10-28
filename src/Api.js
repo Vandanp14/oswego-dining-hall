@@ -3,7 +3,7 @@
 
 const ITEM_FIELDS_ = ['itemOid', 'itemName', 'courseName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG',
   'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason',
-  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex'];
+  'nutritionStatus', 'ingredientStatus', 'status', 'courseIndex', 'traitsJson', 'notes'];
 
 // Station names in the dining hall's own order (scrape position), unpositioned by name, 'Other' last.
 function stationsOf_(rows) {
@@ -40,6 +40,7 @@ function apiBootstrapImpl_(store, now) {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
     mealsByHall, mealsByDate, hours: hoursFor_(store), lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, goals: goalsFrom_(store), defaults: CONFIG.goals, goalLimits: CONFIG.goalLimits, updatedAt: updated || null,
+    allergenSwitches: ALLERGEN_SWITCHES.map(s => Object.assign({ id: s.id, label: s.label, nn: s.nn.slice() }, s.note ? { note: s.note } : {})),
   };
 }
 

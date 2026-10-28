@@ -53,3 +53,11 @@ test('parseItems takes category names from group rows', () => {
   assert.strictEqual(items[0].categoryName, 'Entree');
   assert.ok(items.every(i => i.categoryName));
 });
+
+test('parseItems reads allergen and diet icon titles in page order', () => {
+  const items = plain(g.parseItems(fixture('itemPanel_cooper_salad.html')));
+  const tofu = items.find(i => i.itemOid === '-4325');
+  assert.deepStrictEqual(tofu.traits.slice(0, 3), ['Soy Allergen', 'Gluten Free Friendly', 'Halal']);
+  assert.strictEqual(tofu.itemName, 'Baked Tofu');
+  assert.ok(items.some(i => Array.isArray(i.traits) && i.traits.length === 0));
+});

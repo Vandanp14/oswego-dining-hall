@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { loadGas } = require('./load');
 const { memStore } = require('./memStore');
 
-const g = loadGas(['Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js']);
+const g = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js']);
 const SCOPE = '2026-10-22|1|Dinner';
 
 const row = (id, extra) => Object.assign({
@@ -238,4 +238,12 @@ test('the dishes goals version makes existing plates due once', () => {
   assert.strictEqual(g.goalsVersion_(s), 'defaults-dishes-1');
   s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
   assert.strictEqual(g.chefDue_(s, 10).length, 1);
+});
+
+test('bootstrap lists the allergen switches without keywords', () => {
+  const b = JSON.parse(JSON.stringify(g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 })));
+  assert.strictEqual(b.allergenSwitches.length, 10);
+  assert.deepStrictEqual(b.allergenSwitches[0], { id: 'milk', label: 'Milk', nn: ['Milk', 'Dairy'] });
+  assert.strictEqual(b.allergenSwitches[4].note, 'Includes coconut');
+  assert.ok(b.allergenSwitches.every(s => s.kw === undefined));
 });
