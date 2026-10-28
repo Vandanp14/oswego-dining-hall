@@ -14,6 +14,17 @@ I built this app to answer one question while I’m at SUNY Oswego: **what at th
 
 Beef and items with unknown ingredients stay out of Picks and Chef. They still appear in Menu. Net carbs are total carbs minus fiber when both values are available.
 
+## Compliance
+
+The app is built to pass a review by SUNY Oswego Dining Services for ADA (WCAG 2.1 AA), FDA labeling, USDA nutrition guidance and safe allergen practice:
+
+- Allergens are shown as NetNutrition lists them, with a cross-contact warning and an opt-in filter that also hides items with incomplete info.
+- The full nutrition label is shown as published, with the FDA calorie statement.
+- There are no personal targets.
+- Disclaimers and an accessibility statement are in the app.
+
+[COMPLIANCE.md](COMPLIANCE.md) lists every control, where it lives in the code, how it was checked, and the open items.
+
 ## How it works
 
 The menus come from SUNY Oswego’s NetNutrition site. Apps Script collects menu and nutrition data, saves it in Google Sheets, and answers the phone page’s JSON requests. The page itself is a static site on Vercel, so it opens without Google’s Apps Script banner and can be added to the iPhone home screen as an app. Gemini helps build Chef suggestions from eligible menu items.
@@ -70,6 +81,6 @@ Pull requests run `npm test` in GitHub Actions (`.github/workflows/ci.yml`).
 - Requires Node.js 22. Run `npm test` for the suite.
 - After changing `web/index.html`, run `npm run sync:gas`; a test fails if `src/Index.html` is out of date.
 - `npm run preview` builds `tests/ui/preview.html`, the page wired to fixture data. Serve the repo root (for example `python3 -m http.server`) and open it at phone width.
-- The page talks to Apps Script through the `<script id="net">` block in `web/index.html`: `google.script.run` when served by Apps Script, `fetch` to the `/exec` JSON API on Vercel (`GET ?action=` for reads, `POST` text/plain for writes).
+- The page talks to Apps Script through the `<script id="net">` block in `web/index.html`: `google.script.run` when served by Apps Script, `fetch` to the `/exec` JSON API on Vercel (`GET ?action=` reads only; the app has no write actions).
 - Store the Gemini key in Apps Script Script Properties as `GEMINI_API_KEY`. Keep it out of source code and browser code.
 - Agent instructions live in `AGENTS.md` (and `CLAUDE.md` for Claude Code).

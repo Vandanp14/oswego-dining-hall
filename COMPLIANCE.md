@@ -1,0 +1,112 @@
+# Compliance reference
+
+What Oswego Dining does for accessibility (ADA), food labeling (FDA), nutrition guidance (USDA) and safe allergen practice. It also notes where each control lives in the code and how it was checked. This is for SUNY Oswego Dining Services reviewers and for anyone changing the app.
+
+Oswego Dining is an independent student project. It is not operated or endorsed by SUNY Oswego or Auxiliary Services. This document describes what the software does; it is not legal advice.
+
+- **Status as of:** 2026-10-28 (PR #16, Apps Script deployment @25)
+- **Live app:** https://oswego-dining.vercel.app
+- **Contact:** vpatel4@oswego.edu
+
+## Summary
+
+| Area | Status | Open items |
+|---|---|---|
+| Safe allergen practices | Done | Allergen icons appear after the next menu scrape (see [Open items](#open-items)) |
+| FDA labeling accuracy | Done | None |
+| USDA / nutrition guidance | Done | None |
+| ADA / WCAG 2.1 AA | Done (automated + manual keyboard and zoom checks) | VoiceOver screen-reader pass on iPhone |
+| Disclaimers and transparency | Done | Contact form parked; email link in place |
+
+## Data source
+
+All menu, nutrition, ingredient and allergen data comes from SUNY Oswego Dining's NetNutrition site (https://netnutrition.cbord.com/nn-prod/oswego). The app shows it as published. Apps Script reads NetNutrition, stores the data in Google Sheets, and serves a daily file to the phone page. The service day rolls over at 3:00 a.m. America/New_York.
+
+The app adds exactly one calculated value, **net carbs** (total carbohydrate − dietary fiber), and labels it "Not an FDA label value."
+
+## Safe allergen practices
+
+| Control | Behavior | Where |
+|---|---|---|
+| Source of allergens | NetNutrition's own allergen icons on each item, captured during the menu scrape | `src/Parse.js` (`parseItems` → `traits`), `src/Allergen.js` (`splitTraits`) |
+| Naming | Shown exactly as the dining hall names them (Milk, Eggs, Wheat, Soy, Tree Nuts, Peanut, Fish, Sesame, Coconut, …). Unknown icon titles are kept, never dropped | `src/Allergen.js` |
+| No safety claims | The app never calls an item "allergen-free", "safe" or "free of" anything. No icons reads "None listed by the dining hall"; no data reads "Not available" | `web/index.html` (`allergenGroup`); guarded by `tests/page.test.js` |
+| Cross-contact warning | Every allergen surface says recipes and suppliers change, shared equipment means cross-contact is possible, and to talk to dining staff or the campus dietitian | food sheet, filter sheet, filter banners, About |
+| Labels always visible | Allergen labels on every item in Menu, Picks and Chef lists; full list in the food sheet | `web/index.html` (`algChips`, `allergenGroup`) |
+| Opt-in filter | "Hide items that list…" switches for the FDA major nine plus coconut: Milk, Eggs, Fish, Shellfish, Tree Nuts, Peanuts, Wheat, Soy, Sesame, Coconut. Saved on the phone only | `src/Allergen.js` (`ALLERGEN_SWITCHES`), `web/index.html` (`<script id="allergens">`) |
+| Tree nuts and coconut | The Tree Nuts switch also hides coconut items and says "Includes coconut" | `ALLERGEN_SWITCHES` |
+| Conservative hiding | With any switch on, an item is hidden if it lists the allergen, **or** has no allergen info, **or** has no ingredient list, **or** its ingredients mention the allergen without the dining hall's icon | `Allergens.hideReason`; keywords in `src/Allergen.js` (`inferredSwitches`) |
+| Applies everywhere | Menu, Picks and Chef. Chef hides any plate that contains a filtered item; if every plate is hidden it says "No Chef plate fits your allergen filter today" | `viewMenu`, `viewPicks`, `viewChef` |
+| Honest banners | Each filtered list says how many items are hidden and why. Menu's "Show hidden" works per meal, tags revealed items "Hidden by filter," and the banner switches to "Showing…" | `Allergens.bannerText`, `algBanner` |
+| AI plates | Every Chef plate says the AI does not know about the student's allergies | `openPlateSheet` |
+| Beef rule | Beef and unverified-ingredient items stay out of Picks and Chef and remain visible in Menu | `src/Rank.js` (`isEligible`), `src/Beef.js` |
+
+## FDA labeling accuracy
+
+| Control | Behavior | Where |
+|---|---|---|
+| Full label | Food sheet lists Serving size, Calories, Total fat, Sodium, Total carbohydrate, Dietary fiber, Total sugars, Protein, in label order | `web/index.html` (`sheetContent`) |
+| Values as published | No value is rounded or recomputed. Missing values read "Not listed"; a "< 1 g" label reads "<1 g" | `lv()`, `src/Label.js` (notes) |
+| Calorie context | "2,000 calories a day is used for general nutrition advice, but calorie needs vary." | food sheet |
+| Net carbs | Defined on screen as total carbohydrate − dietary fiber, "Not an FDA label value" | food sheet, About |
+| Diet claims | Vegan, Vegetarian, Halal, Gluten Free Friendly and similar are shown as "Dietary (as listed by the dining hall)", never as the app's own claim | `allergenGroup` |
+
+## USDA / nutrition guidance
+
+| Control | Behavior | Where |
+|---|---|---|
+| No personal targets | No daily calorie or macro target appears anywhere; the earlier 1,400 kcal / 160 g defaults were removed | `src/Config.js`, `src/Rank.js`; guarded by `tests/api.test.js` (no `goal` keys in payloads) |
+| Standard ranking | Picks is the same for everyone: protein per calorie, lower net carbs rank higher, servings over 670 kcal rank lower | `src/Rank.js` (`scoreItem`) |
+| Published plate rules | Chef's four plate styles use fixed limits shown in the Chef help sheet. Only the 670 kcal cap comes from a federal reference (one-third of the FDA 2,000 kcal diet); the rest are labeled as the app's own rules | `CONFIG.chef.plateLimits`, `HELP.chef` |
+| Not advice | About says rankings and plates are general information, and to see a doctor or the campus Registered Dietitian for a medical diet, eating disorder concerns, pregnancy or other needs | About |
+| No changes to official data | About says the app does not change or add to official nutrition data | About |
+
+## ADA / WCAG 2.1 AA
+
+| Control | Behavior | How checked |
+|---|---|---|
+| Automated audit | axe-core 4.10.2, WCAG 2.1 A/AA rules: no serious or critical issues on any tab or sheet | `tests/ui/a11y.check.js` in the preview at 390×844 and 320×568 |
+| Keyboard | Focus stays inside open sheets, Escape closes them, focus returns to the opener (including nested sheets) | manual, in the preview |
+| Zoom / reflow | No clipped content or sideways scrolling at 200% zoom (≈200 CSS px wide) | manual |
+| Names and targets | Every button and switch has an accessible name (for example "Hide items that list Milk"); tap targets ≥ 44 px | axe + `tests/page.test.js` |
+| Contrast and color | Text contrast ≥ 4.5:1; allergens are text labels, never color alone | axe |
+| Announcements | Filter counts are announced through a visually hidden live region | `#srLive` |
+| Motion | Honors `prefers-reduced-motion` and `prefers-reduced-transparency` | CSS |
+| Statement | About › Accessibility: target standard, what was tested and when, known limits, how to report a barrier | About |
+
+## Disclaimers and transparency
+
+| Item | Where |
+|---|---|
+| First-visit notice: student-built, not run by Auxiliary Services, data from NetNutrition, allergy and medical-diet guidance | shown once per device (`NOTICE_VERSION`) |
+| About: not affiliated · data source and accuracy · allergens and cross-contact · not medical or dietary advice · AI-generated content · privacy · accessibility · contact | footer link on every tab |
+| No university logos; "SUNY Oswego" names the dining halls only | About |
+| Footer on every tab: "Unofficial · Data from SUNY Oswego Dining" | `footHtml` |
+| "How this works" help on every tab | `HELP` |
+| Privacy: no accounts, no cookies, anonymous counts via Vercel Web Analytics, allergen filter saved on the phone | About |
+| Report a problem (also per item) opens an email to vpatel4@oswego.edu with the screen's context | `openContact` |
+
+## Verification
+
+| Check | Result |
+|---|---|
+| `npm test` (Node 22, `node:test`) | 286 passing at release |
+| Volume test: 15 meals × 400–600 items | Day file builds in < 0.5 s and stays under the 2.25 MB server cache; allergen fields correct on every item; filter renders in ~33 ms; no filtered item leaked into Menu or Picks |
+| Independent code review of the full change | 1 Critical and 5 Important found; Critical and 3 Important fixed with tests; 2 concerned the parked contact form |
+
+## Limits
+
+- **Dining hall data is the source of truth.** If NetNutrition omits an allergen icon or ingredient, the app can only hide the item (when a filter is on), not correct it.
+- **Ingredient keyword matching is a backstop.** It deliberately over-matches (for example, "butter" counts as milk).
+- **Cross-contact can't be known from menu data.** The app always says so.
+- **Hours and menus can change** after the app last read them.
+
+## Open items
+
+1. **Allergen icons after deploy.** Every meal is re-scraped once to collect icons. This happens at the daily 04:00 ET sync, or immediately if the owner runs `startDailySync` in the Apps Script editor. Until then, a filter hides most items as "incomplete info".
+2. **VoiceOver pass.** Manual screen-reader test on iPhone, then update the date in About › Accessibility.
+3. **Contact form.** Parked on branch `feat/contact-form`. It needs the `script.send_mail` permission, so the owner must re-authorize the script before it ships.
+
+## Keeping this current
+
+Any change to allergen display, the filter, label values, ranking or disclaimers must keep the rules in `AGENTS.md` (Product rules) and update this file in the same pull request.
