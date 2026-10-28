@@ -90,7 +90,7 @@ function dayPayloadImpl_(boot, date, cachedMeal, buildMeal, nowMs, minutes) {
   return {
     serviceDate: date, today: boot.serviceDate, generatedAt: nowMs,
     complete: dayComplete_(meals, mealsByHall, boot.mealEnds || {}, boot.rollover, date === boot.serviceDate ? minutes : null),
-    halls: boot.halls, mealEnds: boot.mealEnds, rollover: boot.rollover, keys: boot.keys, goals: Object.assign({}, CONFIG.goals),
+    halls: boot.halls, mealEnds: boot.mealEnds, rollover: boot.rollover, keys: boot.keys, allergenSwitches: boot.allergenSwitches || [],
     dates: boot.dates, mealsByDate: boot.mealsByDate, updatedAt: boot.updatedAt, hours: boot.hours || null, mealsByHall, meals,
   };
 }

@@ -100,7 +100,6 @@ test('bootstrap lists meals per hall for the service date', () => {
   const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-23', minutes: 60 });
   assert.strictEqual(b.serviceDate, '2026-10-22');
   assert.deepStrictEqual(Array.from(b.mealsByHall['1']), ['Dinner']);
-  assert.strictEqual(b.goals.calories, 1400);
 });
 
 test('a failed chef call keeps the previous good plate and backs off', () => {
@@ -142,9 +141,22 @@ test('bootstrap lists meals per date for All Foods', () => {
   assert.deepStrictEqual(Array.from(b.mealsByDate['2026-10-24']['1']), ['Brunch']);
 });
 
-test('bootstrap includes goal limits', () => {
-  const b = g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.goalLimits)), JSON.parse(JSON.stringify(g.CONFIG.goalLimits)));
+// No daily targets anywhere in what the page receives; Chef plate goals are the only "goal" keys.
+function goalKeys_(v, path, out) {
+  if (Array.isArray(v)) v.forEach((x, i) => goalKeys_(x, path + '[' + i + ']', out));
+  else if (v && typeof v === 'object') Object.keys(v).forEach(k => {
+    if (/goal/i.test(k) && !/plates\[\d+\]$/.test(path)) out.push(path + '.' + k);
+    goalKeys_(v[k], path + '.' + k, out);
+  });
+  return out;
+}
+
+test('bootstrap and meal payloads carry no goals', () => {
+  const s = seeded();
+  const b = JSON.parse(JSON.stringify(g.apiBootstrapImpl_(s, { iso: '2026-10-22', minutes: 600 })));
+  assert.deepStrictEqual(goalKeys_(b, 'boot', []), []);
+  const m = JSON.parse(JSON.stringify(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')));
+  assert.deepStrictEqual(goalKeys_(m, 'meal', []), []);
 });
 
 test('geminiGenerate reports each model tried, with result and time', () => {
@@ -173,11 +185,6 @@ test('generateChef saves the trail when every model fails', () => {
 
 test('sync covers today and tomorrow only', () => {
   assert.strictEqual(g.CONFIG.syncDays, 2);
-});
-
-test('goals ignore the GOALS property and always use defaults', () => {
-  const s = memStore({}); s.setProp('GOALS', JSON.stringify({ calories: 1500 }));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(g.goalsFrom_(s))), JSON.parse(JSON.stringify(g.CONFIG.goals)));
 });
 
 test('chefDue_ ignores a stale GOALS_VERSION property', () => {
@@ -235,7 +242,7 @@ test('apiMeal exposes chef.plates and [] for legacy rows', () => {
 
 test('the dishes goals version makes existing plates due once', () => {
   const s = seeded();
-  assert.strictEqual(g.goalsVersion_(s), 'defaults-dishes-1');
+  assert.strictEqual(g.goalsVersion_(s), 'standard-1');
   s.save('ChefPicks', [{ scopeKey: SCOPE, forUpdatedAt: 1, goalsVersion: 'defaults', nextTryAt: 0 }]);
   assert.strictEqual(g.chefDue_(s, 10).length, 1);
 });

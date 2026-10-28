@@ -4,8 +4,6 @@ var CONFIG = {
   root: 'https://netnutrition.cbord.com',
   path: '/nn-prod/oswego',
   timeZone: 'America/New_York',
-  goals: { calories: 1400, protein: 160, netCarbs: 50, fat: 62 },
-  goalLimits: { calories: 6000, protein: 400, netCarbs: 500, fat: 300 },
   retentionDays: 3,
   serviceDayRolloverMinutes: 180,
   // Meal end times (minutes after midnight) used when picking the current meal.
@@ -23,13 +21,15 @@ var CONFIG = {
       'Dinner (Monday - Thursday 4:30 pm - 7:30 pm, Friday - Sunday 4:30 pm - 7:00 pm)'],
   },
   hoursMaxAgeMs: 6 * 3600 * 1000,
-  // Favor lean protein; keep carbs secondary and excess-calorie/fat penalties modest.
-  rank: { protein: 1.5, proteinPer100: 6, efficiencyProteinG: 20, netCarbs: 1, overCalories: 0.02, overFat: 0.3, mealShare: 1 / 3 },
-  chef: { goodMin: 3, goodScore: 40, mealShare: 1 / 3, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50,
+  // Protein per calorie leads; a little credit for total protein breaks equal-ratio ties; net carbs cost a point a gram;
+  // kcalCap is one-third of the FDA 2,000 kcal reference.
+  rank: { proteinPer100: 6, protein: 0.2, efficiencyProteinG: 20, netCarbs: 1, kcalCap: 670, overCalories: 0.05 },
+  chef: { goodMin: 3, goodScore: 40, servingsMax: 3, minGapMs: 7000, redoCooldownMs: 120000, redoDailyCap: 50,
     // The whole eligible menu goes to Gemini so bases (bread, wraps, rice) are there to build dishes; listCap guards a broken scrape.
     listCap: 400, itemsMax: 8, stepsMax: 6, stepMaxChars: 80,
-    proteinProtein: 0.8, proteinCalories: 1.3, lowcarbProtein: 0.7, lighterCalories: 0.85, lighterProteinShare: 0.5,
-    tastyProtein: 0.6, tastyCalories: 1.6, tastyNetCarbs: 2.5 },
+    // Per-plate limits shown in the Chef help sheet. 670 kcal is one-third of the FDA 2,000 kcal reference; the rest are app rules.
+    plateLimits: { protein: { minProtein: 35, maxCalories: 670 }, lowcarb: { maxNetCarbs: 20, minProtein: 25 },
+      lighter: { maxCalories: 450, minProtein: 20 }, tasty: { minProtein: 20, maxCalories: 670, maxNetCarbs: 60 } } },
   geminiModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   units: [
     { unitOid: '1', hallName: 'Lakeside Dining Hall' },

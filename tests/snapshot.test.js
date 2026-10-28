@@ -106,7 +106,7 @@ test('dayComplete_ counts the small hours as after every meal', () => {
 });
 
 test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () => {
-  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, goals: {}, dates: ['2026-10-22'],
+  const boot = { serviceDate: '2026-10-22', halls: [{ unitOid: '1' }], mealEnds: ENDS, rollover: 180, keys: {}, allergenSwitches: [{ id: 'milk', label: 'Milk', nn: ['Milk'] }], dates: ['2026-10-22'],
     mealsByDate: { '2026-10-22': { 1: ['Lunch', 'Dinner'] } }, updatedAt: 5 };
   const cached = { '2026-10-22|1|Lunch': done({}) };
   const built = [];
@@ -115,7 +115,8 @@ test('dayPayloadImpl_ uses cached meals, builds misses only when allowed', () =>
   assert.strictEqual(a.complete, true);
   assert.deepStrictEqual(Object.keys(a.meals).sort(), ['1|Dinner', '1|Lunch']);
   assert.strictEqual(a.serviceDate, '2026-10-22'); assert.strictEqual(a.today, '2026-10-22'); assert.strictEqual(a.generatedAt, 99);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.goals)), JSON.parse(JSON.stringify(g.CONFIG.goals)));
+  assert.strictEqual(a.goals, undefined);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.allergenSwitches)), [{ id: 'milk', label: 'Milk', nn: ['Milk'] }]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(a.mealsByHall)), { 1: ['Lunch', 'Dinner'] });
   const b = g.dayPayloadImpl_(boot, '2026-10-22', k => cached[k] || null, null, 99, 600);
   assert.deepStrictEqual(Object.keys(b.meals), ['1|Lunch']);

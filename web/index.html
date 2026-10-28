@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <title>Oswego Dining</title>
-<meta name="description" content="What to eat at SUNY Oswego dining halls, ranked for your goals.">
+<meta name="description" content="What to eat at SUNY Oswego dining halls: menus, nutrition and allergens, with the most protein per calorie first.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
@@ -199,7 +199,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 </script>
 <script id="net">
 // Transport and phone cache. Served by Apps Script it uses google.script.run; on Vercel it reads
-// through the cached /api/read proxy. Everything is a read: goals are shared defaults.
+// through the cached /api/read proxy. Everything is a read.
 (function (w) {
   'use strict';
   var READ_URL = '/api/read';
@@ -497,11 +497,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
     $('dateLine').textContent = fmtDate(S.date) + updated;
     $('title').textContent = $('miniTitle').textContent = { picks: 'Protein Picks', chef: 'Chef', menu: 'Menu' }[S.tab];
-    var g = b.goals || {};
-    var fmt = function (v) { return Number(v).toLocaleString('en-US'); };
     $('subLine').hidden = false;
     $('subLine').textContent = {
-      picks: 'Today’s items ranked for ' + fmt(g.protein) + ' g protein · ' + fmt(g.calories) + ' kcal',
+      picks: 'Today’s items with the most protein per calorie. Lower net carbs rank higher.',
       chef: 'Four real dishes the AI built from today’s menu, each for a different goal. Tap one to see how to build it.',
       menu: 'Everything served today, by station.',
     }[S.tab];
@@ -748,7 +746,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function visibleScope() { return S.tab === 'menu' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
 
   function bootFrom(f) {
-    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, goals: f.goals,
+    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, allergenSwitches: f.allergenSwitches || [],
       dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt, hours: f.hours || null };
   }
 

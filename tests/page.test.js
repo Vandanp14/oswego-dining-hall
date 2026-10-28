@@ -29,9 +29,8 @@ test('Chef tiles open a plate sheet', () => {
   assert.ok(page.includes('data-plate=') && page.includes('function openPlateSheet(') && page.includes('function showSheet('));
 });
 
-test('Protein Picks title and goal subline', () => {
+test('Protein Picks title', () => {
   assert.ok(page.includes("'Protein Picks'"));
-  assert.ok(page.includes("'Today’s items ranked for '") && page.includes("' g protein · '"));
 });
 
 test('the page loads its menu from day files only', () => {
@@ -58,4 +57,9 @@ test('a fresh closed badge from the dining site overrides posted hours', () => {
 test('ingredients payload is read as {i: text, l: label values}', () => {
   assert.ok(page.includes('S.ingr[k] = (items && items.i) || {}'));
   assert.ok(page.includes('S.lbl[k] = (items && items.l) || {}'));
+});
+
+test('Picks copy states the standard ranking and no personal targets', () => {
+  assert.ok(page.includes('Today’s items with the most protein per calorie. Lower net carbs rank higher.'));
+  for (const s of ['ranked for', 'b.goals', '1,400', '1400', '160 g', 'your goals', 'goals are shared defaults']) assert.ok(!page.includes(s), s);
 });

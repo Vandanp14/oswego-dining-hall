@@ -27,10 +27,10 @@ const store = memStore({
     { scopeKey: '2026-10-23|1|Breakfast', menuDate: '2026-10-23', unitOid: '1', mealName: 'Breakfast', complete: true, discovered: 0, updatedAt: 1 },
   ],
 });
-const ranked = g.rankItems(rows, g.CONFIG.goals).slice(0, 3);
+const ranked = g.rankItems(rows).slice(0, 3);
 // Four goal dishes with totals computed from the fixture rows, as the server would; the lighter one keeps the legacy shape (no dish, roles or steps).
 function previewPlates() {
-  const top = g.rankItems(rows, g.CONFIG.goals);
+  const top = g.rankItems(rows);
   const plate = (goal, title, picks, extra) => {
     const items = picks.map(([i, servings, role]) => Object.assign({ itemOid: top[i].itemOid, itemName: top[i].itemName, servings }, role ? { role } : {}));
     const sum = f => items.reduce((s, x) => s + f(top.find(t => t.itemOid === x.itemOid)) * x.servings, 0);
