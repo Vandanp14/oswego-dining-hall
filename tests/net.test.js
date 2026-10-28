@@ -217,3 +217,12 @@ test('saveDay clears data saved under the old fa1: prefix', () => {
   assert.strictEqual(ls.m['fa1:day:2026-10-23'], undefined);
   assert.ok(ls.m['fa2:day:2026-10-23']);
 });
+
+// Review #4: during the deploy the backend may still send the old {oid: text} ingredients shape.
+test('ingredients payload is read in both the new {i, l} and the old {oid: text} shape', () => {
+  const { Net } = load();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Net.ingredientsShape({ i: { a: 'x' }, l: { a: { sg: 1 } } }))), { i: { a: 'x' }, l: { a: { sg: 1 } } });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Net.ingredientsShape({ a: 'x', b: 'y' }))), { i: { a: 'x', b: 'y' }, l: {} });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Net.ingredientsShape(null))), { i: {}, l: {} });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Net.ingredientsShape({ i: 'oops' }))), { i: {}, l: {} });
+});

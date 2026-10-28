@@ -17,7 +17,9 @@ function allergenFields_(it) {
   let t = null;
   try { t = it.traitsJson ? JSON.parse(it.traitsJson) : null; } catch (e) { t = null; }
   const inferred = inferredSwitches(it.ingredientsRaw);
-  return Object.assign({}, t ? { allergens: t.allergens || [], diet: (t.diet || []).length ? t.diet : null } : {}, inferred.length ? { inferred } : {});
+  // A row whose label never loaded (pending, errored) has no ingredient status; it must not default to 'ok' on the phone.
+  return Object.assign({ ingredientStatus: it.ingredientStatus || 'missing' }, t ? { allergens: t.allergens || [], diet: (t.diet || []).length ? t.diet : null } : {},
+    inferred.length ? { inferred } : {});
 }
 
 // Read-through wrapper so warming many meals loads each sheet once.

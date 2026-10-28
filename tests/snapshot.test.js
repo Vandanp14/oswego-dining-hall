@@ -198,3 +198,13 @@ test('day, meal and ingredient caches use the v4 keys', () => {
   assert.ok(!/'(day|meal|ingr)3\|/.test(src));
   assert.ok(src.includes("'meal4|'") && src.includes("'ingr4|'"));
 });
+
+// Review #1: a row whose label never loaded (pending or errored) must not read as "ingredients ok" on the phone.
+test('pending or errored rows are sent with ingredientStatus missing', () => {
+  const s = store();
+  s.save('MenuData', s.load('MenuData').map(r => r.itemOid === 'A' ? Object.assign({}, r, { ingredientStatus: '', ingredientsRaw: '', status: 'pending', traitsJson: JSON.stringify({ allergens: ['Soy'], diet: [] }) })
+    : r.itemOid === 'B' ? Object.assign({}, r, { ingredientStatus: undefined, ingredientsRaw: '', status: 'error', traitsJson: JSON.stringify({ allergens: [], diet: [] }) }) : r));
+  const p = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'))));
+  assert.strictEqual(p.all.find(i => i.o === 'A').is, 'missing');
+  assert.strictEqual(p.all.find(i => i.o === 'B').is, 'missing');
+});

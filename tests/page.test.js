@@ -55,8 +55,7 @@ test('a fresh closed badge from the dining site overrides posted hours', () => {
 });
 
 test('ingredients payload is read as {i: text, l: label values}', () => {
-  assert.ok(page.includes('S.ingr[k] = (items && items.i) || {}'));
-  assert.ok(page.includes('S.lbl[k] = (items && items.l) || {}'));
+  assert.ok(page.includes('var sh = Net.ingredientsShape(items); S.ingr[k] = sh.i; S.lbl[k] = sh.l;'));
 });
 
 test('Picks copy states the standard ranking and no personal targets', () => {
@@ -149,4 +148,19 @@ test('no contact form or mail in this release; Report a problem is an email link
   for (const s of ["fetch('/api/contact'", 'id="cForm"', '<script id="contact">', 'The contact form sends your message']) assert.ok(!page.includes(s), s);
   assert.ok(page.includes('mailto:vpatel4@oswego.edu?subject='));
   assert.ok(page.includes('Report a problem with this item'));
+});
+
+test('Show hidden applies to one meal only and marks revealed items', () => {
+  assert.ok(page.includes('ALG.showHiddenScope === scope'));
+  assert.ok(page.includes('Hidden by filter'));
+  assert.ok(!page.includes('ALG.showHidden ?'));
+});
+
+test('the saved allergen selection is not dropped before the switch list arrives', () => {
+  const body = page.slice(page.indexOf('function algSel('), page.indexOf('function algFilter('));
+  assert.ok(body.includes('switches().length'), 'cache only once switches are known');
+});
+
+test('diet labels are attributed to the dining hall', () => {
+  assert.ok(page.includes('Dietary (as listed by the dining hall)'));
 });

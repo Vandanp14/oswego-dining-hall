@@ -88,3 +88,9 @@ test('chips keep the dining hall names, up to three plus a count', () => {
   assert.deepStrictEqual(plain(A.chips(['Milk', 'Eggs', 'Wheat', 'Soy', 'Fish'])), { shown: ['Milk', 'Eggs', 'Wheat'], more: 2 });
   assert.deepStrictEqual(plain(A.chips(undefined)), { shown: [], more: 0 });
 });
+
+// Review #2: while hidden items are shown, the banner says so.
+test('banner while showing hidden items says they are shown', () => {
+  assert.strictEqual(A.bannerText(3, ['milk'], S, true),
+    'Showing 3 items that list Milk, or have incomplete info. They are marked “Hidden by filter”. Cross-contact is still possible.');
+});

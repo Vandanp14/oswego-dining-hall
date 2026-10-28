@@ -310,7 +310,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function isToday(date, nowMs) { return date === serviceDateNY(nowMs); }
 
-  w.Net = { READ_URL: READ_URL, isToday: isToday, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
+  // Ingredients answer: {i: text by id, l: label extras}; the backend before the compliance pass sent {id: text}.
+  function ingredientsShape(items) {
+    if (!items || typeof items !== 'object') return { i: {}, l: {} };
+    if ('i' in items || 'l' in items) return { i: items.i && typeof items.i === 'object' ? items.i : {}, l: items.l && typeof items.l === 'object' ? items.l : {} };
+    return { i: items, l: {} };
+  }
+  w.Net = { ingredientsShape: ingredientsShape, READ_URL: READ_URL, isToday: isToday, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
 })(window);
 </script>
@@ -357,7 +363,9 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function labels(selected, switches) {
     return switches.filter(function (s) { return selected.indexOf(s.id) !== -1; }).map(function (s) { return s.label; });
   }
-  function bannerText(count, selected, switches) {
+  function bannerText(count, selected, switches, showing) {
+    if (showing) return 'Showing ' + count + (count === 1 ? ' item that lists ' : ' items that list ') + labels(selected, switches).join(', ') +
+      (count === 1 ? ', or has incomplete info.' : ', or have incomplete info.') + ' They are marked “Hidden by filter”. Cross-contact is still possible.';
     if (!count) return 'Allergen filter on: ' + labels(selected, switches).join(', ') + '. Nothing here is hidden. Cross-contact is still possible.';
     var one = count === 1;
     return 'Hiding ' + count + (one ? ' item that lists ' : ' items that list ') + labels(selected, switches).join(', ') +
@@ -421,19 +429,24 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function track(name, data) { if (window.va) window.va('event', { name: name, data: data }); }
 
   // ---- Allergen filter (selection saved on this phone only) ----
-  var ALG = { sel: null, showHidden: false, lastCount: null };
+  var ALG = { sel: null, showHiddenScope: null, lastCount: null };
   function switches() { return (S.boot && S.boot.allergenSwitches) || []; }
   function algSel() {
-    if (ALG.sel === null && S.boot) ALG.sel = Allergens.parseSelection(JSON.stringify(Net.cacheGet('allergens')), switches());
+    // Wait for the switch list: parsing against an empty list would drop every saved id for the session.
+    if (ALG.sel === null && switches().length) ALG.sel = Allergens.parseSelection(JSON.stringify(Net.cacheGet('allergens')), switches());
     return ALG.sel || [];
   }
-  function algFilter(items) { return Allergens.filterItems(items, algSel(), switches()); }
-  function algBanner(hidden, withToggle) {
+  function algFilter(items) {
+    (items || []).forEach(function (it) { delete it.filterHidden; });
+    return Allergens.filterItems(items, algSel(), switches());
+  }
+  function algBanner(hidden, withToggle, scope) {
     if (!algSel().length) return '';
-    var text = Allergens.bannerText(hidden, algSel(), switches());
+    var showing = !!(withToggle && scope && ALG.showHiddenScope === scope && hidden);
+    var text = Allergens.bannerText(hidden, algSel(), switches(), showing);
     if (ALG.lastCount !== text) { ALG.lastCount = text; var sr = $('srLive'); if (sr) sr.textContent = text; }
     return '<div class="banner filt"><span>' + esc(text) + '</span><span>' +
-      (withToggle && hidden ? '<button class="lnk" data-showhidden>' + (ALG.showHidden ? 'Hide them again' : 'Show hidden') + '</button> · ' : '') +
+      (withToggle && hidden ? '<button class="lnk" data-showhidden="' + esc(scope) + '">' + (showing ? 'Hide them again' : 'Show hidden') + '</button> · ' : '') +
       '<button class="lnk" data-allergens>Change filter</button></span></div>';
   }
   function algChips(it) {
@@ -535,7 +548,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function toggleAllergen(id) {
     var sel = algSel().slice(), i = sel.indexOf(id);
     if (i === -1) sel.push(id); else sel.splice(i, 1);
-    ALG.sel = sel; ALG.showHidden = false;
+    ALG.sel = sel; ALG.showHiddenScope = null;
     Net.cacheSet('allergens', sel);
     track('Allergens', { count: sel.length });
     var b = document.querySelector('[data-alg="' + id + '"]'); if (b) b.setAttribute('aria-checked', String(sel.indexOf(id) !== -1));
@@ -721,6 +734,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (it.beefStatus === 'beef') tags += '<span class="tag beef">Beef</span>';
     else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
     if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
+    if (it.filterHidden) tags += '<span class="tag unk">Hidden by filter</span>';
     tags += algChips(it);
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + it.rank + '</div>' : '';
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
@@ -753,7 +767,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
       : it.allergens.length ? '<div class="chipset">' + it.allergens.map(function (a) { return '<span class="tag alg">' + esc(a) + '</span>'; }).join('') + '</div>'
       : '<div class="ing-box">None listed by the dining hall</div>';
     return '<div class="sec" style="margin-top:16px">Allergens</div><div class="group">' + list +
-      (it.diet && it.diet.length ? '<div class="kv"><span>Dietary</span><span>' + esc(it.diet.join(' · ')) + '</span></div>' : '') + '</div>' +
+      (it.diet && it.diet.length ? '<div class="kv"><span>Dietary (as listed by the dining hall)</span><span>' + esc(it.diet.join(' · ')) + '</span></div>' : '') + '</div>' +
       '<p class="note">Allergens as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. If you have a food allergy, talk to dining staff or the campus dietitian before eating.</p>';
   }
 
@@ -898,7 +912,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (S.ingr[k] || S.ingrInflight[k]) return;
     S.ingrInflight[k] = true;
     call('apiIngredients', date, unit, meal).then(function (items) {
-      S.ingr[k] = (items && items.i) || {}; S.lbl[k] = (items && items.l) || {}; delete S.ingrInflight[k]; fillIngredients(k);
+      var sh = Net.ingredientsShape(items); S.ingr[k] = sh.i; S.lbl[k] = sh.l; delete S.ingrInflight[k]; fillIngredients(k);
     }, function () { S.ingr[k] = {}; S.lbl[k] = {}; delete S.ingrInflight[k]; fillIngredients(k); });
   }
 
@@ -968,10 +982,12 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (!meal.coverage.scraped) return ctrl + '<div class="empty"><b>Menu not loaded yet</b>The next refresh will pick it up.</div>';
     var scope = scopeKey(f.date, S.unit, f.meal);
     var mf = algFilter(meal.all);
-    var secs = Menu.sections(ALG.showHidden ? meal.all : mf.shown, meal.stations, f.q.trim(), S.menuOpen[scope]);
+    var showAll = ALG.showHiddenScope === scope;
+    if (showAll) mf.hidden.forEach(function (it) { it.filterHidden = true; });
+    var secs = Menu.sections(showAll ? meal.all : mf.shown, meal.stations, f.q.trim(), S.menuOpen[scope]);
     S.menuSecs = secs.map(function (x) { return x.name; });
-    if (!secs.length) return ctrl + algBanner(mf.hidden.length, true) + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : mf.hidden.length && !ALG.showHidden ? '<div class="empty"><b>Everything here is hidden by your allergen filter</b>Tap Show hidden to see the full menu.</div>' : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
-    return ctrl + coverageBanner(meal) + algBanner(mf.hidden.length, true) +
+    if (!secs.length) return ctrl + algBanner(mf.hidden.length, true, scope) + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : mf.hidden.length && !showAll ? '<div class="empty"><b>Everything here is hidden by your allergen filter</b>Tap Show hidden to see the full menu.</div>' : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
+    return ctrl + coverageBanner(meal) + algBanner(mf.hidden.length, true, scope) +
       '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
       secs.map(function (x, i) {
         // Each station is its own section so its sticky header scrolls away with it; otherwise passed headers pile up and jumps back go nowhere.
@@ -1130,7 +1146,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (t.hasAttribute('data-contact')) { openContact(t.dataset.item ? { itemName: t.dataset.name } : {}); return; }
     if (t.hasAttribute('data-notice-ok')) { closeSheet(); return; }
     if (t.dataset.alg) { toggleAllergen(t.dataset.alg); return; }
-    if (t.hasAttribute('data-showhidden')) { ALG.showHidden = !ALG.showHidden; render(); return; }
+    if (t.hasAttribute('data-showhidden')) { ALG.showHiddenScope = ALG.showHiddenScope === t.dataset.showhidden ? null : t.dataset.showhidden; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
     if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }
