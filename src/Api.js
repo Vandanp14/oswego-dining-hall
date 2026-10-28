@@ -1,5 +1,6 @@
 // Web app entry and google.script.run endpoints. Public names are the only client-callable surface;
 // everything else ends in "_". Responses carry menu data only — never properties or ids.
+// The one write is POST action=contact (src/Contact.js), which sends an email and stores nothing.
 
 const ITEM_FIELDS_ = ['itemOid', 'itemName', 'courseName', 'categoryName', 'servingText', 'caloriesKcal', 'proteinG',
   'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG', 'sugarG', 'sodiumMg', 'ingredientsRaw', 'beefStatus', 'beefReason',
@@ -117,10 +118,14 @@ function handleGet_(params, impl) {
   return routeApi_(params.action, args, impl);
 }
 
-function handlePost_(bodyText, impl) {
+// contact: the contact form's mail handler (src/Contact.js), the one write action.
+function handlePost_(bodyText, impl, contact) {
   let req;
   try { req = JSON.parse(bodyText); } catch (err) { return { ok: false, error: 'Bad request' }; }
   if (!req || typeof req !== 'object') return { ok: false, error: 'Bad request' };
+  if (req.action === 'contact' && contact) {
+    try { return contact(req); } catch (err) { return { ok: false, error: 'Could not send' }; }
+  }
   return routeApi_(req.action, req.args || [], impl || API_ACTIONS_);
 }
 
@@ -128,7 +133,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
 
 // ---- Client-callable surface (google.script.run) ----
 
-function doPost(e) { return jsonOut_(handlePost_(e && e.postData ? e.postData.contents : '')); }
+function doPost(e) { return jsonOut_(handlePost_(e && e.postData ? e.postData.contents : '', undefined, r => handleContact_(r, contactDeps_()))); }
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.action) return jsonOut_(handleGet_(e.parameter));
