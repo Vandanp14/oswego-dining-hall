@@ -164,3 +164,9 @@ test('the saved allergen selection is not dropped before the switch list arrives
 test('diet labels are attributed to the dining hall', () => {
   assert.ok(page.includes('Dietary (as listed by the dining hall)'));
 });
+
+test('filter screens explain missing allergen info, Picks renumber, header says Help', () => {
+  for (const s of ['Allergen info hasn’t loaded for this menu yet', 'rankNo', '>Help</button>']) assert.ok(page.includes(s), s);
+  assert.ok(!page.includes('>How this works</button>'));
+  assert.ok(/data-help aria-haspopup="dialog" aria-label="How this tab works"/.test(page));
+});

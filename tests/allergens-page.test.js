@@ -76,12 +76,33 @@ test('saved selection survives bad JSON and unknown ids', () => {
   assert.deepStrictEqual(plain(A.parseSelection('"milk"', S)), []);
 });
 
-test('banner names the selected allergens and the cross-contact warning', () => {
-  assert.strictEqual(A.bannerText(3, ['milk', 'peanuts'], S),
-    'Hiding 3 items that list Milk, Peanuts, or have incomplete info. Cross-contact is still possible.');
-  assert.strictEqual(A.bannerText(1, ['milk'], S),
-    'Hiding 1 item that lists Milk, or has incomplete info. Cross-contact is still possible.');
-  assert.strictEqual(A.bannerText(0, ['milk'], S), 'Allergen filter on: Milk. Nothing here is hidden. Cross-contact is still possible.');
+// Banner: which filter is on, then hidden counts split by reason.
+test('banner splits listed from incomplete and names the filter', () => {
+  assert.strictEqual(A.bannerText({ listed: 210, incomplete: 125 }, ['milk', 'peanuts'], S),
+    'Filter on: Milk, Peanuts. Hiding 210 that list or mention them · 125 with incomplete info. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText({ listed: 1, incomplete: 0 }, ['milk'], S),
+    'Filter on: Milk. Hiding 1 that lists or mentions it. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText({ listed: 0, incomplete: 4 }, ['milk'], S),
+    'Filter on: Milk. Hiding 4 with incomplete info. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText({ listed: 0, incomplete: 0 }, ['milk'], S), 'Filter on: Milk. Nothing here is hidden. Cross-contact is still possible.');
+});
+
+test('banner explains a menu with no allergen info yet', () => {
+  assert.strictEqual(A.bannerText({ listed: 0, incomplete: 9, noData: true }, ['milk'], S),
+    'Filter on: Milk. Allergen info hasn’t loaded for this menu yet, so everything here is hidden. Check back later, or turn the filter off.');
+});
+
+test('filterItems counts listed (icon or ingredients) and incomplete separately', () => {
+  const r = A.filterItems([ok({ allergens: ['Milk'] }), ok({ inferred: ['milk'] }), { ingredientStatus: 'ok' }, ok({ ingredientStatus: 'missing' }), ok()], ['milk'], S);
+  assert.strictEqual(r.listed, 2);
+  assert.strictEqual(r.incomplete, 2);
+  assert.strictEqual(r.shown.length, 1);
+});
+
+test('noData is true only when no item carries allergen info', () => {
+  assert.strictEqual(A.noData([{ ingredientStatus: 'ok' }, { ingredientStatus: 'ok' }]), true);
+  assert.strictEqual(A.noData([{ ingredientStatus: 'ok' }, ok()]), false);
+  assert.strictEqual(A.noData([]), false);
 });
 
 test('chips keep the dining hall names, up to three plus a count', () => {
@@ -91,6 +112,6 @@ test('chips keep the dining hall names, up to three plus a count', () => {
 
 // Review #2: while hidden items are shown, the banner says so.
 test('banner while showing hidden items says they are shown', () => {
-  assert.strictEqual(A.bannerText(3, ['milk'], S, true),
-    'Showing 3 items that list Milk, or have incomplete info. They are marked “Hidden by filter”. Cross-contact is still possible.');
+  assert.strictEqual(A.bannerText({ listed: 3, incomplete: 2 }, ['milk'], S, true),
+    'Filter on: Milk. Showing 5 hidden items, marked “Hidden by filter”. Cross-contact is still possible.');
 });

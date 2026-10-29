@@ -1,4 +1,4 @@
-const VERSION = 'fd4847c84182';
+const VERSION = 'b05ab4c375be';
 // App shell cache. VERSION is a hash of index.html stamped by `npm run sync:gas`, so every page change
 // ships a new worker. A new worker takes over at once: the open page keeps running as loaded, and the next
 // load gets the new shell. Waiting instead left reloaded tabs on the old page until every copy was closed.
