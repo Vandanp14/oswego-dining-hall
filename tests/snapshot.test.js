@@ -188,15 +188,15 @@ test('meal payload carries allergens, diet, inferred switches and full label val
   assert.strictEqual(a.is, undefined, "ingredientStatus 'ok' is the default");
 });
 
-test('day, meal and ingredient caches use the v4 keys', () => {
+test('day, meal and ingredient caches use the v5 keys', () => {
   const gc = loadGas(['Allergen.js', 'Config.js', 'Html.js', 'Hours.js', 'Table.js', 'Rank.js', 'ServiceDay.js', 'ChefLogic.js', 'Gemini.js', 'Chef.js', 'Api.js', 'Snapshot.js', 'Gas.js']);
   const cache = fakeCache();
   gc.CacheService = { getScriptCache: () => cache };
   gc.putDay_({ serviceDate: '2026-10-22', complete: true });
-  assert.ok(Object.keys(cache.m).some(k => k.startsWith('day4|')), Object.keys(cache.m).join());
+  assert.ok(Object.keys(cache.m).some(k => k.startsWith('day5|')), Object.keys(cache.m).join());
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'Snapshot.js'), 'utf8');
   assert.ok(!/'(day|meal|ingr)3\|/.test(src));
-  assert.ok(src.includes("'meal4|'") && src.includes("'ingr4|'"));
+  assert.ok(src.includes("'meal5|'") && src.includes("'ingr5|'"));
 });
 
 // Review #1: a row whose label never loaded (pending or errored) must not read as "ingredients ok" on the phone.
@@ -207,4 +207,12 @@ test('pending or errored rows are sent with ingredientStatus missing', () => {
   const p = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner'))));
   assert.strictEqual(p.all.find(i => i.o === 'A').is, 'missing');
   assert.strictEqual(p.all.find(i => i.o === 'B').is, 'missing');
+});
+
+test('traits stored before Pork was an allergen are re-sorted when served', () => {
+  const s = store();
+  s.save('MenuData', s.load('MenuData').map(r => r.itemOid === 'A' ? Object.assign({}, r, { traitsJson: JSON.stringify({ allergens: ['Soy'], diet: ['Pork', 'Halal'] }) }) : r));
+  const a = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')))).all.find(i => i.o === 'A');
+  assert.deepStrictEqual(a.a, ['Soy', 'Pork']);
+  assert.deepStrictEqual(a.d, ['Halal']);
 });

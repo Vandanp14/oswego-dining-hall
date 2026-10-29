@@ -1250,7 +1250,7 @@ nav .brand,#sideControls{display:none}
   function visibleScope() { return S.tab === 'menu' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
 
   function bootFrom(f) {
-    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, allergenSwitches: f.allergenSwitches || [],
+    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, allergenSwitches: f.allergenSwitches || [], preferenceSwitches: f.preferenceSwitches || [],
       dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt, hours: f.hours || null };
   }
 

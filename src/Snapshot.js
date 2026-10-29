@@ -16,6 +16,8 @@ const PAYLOAD_DEFAULTS_ = { status: 'ok', nutritionStatus: 'ok', beefStatus: 'cl
 function allergenFields_(it) {
   let t = null;
   try { t = it.traitsJson ? JSON.parse(it.traitsJson) : null; } catch (e) { t = null; }
+  // Re-sort with today's switch list, so rows stored before Pork counted as an allergen still read right.
+  if (t) t = splitTraits((t.allergens || []).concat(t.diet || []));
   const inferred = inferredSwitches(it.ingredientsRaw);
   // A row whose label never loaded (pending, errored) has no ingredient status; it must not default to 'ok' on the phone.
   return Object.assign({ ingredientStatus: it.ingredientStatus || 'missing' }, t ? { allergens: t.allergens || [], diet: (t.diet || []).length ? t.diet : null } : {},
@@ -92,13 +94,13 @@ function dayPayloadImpl_(boot, date, cachedMeal, buildMeal, nowMs, minutes) {
   return {
     serviceDate: date, today: boot.serviceDate, generatedAt: nowMs,
     complete: dayComplete_(meals, mealsByHall, boot.mealEnds || {}, boot.rollover, date === boot.serviceDate ? minutes : null),
-    halls: boot.halls, mealEnds: boot.mealEnds, rollover: boot.rollover, keys: boot.keys, allergenSwitches: boot.allergenSwitches || [],
+    halls: boot.halls, mealEnds: boot.mealEnds, rollover: boot.rollover, keys: boot.keys, allergenSwitches: boot.allergenSwitches || [], preferenceSwitches: boot.preferenceSwitches || [],
     dates: boot.dates, mealsByDate: boot.mealsByDate, updatedAt: boot.updatedAt, hours: boot.hours || null, mealsByHall, meals,
   };
 }
 
 // Half-built days stay 5 min here; the worker re-warms the day file as soon as scraping or Chef finishes.
-function putDay_(day) { putJsonCache_('day4|' + day.serviceDate, day, day.complete ? 6 * 3600 : 300); }
+function putDay_(day) { putJsonCache_('day5|' + day.serviceDate, day, day.complete ? 6 * 3600 : 300); }
 
 // Only today, tomorrow and dates the scrape knows get a day file; anything else answers empty without
 // taking the lease or a cache slot, so junk dates can't block the real build.
@@ -123,12 +125,12 @@ function warmCaches_(store) {
   warmScopes_(s, boot.serviceDate).forEach(scope => {
     const [d, u, m] = scope.split('|');
     const meal = apiMealImpl_(s, d, u, m);
-    putJsonCache_('meal4|' + scope, mealPayload_(meal), 6 * 3600);
-    putJsonCache_('ingr4|' + scope, ingredientsPayload_(meal), 6 * 3600);
+    putJsonCache_('meal5|' + scope, mealPayload_(meal), 6 * 3600);
+    putJsonCache_('ingr5|' + scope, ingredientsPayload_(meal), 6 * 3600);
   });
   const built = {};
   [boot.serviceDate, addDaysISO(boot.serviceDate, 1)].forEach(date => {
-    putDay_(dayPayloadImpl_(boot, date, scope => built[scope] || getJsonCache_('meal4|' + scope), scope => {
+    putDay_(dayPayloadImpl_(boot, date, scope => built[scope] || getJsonCache_('meal5|' + scope), scope => {
       const [d, u, m] = scope.split('|');
       return (built[scope] = mealPayload_(apiMealImpl_(s, d, u, m)));
     }, now.ms, now.minutes));
@@ -141,7 +143,7 @@ function warmCaches_(store) {
 function cachedBoot_() {
   const now = nyNow_();
   let boot = getJsonCache_('boot');
-  if (!boot || !boot.keys || !boot.allergenSwitches || !boot.hours || boot.keys.nutritionScore !== PAYLOAD_KEYS_.nutritionScore || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
+  if (!boot || !boot.keys || !boot.preferenceSwitches || !boot.hours || boot.keys.nutritionScore !== PAYLOAD_KEYS_.nutritionScore || boot.serviceDate !== serviceDate(now.iso, now.minutes)) {
     boot = apiBootstrapImpl_(openStore_(), now);
     putJsonCache_('boot', boot, 6 * 3600);
   }
@@ -150,7 +152,7 @@ function cachedBoot_() {
 }
 
 function fastMeal_(menuDate, unitOid, mealName) {
-  const key = 'meal4|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'meal5|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const payload = mealPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
@@ -159,7 +161,7 @@ function fastMeal_(menuDate, unitOid, mealName) {
 }
 
 function fastIngredients_(menuDate, unitOid, mealName) {
-  const key = 'ingr4|' + [menuDate, unitOid, mealName].join('|');
+  const key = 'ingr5|' + [menuDate, unitOid, mealName].join('|');
   const hit = getJsonCache_(key);
   if (hit) return hit;
   const out = ingredientsPayload_(apiMealImpl_(openStore_(), menuDate, unitOid, mealName));
@@ -170,7 +172,7 @@ function fastIngredients_(menuDate, unitOid, mealName) {
 // One day file from the warm cache. On misses only one caller builds (one shared MenuData read);
 // the rest get what is warm, marked incomplete, so a cold cache at dinner rush never piles up.
 function fastDay_(menuDate) {
-  const hit = getJsonCache_('day4|' + menuDate);
+  const hit = getJsonCache_('day5|' + menuDate);
   if (hit) return hit;
   const now = nyNow_();
   const boot = cachedBoot_();
@@ -185,13 +187,13 @@ function fastDay_(menuDate) {
     const meal = apiMealImpl_(memo, d, u, m);
     const p = mealPayload_(meal);
     if (p.coverage.complete) {
-      putJsonCache_('meal4|' + scope, p, 6 * 3600);
-      putJsonCache_('ingr4|' + scope, ingredientsPayload_(meal), 6 * 3600);
+      putJsonCache_('meal5|' + scope, p, 6 * 3600);
+      putJsonCache_('ingr5|' + scope, ingredientsPayload_(meal), 6 * 3600);
     }
     return p;
   };
   try {
-    const day = dayPayloadImpl_(boot, menuDate, scope => getJsonCache_('meal4|' + scope), lead ? build : null, now.ms, now.minutes);
+    const day = dayPayloadImpl_(boot, menuDate, scope => getJsonCache_('meal5|' + scope), lead ? build : null, now.ms, now.minutes);
     // A non-building caller's partial copy must not overwrite the builder's fuller one.
     if (lead || day.complete) putDay_(day);
     return day;
