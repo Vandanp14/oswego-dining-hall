@@ -180,6 +180,33 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
 .note{font-size:13px;color:var(--muted);margin:8px 16px 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:rgba(30,30,32,.92);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:500;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+nav .brand,#sideControls{display:none}
+/* Wide screens (layout A): the tab bar becomes a left sidebar holding the hall, meal, hours and Allergens controls.
+   Everything is capped at 1600 px; --gut is the empty space on each side beyond that. */
+@media (min-width:700px){
+  :root{--side:220px;--gut:max(0px,calc((100vw - 1600px) / 2));--stick:calc(env(safe-area-inset-top) + 8px)}
+  body{padding-left:calc(var(--side) + var(--gut))}
+  header,main{max-width:1180px;padding-left:28px;padding-right:28px}
+  nav{top:0;bottom:0;right:auto;left:var(--gut);width:var(--side);flex-direction:column;align-items:stretch;gap:2px;
+    padding:calc(env(safe-area-inset-top) + 18px) 12px 18px;border-top:0;border-right:.5px solid var(--hair);overflow-y:auto}
+  nav .brand{display:block;font:700 17px/1.2 var(--display);letter-spacing:-.01em;padding:2px 10px 14px;color:var(--text)}
+  nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:44px;padding:0 10px;border-radius:10px;font-size:15px;letter-spacing:0;color:var(--text2)}
+  nav button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+  nav svg{width:22px;height:22px}
+  #sideControls{display:flex;flex-direction:column;margin-top:14px;padding:14px 4px 0;border-top:.5px solid var(--hair)}
+  #sideControls #hallBar::before,#sideControls #mealBar::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:0 6px 6px}
+  #sideControls .seg.halls{flex-direction:column;gap:2px;padding:3px}
+  #sideControls .seg.halls button{flex-direction:row;justify-content:space-between;padding:6px 10px}
+  #sideControls .chips{flex-wrap:wrap;margin-top:16px;overflow:visible}
+  #sideControls #mealBar::before{flex-basis:100%;margin-bottom:0}
+  #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
+  #sideControls .hrs{margin:0;padding:0 6px}
+  .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
+  .toast{left:calc(50% + var(--side) / 2);bottom:24px}
+  .stations{margin:0 -28px 4px;padding:8px 28px}
+  .sth{margin:0 -28px;padding:10px 32px 6px}
+}
+@media (min-width:1100px){:root{--side:240px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
@@ -190,9 +217,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <div class="kicker-row"><div class="kicker num" id="dateLine">Loading…</div><button class="help-btn" data-help aria-haspopup="dialog" aria-label="How this tab works">Help</button></div>
   <h1 id="title">Protein Picks</h1>
   <p class="lede num" id="subLine" hidden></p>
-  <div id="hallBar"></div>
-  <div class="chips" id="mealBar"></div>
+  <div id="controls">
+  <div id="hallBar" data-label="Hall"></div>
+  <div class="chips" id="mealBar" data-label="Meal"></div>
   <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button></div>
+  </div>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -203,9 +232,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle"></div>
 </div>
 <nav id="tabs">
+  <div class="brand" aria-hidden="true">Oswego Dining</div>
   <button data-tab="menu" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
   <button data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
+  <div id="sideControls"></div>
 </nav>
 <script>window.__BOOT = null;</script>
 <script id="analytics">
@@ -323,6 +354,14 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
   w.Net = { ingredientsShape: ingredientsShape, READ_URL: READ_URL, isToday: isToday, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
+})(window);
+</script>
+<script id="layout">
+// Screen-size helpers (pure): which layout a width gets. Phone below 700 px is the original app.
+(function (w) {
+  'use strict';
+  function mode(width) { return width < 700 ? 'phone' : width < 1100 ? 'tablet' : 'desktop'; }
+  w.Layout = { mode: mode };
 })(window);
 </script>
 <script id="allergens">
@@ -1180,6 +1219,18 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') { S.allFilter.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
+  // The hall, meal, hours and Allergens controls are one node: in the header on phones, in the sidebar on wide screens.
+  function placeControls(mode) {
+    var c = $('controls'), side = $('sideControls');
+    if (mode === 'phone') { if (c.parentNode !== document.querySelector('header')) document.querySelector('header').appendChild(c); }
+    else if (c.parentNode !== side) side.appendChild(c);
+  }
+  function applyLayout() { S.layout = Layout.mode(window.innerWidth); placeControls(S.layout); }
+  if (window.matchMedia) ['(min-width:700px)', '(min-width:1100px)'].forEach(function (q) {
+    var m = matchMedia(q); if (m.addEventListener) m.addEventListener('change', applyLayout); else if (m.addListener) m.addListener(applyLayout);
+  });
+  applyLayout();
+
   function start() {
     S.started = true;
     pollStatus();

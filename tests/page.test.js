@@ -170,3 +170,7 @@ test('filter screens explain missing allergen info, Picks renumber, header says 
   assert.ok(!page.includes('>How this works</button>'));
   assert.ok(/data-help aria-haspopup="dialog" aria-label="How this tab works"/.test(page));
 });
+
+test('wide screens get a sidebar holding the existing controls', () => {
+  for (const s of ['id="controls"', 'id="sideControls"', '@media (min-width:700px)', '@media (min-width:1100px)', '<div class="brand"', 'function placeControls(']) assert.ok(page.includes(s), s);
+});
