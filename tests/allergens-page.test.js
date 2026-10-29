@@ -115,3 +115,34 @@ test('banner while showing hidden items says they are shown', () => {
   assert.strictEqual(A.bannerText({ listed: 3, incomplete: 2 }, ['milk'], S, true),
     'Filter on: Milk. Showing 5 hidden items, marked “Hidden by filter”. Cross-contact is still possible.');
 });
+
+// Preferences: show only items the dining hall marks with every selected preference.
+const P = [{ id: 'vegan', label: 'Vegan', nn: ['Vegan'] }, { id: 'halal', label: 'Halal', nn: ['Halal'] }];
+
+test('a preference hides items not marked with it', () => {
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegan'] }), ['vegan'], S, P), null);
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegetarian'] }), ['vegan'], S, P), 'pref');
+  assert.strictEqual(A.hideReason(ok({}), ['vegan'], S, P), 'pref');
+  assert.strictEqual(A.hideReason({ ingredientStatus: 'ok' }, ['vegan'], S, P), 'incomplete');
+});
+
+test('several preferences must all be marked; allergens still apply', () => {
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegan', 'Halal'] }), ['vegan', 'halal'], S, P), null);
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegan'] }), ['vegan', 'halal'], S, P), 'pref');
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegan'], allergens: ['Milk'] }), ['vegan', 'milk'], S, P), 'listed');
+});
+
+test('a preference alone does not require an ingredient list', () => {
+  assert.strictEqual(A.hideReason(ok({ diet: ['Vegan'], ingredientStatus: 'missing' }), ['vegan'], S, P), null);
+});
+
+test('filterItems counts preference misses; banner names them', () => {
+  const r = A.filterItems([ok({ diet: ['Vegan'] }), ok({}), ok({ allergens: ['Milk'], diet: ['Vegan'] })], ['vegan', 'milk'], S, P);
+  assert.strictEqual(r.pref, 1); assert.strictEqual(r.listed, 1); assert.strictEqual(r.shown.length, 1);
+  assert.strictEqual(A.bannerText({ listed: 1, incomplete: 0, pref: 1 }, ['milk', 'vegan'], S, false, P),
+    'Filter on: Milk, Vegan. Hiding 1 that lists or mentions Milk · 1 not marked Vegan. Cross-contact is still possible.');
+});
+
+test('saved selection keeps preference ids', () => {
+  assert.deepStrictEqual(plain(A.parseSelection('["vegan","milk","nope"]', S, P)), ['vegan', 'milk']);
+});
