@@ -135,11 +135,11 @@ ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);
 @keyframes sh{to{background-position:-200% 0}}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
   border-top:.5px solid var(--hair);padding:6px 4px calc(4px + env(safe-area-inset-bottom))}
-nav button{flex:1;min-height:48px;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:500;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav > button{flex:1;min-height:48px;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:500;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav svg{width:26px;height:26px}
 nav .f{display:none}
-nav button.on{color:var(--accent)}
-nav button.on .o{display:none}nav button.on .f{display:block}
+nav > button.on{color:var(--accent)}
+nav > button.on .o{display:none}nav > button.on .f{display:block}
 .plate{min-height:76px;padding:12px 12px 12px 16px}
 .plate .pk{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent-strong)}
 .plate .pt{font-size:17px;font-weight:600;line-height:1.25;margin:2px 0}
@@ -158,6 +158,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .day-seg{margin-bottom:10px}
 .stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
 .stations .chip{min-height:44px;border-radius:22px}
+.nm,.sth{overflow-wrap:anywhere}
 .sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
 .stsec{scroll-margin-top:calc(var(--stick) + 60px)}
 .more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
@@ -188,8 +189,8 @@ nav .brand,#sideControls{display:none}
   nav{top:0;bottom:0;right:auto;left:var(--gut);width:var(--side);flex-direction:column;align-items:stretch;gap:2px;
     padding:calc(env(safe-area-inset-top) + 18px) 12px 18px;border-top:0;border-right:.5px solid var(--hair);overflow-y:auto}
   nav .brand{display:block;font:700 17px/1.2 var(--display);letter-spacing:-.01em;padding:2px 10px 14px;color:var(--text)}
-  nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:44px;padding:0 10px;border-radius:10px;font-size:15px;letter-spacing:0;color:var(--text2)}
-  nav button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+  nav > button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:44px;padding:0 10px;border-radius:10px;font-size:15px;letter-spacing:0;color:var(--text2)}
+  nav > button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
   nav svg{width:22px;height:22px}
   #sideControls{display:flex;flex-direction:column;margin-top:14px;padding:14px 4px 0;border-top:.5px solid var(--hair)}
   #sideControls #hallBar::before,#sideControls #mealBar::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:0 6px 6px}
@@ -213,15 +214,19 @@ nav .brand,#sideControls{display:none}
   main .group.skel .sk{background:var(--card);border-radius:var(--r)}
   .row.sel .item{box-shadow:inset 0 0 0 2px var(--accent)}
   .day-seg{max-width:360px}
+  /* The sidebar keeps the context, so the compact title bar would only cover the sticky station chips. */
+  .mini{display:none}
+  main .group .item:focus-visible{outline-offset:-2px;border-radius:var(--r)}
+  main .group.skel .sk+.sk{border-top:0}
 }
-@media (min-width:700px) and (max-width:1099px){
+@media (min-width:700px) and (max-width:1099.98px){
   .sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(560px,calc(100vw - 48px));max-width:none;max-height:85vh;margin:0;border-radius:14px;padding-bottom:0;
     box-shadow:0 12px 40px rgba(0,0,0,.18);transform:translate(-50%,-46%);opacity:0;transition:transform .3s var(--ease),opacity .2s ease}
   .sheet.open{transform:translate(-50%,-50%);opacity:1}
   .grip{cursor:default}.grabber{visibility:hidden;height:8px}
 }
 @media (min-width:1100px){
-  :root{--side:240px;--panel:400px}
+  :root{--side:240px;--panel:clamp(340px,30vw,400px)}
   body{padding-right:calc(var(--panel) + var(--gut))}
   .mini{right:calc(var(--panel) + var(--gut))}
   .toast{left:calc(var(--side) + var(--gut) + (100vw - var(--side) - var(--panel) - 2 * var(--gut)) / 2)}
@@ -926,7 +931,7 @@ nav .brand,#sideControls{display:none}
     var el = $('sheet');
     if (S.sheetMode === 'panel') {
       // Docked panel on desktop: no scrim, scroll lock, focus trap or history entry; the list stays usable.
-      if (el.classList.contains('empty')) sheet.from = document.activeElement;
+      if (!el.contains(document.activeElement)) sheet.from = document.activeElement;
       $('sheetTitle').textContent = title; $('sheetSub').textContent = sub;
       $('sheetBody').innerHTML = bodyHtml; $('sheetBody').scrollTop = 0;
       el.classList.remove('empty'); el.focus();
@@ -951,8 +956,9 @@ nav .brand,#sideControls{display:none}
     var el = $('sheet');
     if (S.sheetMode === 'panel') {
       if (el.classList.contains('empty')) return;
+      var back = sheet.from && document.body.contains(sheet.from) ? sheet.from : selButton(S.selKey);
       panelEmpty();
-      if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
+      if (back) back.focus();
       return;
     }
     if (el.hidden) return;
@@ -962,6 +968,12 @@ nav .brand,#sideControls{display:none}
     if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
   }
 
+  // The card button for a "scope|oid" selection, after a re-render replaced the original opener.
+  function selButton(key) {
+    if (!key) return null;
+    var i = key.lastIndexOf('|'), scope = key.slice(0, i), oid = key.slice(i + 1);
+    return Array.prototype.filter.call(document.querySelectorAll('button.item'), function (b) { return b.dataset.scope === scope && b.dataset.oid === oid; })[0] || null;
+  }
   function panelEmpty() {
     var el = $('sheet');
     el.classList.add('empty');
@@ -974,6 +986,9 @@ nav .brand,#sideControls{display:none}
   function setSheetMode(mode) {
     var el = $('sheet');
     if (S.sheetMode === mode) return;
+    // A sheet open while the window crosses a breakpoint is re-shown in the new mode, not thrown away.
+    var wasOpen = S.sheetMode === 'panel' ? !el.classList.contains('empty') : (!el.hidden && el.classList.contains('open'));
+    var keep = wasOpen ? { title: $('sheetTitle').textContent, sub: $('sheetSub').textContent, body: $('sheetBody').innerHTML, sel: S.selKey } : null;
     S.sheetMode = mode;
     $('scrim').classList.remove('open'); $('scrim').hidden = true;
     document.documentElement.classList.remove('locked');
@@ -981,12 +996,20 @@ nav .brand,#sideControls{display:none}
     if (history.state && history.state.sheet) history.replaceState(null, '');
     if (mode === 'panel') {
       el.setAttribute('role', 'region'); el.removeAttribute('aria-modal');
+      $('sheetBody').removeAttribute('role'); $('sheetBody').removeAttribute('aria-labelledby');
       el.hidden = false; el.classList.add('open'); panelEmpty();
     } else {
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      $('sheetBody').setAttribute('role', 'region'); $('sheetBody').setAttribute('aria-labelledby', 'sheetTitle');
       el.hidden = true; el.classList.remove('open', 'empty');
       S.selKey = null;
       Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+    }
+    if (keep) {
+      var from = sheet.from;
+      showSheet(keep.title, keep.sub, keep.body);
+      sheet.from = from && !el.contains(from) ? from : selButton(keep.sel);
+      if (mode === 'panel' && keep.sel) { S.selKey = keep.sel; var b = selButton(keep.sel); if (b) b.parentNode.classList.add('sel'); }
     }
   }
   function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
@@ -1264,7 +1287,7 @@ nav .brand,#sideControls{display:none}
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.tab) { S.tab = t.dataset.tab; track('Tab', { tab: S.tab });document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; track('Tab', { tab: S.tab });document.querySelectorAll('#tabs > button[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
     if (t.dataset.unit) {
       var hall = S.boot.halls.filter(function (h) { return h.unitOid === t.dataset.unit; })[0];
       track('Hall', { hall: hall ? hall.hallName : t.dataset.unit });
@@ -1307,7 +1330,17 @@ nav .brand,#sideControls{display:none}
     if (mode === 'phone') { if (c.parentNode !== document.querySelector('header')) document.querySelector('header').appendChild(c); }
     else if (c.parentNode !== side) side.appendChild(c);
   }
-  function applyLayout() { S.layout = Layout.mode(window.innerWidth); placeControls(S.layout); setSheetMode(Layout.sheetMode(S.layout)); }
+  function applyLayout() {
+    // Same media queries as the CSS, so zoomed fractional widths never split JS and CSS.
+    var wide = !!(window.matchMedia && matchMedia('(min-width:700px)').matches), desk = !!(window.matchMedia && matchMedia('(min-width:1100px)').matches);
+    S.layout = desk ? 'desktop' : wide ? 'tablet' : 'phone';
+    placeControls(S.layout);
+    // Keyboard order follows the screen: sidebar first on wide screens, tab bar last on phones.
+    var nav = $('tabs');
+    if (S.layout === 'phone') { if (nav.previousElementSibling !== $('sheet')) $('sheet').parentNode.insertBefore(nav, $('sheet').nextSibling); }
+    else if (nav.nextElementSibling !== document.querySelector('header')) document.body.insertBefore(nav, document.querySelector('header'));
+    setSheetMode(Layout.sheetMode(S.layout));
+  }
   if (window.matchMedia) ['(min-width:700px)', '(min-width:1100px)'].forEach(function (q) {
     var m = matchMedia(q); if (m.addEventListener) m.addEventListener('change', applyLayout); else if (m.addListener) m.addListener(applyLayout);
   });

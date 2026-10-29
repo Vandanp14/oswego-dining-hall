@@ -192,3 +192,45 @@ test('the docked panel drops aria-modal (not allowed on role=region)', () => {
   const panel = mode.slice(mode.indexOf("if (mode === 'panel')"), mode.indexOf('} else {'));
   assert.ok(panel.includes("removeAttribute('aria-modal')") && !panel.includes("setAttribute('aria-modal'"));
 });
+
+// Final review of the responsive layout.
+test('review: crossing a breakpoint keeps an open sheet and its focus', () => {
+  const mode = page.slice(page.indexOf('function setSheetMode('), page.indexOf('function closeSheet('));
+  assert.ok(mode.includes('wasOpen') && mode.includes('showSheet(keep.title'), 'open content is re-shown in the new mode');
+});
+
+test('review: no frosted mini bar over the sticky chips on wide screens', () => {
+  const wide = page.slice(page.indexOf('@media (min-width:700px){'));
+  assert.ok(/\.mini\{display:none\}/.test(wide));
+});
+
+test('review: card focus rings are not clipped', () => {
+  assert.ok(page.includes('main .group .item:focus-visible{outline-offset:-2px'));
+});
+
+test('review: sidebar comes first in tab order on wide screens', () => {
+  assert.ok(page.includes("document.body.insertBefore(nav, document.querySelector('header'))"));
+});
+
+test('review: panel focus returns to the latest opener or its selected card', () => {
+  const show = page.slice(page.indexOf('function showSheet('), page.indexOf('function hideSheet('));
+  assert.ok(show.includes('if (!el.contains(document.activeElement)) sheet.from = document.activeElement;'));
+  const hide = page.slice(page.indexOf('function hideSheet('), page.indexOf('function panelEmpty('));
+  assert.ok(hide.includes('selButton('));
+});
+
+test('review: layout mode comes from the same media queries as the CSS', () => {
+  assert.ok(page.includes('(min-width:700px) and (max-width:1099.98px)'));
+  const apply = page.slice(page.indexOf('function applyLayout('), page.indexOf('function start('));
+  assert.ok(apply.includes("matchMedia('(min-width:1100px)').matches"));
+});
+
+test('review: sidebar controls are not styled as tabs; tab toggling only touches tabs', () => {
+  assert.ok(page.includes('nav > button{') && page.includes("querySelectorAll('#tabs > button[data-tab]')"));
+  assert.ok(!/\n  nav button\.on\{/.test(page));
+});
+
+test('review: the docked panel has one landmark', () => {
+  const mode = page.slice(page.indexOf('function setSheetMode('), page.indexOf('function closeSheet('));
+  assert.ok(mode.includes("$('sheetBody').removeAttribute('role')"));
+});
