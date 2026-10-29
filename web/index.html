@@ -137,11 +137,11 @@ ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);
 @keyframes sh{to{background-position:-200% 0}}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
   border-top:.5px solid var(--hair);padding:6px 4px calc(4px + env(safe-area-inset-bottom))}
-nav button{flex:1;min-height:48px;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:500;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav > button{flex:1;min-height:48px;border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:500;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav svg{width:26px;height:26px}
 nav .f{display:none}
-nav button.on{color:var(--accent)}
-nav button.on .o{display:none}nav button.on .f{display:block}
+nav > button.on{color:var(--accent)}
+nav > button.on .o{display:none}nav > button.on .f{display:block}
 .plate{min-height:76px;padding:12px 12px 12px 16px}
 .plate .pk{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent-strong)}
 .plate .pt{font-size:17px;font-weight:600;line-height:1.25;margin:2px 0}
@@ -160,6 +160,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .day-seg{margin-bottom:10px}
 .stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
 .stations .chip{min-height:44px;border-radius:22px}
+.nm,.sth{overflow-wrap:anywhere}
 .sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
 .stsec{scroll-margin-top:calc(var(--stick) + 60px)}
 .more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
@@ -180,6 +181,65 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
 .note{font-size:13px;color:var(--muted);margin:8px 16px 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:rgba(30,30,32,.92);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:500;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+nav .brand,#sideControls{display:none}
+/* Wide screens (layout A): the tab bar becomes a left sidebar holding the hall, meal, hours and Allergens controls.
+   Everything is capped at 1600 px; --gut is the empty space on each side beyond that. */
+@media (min-width:700px){
+  :root{--side:220px;--gut:max(0px,calc((100vw - 1600px) / 2));--stick:calc(env(safe-area-inset-top) + 8px)}
+  body{padding-left:calc(var(--side) + var(--gut))}
+  header,main{max-width:1180px;padding-left:28px;padding-right:28px}
+  nav{top:0;bottom:0;right:auto;left:var(--gut);width:var(--side);flex-direction:column;align-items:stretch;gap:2px;
+    padding:calc(env(safe-area-inset-top) + 18px) 12px 18px;border-top:0;border-right:.5px solid var(--hair);overflow-y:auto}
+  nav .brand{display:block;font:700 17px/1.2 var(--display);letter-spacing:-.01em;padding:2px 10px 14px;color:var(--text)}
+  nav > button{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:44px;padding:0 10px;border-radius:10px;font-size:15px;letter-spacing:0;color:var(--text2)}
+  nav > button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+  nav svg{width:22px;height:22px}
+  #sideControls{display:flex;flex-direction:column;margin-top:14px;padding:14px 4px 0;border-top:.5px solid var(--hair)}
+  #sideControls #hallBar::before,#sideControls #mealBar::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:0 6px 6px}
+  #sideControls .seg.halls{flex-direction:column;gap:2px;padding:3px}
+  #sideControls .seg.halls button{flex-direction:row;justify-content:space-between;padding:6px 10px}
+  #sideControls .chips{flex-wrap:wrap;margin-top:16px;overflow:visible}
+  #sideControls #mealBar::before{flex-basis:100%;margin-bottom:0}
+  #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
+  #sideControls .hrs{margin:0;padding:0 6px}
+  .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
+  .toast{left:calc(50% + var(--side) / 2);bottom:24px}
+  .stations{margin:0 -28px 4px;padding:8px 28px}
+  .sth{margin:0 -28px;padding:10px 32px 6px}
+  /* Item lists become card grids; sheets keep their inset lists. */
+  main .group{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;background:none;border-radius:0;overflow:visible}
+  main .group .row{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.05)}
+  main .group .row+.row::before{display:none}
+  main .group .item{height:100%;align-items:flex-start}
+  main .group .item:hover{background:#FAFAFC}
+  main .group .more{grid-column:1/-1;border-radius:var(--r)}
+  main .group.skel .sk{background:var(--card);border-radius:var(--r)}
+  .row.sel .item{box-shadow:inset 0 0 0 2px var(--accent)}
+  .day-seg{max-width:360px}
+  /* The sidebar keeps the context, so the compact title bar would only cover the sticky station chips. */
+  .mini{display:none}
+  main .group .item:focus-visible{outline-offset:-2px;border-radius:var(--r)}
+  main .group.skel .sk+.sk{border-top:0}
+}
+@media (min-width:700px) and (max-width:1099.98px){
+  .sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(560px,calc(100vw - 48px));max-width:none;max-height:85vh;margin:0;border-radius:14px;padding-bottom:0;
+    box-shadow:0 12px 40px rgba(0,0,0,.18);transform:translate(-50%,-46%);opacity:0;transition:transform .3s var(--ease),opacity .2s ease}
+  .sheet.open{transform:translate(-50%,-50%);opacity:1}
+  .grip{cursor:default}.grabber{visibility:hidden;height:8px}
+}
+@media (min-width:1100px){
+  :root{--side:240px;--panel:clamp(340px,30vw,400px)}
+  body{padding-right:calc(var(--panel) + var(--gut))}
+  .mini{right:calc(var(--panel) + var(--gut))}
+  .toast{left:calc(var(--side) + var(--gut) + (100vw - var(--side) - var(--panel) - 2 * var(--gut)) / 2)}
+  .sheet{top:0;bottom:0;left:auto;right:var(--gut);width:var(--panel);max-width:none;max-height:none;margin:0;border-radius:0;padding-bottom:0;z-index:5;
+    box-shadow:none;border-left:.5px solid var(--hair);transform:none!important;opacity:1!important;transition:none}
+  .sheet .grabber{display:none}
+  .sheet .sheet-head{padding-top:calc(env(safe-area-inset-top) + 18px)}
+  .sheet.empty .done{display:none}
+  .scrim{display:none!important}
+  .panel-empty{margin-top:30vh;text-align:center;color:var(--muted);font-size:15px;line-height:1.5;padding:0 24px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
@@ -190,9 +250,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <div class="kicker-row"><div class="kicker num" id="dateLine">Loading…</div><button class="help-btn" data-help aria-haspopup="dialog" aria-label="How this tab works">Help</button></div>
   <h1 id="title">Protein Picks</h1>
   <p class="lede num" id="subLine" hidden></p>
-  <div id="hallBar"></div>
-  <div class="chips" id="mealBar"></div>
+  <div id="controls">
+  <div id="hallBar" data-label="Hall"></div>
+  <div class="chips" id="mealBar" data-label="Meal"></div>
   <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button></div>
+  </div>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -203,9 +265,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   <div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle"></div>
 </div>
 <nav id="tabs">
+  <div class="brand" aria-hidden="true">Oswego Dining</div>
   <button data-tab="menu" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
   <button data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
+  <div id="sideControls"></div>
 </nav>
 <script>window.__BOOT = null;</script>
 <script id="analytics">
@@ -323,6 +387,16 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   }
   w.Net = { ingredientsShape: ingredientsShape, READ_URL: READ_URL, isToday: isToday, call: call, cacheGet: cacheGet, cacheSet: cacheSet, serviceDateNY: serviceDateNY, lastHall: lastHall, rememberHall: rememberHall,
     savedDay: savedDay, saveDay: saveDay, dayState: dayState };
+})(window);
+</script>
+<script id="layout">
+// Screen-size helpers (pure): which layout a width gets. Phone below 700 px is the original app.
+(function (w) {
+  'use strict';
+  function mode(width) { return width < 700 ? 'phone' : width < 1100 ? 'tablet' : 'desktop'; }
+  // Desktop docks sheets as a right-side detail panel; phone and tablet open them over the page.
+  function sheetMode(m) { return m === 'desktop' ? 'panel' : 'modal'; }
+  w.Layout = { mode: mode, sheetMode: sheetMode };
 })(window);
 </script>
 <script id="allergens">
@@ -760,7 +834,8 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + (opts.rankNo || it.rank) + '</div>' : '';
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
     S.shown[scope + '|' + it.itemOid] = it;
-    return '<div class="row"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
+    var sel = S.sheetMode === 'panel' && S.selKey === scope + '|' + it.itemOid ? ' sel' : '';
+    return '<div class="row' + sel + '"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
       (opts && (opts.ranked || opts.noStation) ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
       (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
   }
@@ -823,6 +898,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   function setSheetY(y) { sheet.y = y; $('sheet').style.transform = y ? 'translateY(' + y + 'px)' : ''; }
 
   function openSheet(it, scope) {
+    if (S.sheetMode === 'panel') {
+      Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+      S.selKey = scope + '|' + it.itemOid;
+      Array.prototype.forEach.call(document.querySelectorAll('button.item'), function (b) {
+        if (b.dataset.scope === scope && b.dataset.oid === String(it.itemOid)) b.parentNode.classList.add('sel');
+      });
+    }
     showSheet(it.itemName, [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · '), sheetContent(it, scope));
     // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
     var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
@@ -849,6 +931,14 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function showSheet(title, sub, bodyHtml) {
     var el = $('sheet');
+    if (S.sheetMode === 'panel') {
+      // Docked panel on desktop: no scrim, scroll lock, focus trap or history entry; the list stays usable.
+      if (!el.contains(document.activeElement)) sheet.from = document.activeElement;
+      $('sheetTitle').textContent = title; $('sheetSub').textContent = sub;
+      $('sheetBody').innerHTML = bodyHtml; $('sheetBody').scrollTop = 0;
+      el.classList.remove('empty'); el.focus();
+      return;
+    }
     // A sheet opened from inside another keeps the first opener, so closing returns focus to the page.
     if ($('sheet').hidden) sheet.from = document.activeElement;
     $('sheetTitle').textContent = title;
@@ -866,6 +956,13 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 
   function hideSheet() {
     var el = $('sheet');
+    if (S.sheetMode === 'panel') {
+      if (el.classList.contains('empty')) return;
+      var back = sheet.from && document.body.contains(sheet.from) ? sheet.from : selButton(S.selKey);
+      panelEmpty();
+      if (back) back.focus();
+      return;
+    }
     if (el.hidden) return;
     el.classList.remove('open', 'drag'); $('scrim').classList.remove('open'); setSheetY(0);
     document.documentElement.classList.remove('locked');
@@ -873,11 +970,56 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
     if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
   }
 
+  // The card button for a "scope|oid" selection, after a re-render replaced the original opener.
+  function selButton(key) {
+    if (!key) return null;
+    var i = key.lastIndexOf('|'), scope = key.slice(0, i), oid = key.slice(i + 1);
+    return Array.prototype.filter.call(document.querySelectorAll('button.item'), function (b) { return b.dataset.scope === scope && b.dataset.oid === oid; })[0] || null;
+  }
+  function panelEmpty() {
+    var el = $('sheet');
+    el.classList.add('empty');
+    $('sheetTitle').textContent = 'Details'; $('sheetSub').textContent = '';
+    $('sheetBody').innerHTML = '<p class="panel-empty">Select an item to see its nutrition label, allergens and ingredients.</p>';
+    S.selKey = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+  }
+  // Switching between the docked panel and the pop-up resets any half-open modal state.
+  function setSheetMode(mode) {
+    var el = $('sheet');
+    if (S.sheetMode === mode) return;
+    // A sheet open while the window crosses a breakpoint is re-shown in the new mode, not thrown away.
+    var wasOpen = S.sheetMode === 'panel' ? !el.classList.contains('empty') : (!el.hidden && el.classList.contains('open'));
+    var keep = wasOpen ? { title: $('sheetTitle').textContent, sub: $('sheetSub').textContent, body: $('sheetBody').innerHTML, sel: S.selKey } : null;
+    S.sheetMode = mode;
+    $('scrim').classList.remove('open'); $('scrim').hidden = true;
+    document.documentElement.classList.remove('locked');
+    el.classList.remove('drag'); setSheetY(0);
+    if (history.state && history.state.sheet) history.replaceState(null, '');
+    if (mode === 'panel') {
+      el.setAttribute('role', 'region'); el.removeAttribute('aria-modal');
+      $('sheetBody').removeAttribute('role'); $('sheetBody').removeAttribute('aria-labelledby');
+      el.hidden = false; el.classList.add('open'); panelEmpty();
+    } else {
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      $('sheetBody').setAttribute('role', 'region'); $('sheetBody').setAttribute('aria-labelledby', 'sheetTitle');
+      el.hidden = true; el.classList.remove('open', 'empty');
+      S.selKey = null;
+      Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+    }
+    if (keep) {
+      var from = sheet.from;
+      showSheet(keep.title, keep.sub, keep.body);
+      sheet.from = from && !el.contains(from) ? from : selButton(keep.sel);
+      if (mode === 'panel' && keep.sel) { S.selKey = keep.sel; var b = selButton(keep.sel); if (b) b.parentNode.classList.add('sel'); }
+    }
+  }
   function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
   window.addEventListener('popstate', hideSheet);
 
   // Drag the grabber or header down to dismiss; the sheet tracks the finger 1:1 and honours a quick flick.
   $('grip').addEventListener('pointerdown', function (e) {
+    if (S.layout !== 'phone') return;
     if (e.target.closest('button')) return;
     $('grip').setPointerCapture(e.pointerId);
     sheet.drag = { y0: e.clientY, t: e.timeStamp, last: e.clientY, lt: e.timeStamp, v: 0 };
@@ -899,6 +1041,10 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   $('grip').addEventListener('pointercancel', endDrag);
   $('scrim').addEventListener('click', closeSheet);
   document.addEventListener('keydown', function (e) {
+    if (S.sheetMode === 'panel') {
+      if (e.key === 'Escape' && !$('sheet').classList.contains('empty') && $('sheet').contains(document.activeElement)) { e.preventDefault(); hideSheet(); }
+      return;
+    }
     if ($('sheet').hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Tab') {
@@ -1143,7 +1289,7 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.tab) { S.tab = t.dataset.tab; track('Tab', { tab: S.tab });document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; track('Tab', { tab: S.tab });document.querySelectorAll('#tabs > button[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); window.scrollTo(0, 0); render(); fadeView(); return; }
     if (t.dataset.unit) {
       var hall = S.boot.halls.filter(function (h) { return h.unitOid === t.dataset.unit; })[0];
       track('Hall', { hall: hall ? hall.hallName : t.dataset.unit });
@@ -1180,6 +1326,28 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') { S.allFilter.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
+  // The hall, meal, hours and Allergens controls are one node: in the header on phones, in the sidebar on wide screens.
+  function placeControls(mode) {
+    var c = $('controls'), side = $('sideControls');
+    if (mode === 'phone') { if (c.parentNode !== document.querySelector('header')) document.querySelector('header').appendChild(c); }
+    else if (c.parentNode !== side) side.appendChild(c);
+  }
+  function applyLayout() {
+    // Same media queries as the CSS, so zoomed fractional widths never split JS and CSS.
+    var wide = !!(window.matchMedia && matchMedia('(min-width:700px)').matches), desk = !!(window.matchMedia && matchMedia('(min-width:1100px)').matches);
+    S.layout = desk ? 'desktop' : wide ? 'tablet' : 'phone';
+    placeControls(S.layout);
+    // Keyboard order follows the screen: sidebar first on wide screens, tab bar last on phones.
+    var nav = $('tabs');
+    if (S.layout === 'phone') { if (nav.previousElementSibling !== $('sheet')) $('sheet').parentNode.insertBefore(nav, $('sheet').nextSibling); }
+    else if (nav.nextElementSibling !== document.querySelector('header')) document.body.insertBefore(nav, document.querySelector('header'));
+    setSheetMode(Layout.sheetMode(S.layout));
+  }
+  if (window.matchMedia) ['(min-width:700px)', '(min-width:1100px)'].forEach(function (q) {
+    var m = matchMedia(q); if (m.addEventListener) m.addEventListener('change', applyLayout); else if (m.addListener) m.addListener(applyLayout);
+  });
+  applyLayout();
+
   function start() {
     S.started = true;
     pollStatus();
