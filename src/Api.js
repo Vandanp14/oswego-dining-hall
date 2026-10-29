@@ -40,7 +40,8 @@ function apiBootstrapImpl_(store, now) {
     serviceDate: today, minutes: now.minutes, dates, mealEnds: CONFIG.mealEnds, rollover: CONFIG.serviceDayRolloverMinutes,
     halls: CONFIG.units.map(u => ({ unitOid: u.unitOid, hallName: u.hallName.replace(' Dining Hall', '') })),
     mealsByHall, mealsByDate, hours: hoursFor_(store), lastUnit: store.getProp('LAST_UNIT') || null, keys: typeof PAYLOAD_KEYS_ === 'undefined' ? {} : PAYLOAD_KEYS_, updatedAt: updated || null,
-    allergenSwitches: ALLERGEN_SWITCHES.map(s => Object.assign({ id: s.id, label: s.label, nn: s.nn.slice() }, s.note ? { note: s.note } : {})),
+    allergenSwitches: ALLERGEN_SWITCHES.map(s => Object.assign({ id: s.id, label: s.label, nn: s.nn.slice() }, s.note ? { note: s.note } : {}, s.group ? { group: s.group } : {})),
+    preferenceSwitches: PREFERENCE_SWITCHES.map(s => ({ id: s.id, label: s.label, nn: s.nn.slice() })),
   };
 }
 

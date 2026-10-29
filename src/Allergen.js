@@ -8,7 +8,7 @@ var ALLERGEN_SWITCHES = [
   { id: 'milk', label: 'Milk', nn: ['Milk', 'Dairy'], kw: ['milk', 'cheeses?', 'butter', 'cream', 'whey', 'casein(?:ate)?', 'yogh?urt', 'lactose', 'ghee'] },
   { id: 'eggs', label: 'Eggs', nn: ['Eggs', 'Egg'], kw: ['eggs?', 'albumin', 'mayonnaise', 'mayo', 'meringue'] },
   { id: 'fish', label: 'Fish', nn: ['Fish'], kw: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'pollock', 'anchov(?:y|ies)', 'haddock'] },
-  { id: 'shellfish', label: 'Shellfish', nn: ['Shellfish', 'Crustacean Shellfish', 'Crustacean', 'Shrimp'],
+  { id: 'shellfish', label: 'Shellfish', nn: ['Shellfish', 'Crustacean Shellfish', 'Crustacean', 'Crustaceans', 'Shrimp'],
     kw: ['shrimps?', 'crabs?', 'lobsters?', 'crayfish', 'prawns?', 'scallops?', 'clams?', 'mussels?', 'oysters?'] },
   { id: 'treenuts', label: 'Tree Nuts', note: 'Includes coconut', nn: ['Tree Nuts', 'Tree Nut', 'Coconut'],
     kw: ['almonds?', 'cashews?', 'walnuts?', 'pecans?', 'pistachios?', 'hazelnuts?', 'macadamias?', 'coconut', 'brazil nuts?', 'pine nuts?'] },
@@ -17,6 +17,19 @@ var ALLERGEN_SWITCHES = [
   { id: 'soy', label: 'Soy', nn: ['Soy', 'Soybean', 'Soybeans'], kw: ['soy', 'soya', 'soybeans?', 'tofu', 'edamame', 'tempeh', 'miso', 'lecithin'] },
   { id: 'sesame', label: 'Sesame', nn: ['Sesame'], kw: ['sesame', 'tahini'] },
   { id: 'coconut', label: 'Coconut', nn: ['Coconut'], kw: ['coconut', 'copra'] },
+  // Not FDA major allergens: "hide" switches the app offers too (NetNutrition lists Pork; Beef is the owner's rule).
+  // group 'meat' puts them under their own heading so they are never presented as official allergens.
+  { id: 'pork', label: 'Pork', group: 'meat', nn: ['Pork'], kw: ['pork', 'bacon', 'ham', 'prosciutto', 'pancetta', 'lard', 'chorizo', 'pepperoni'] },
+  { id: 'beef', label: 'Beef', group: 'meat', nn: ['Beef'], kw: ['beef', 'veal', 'brisket', 'bovine'] },
+];
+
+// Preference filters, as NetNutrition lists them: "show only items the dining hall marks with this".
+var PREFERENCE_SWITCHES = [
+  { id: 'gff', label: 'Gluten Free Friendly', nn: ['Gluten Free Friendly', 'Gluten Free'] },
+  { id: 'halal', label: 'Halal', nn: ['Halal'] },
+  { id: 'hearthealthy', label: 'Heart Healthy', nn: ['Heart Healthy'] },
+  { id: 'vegan', label: 'Vegan', nn: ['Vegan'] },
+  { id: 'vegetarian', label: 'Vegetarian', nn: ['Vegetarian'] },
 ];
 
 const ALLERGEN_NAMES_ = ALLERGEN_SWITCHES.reduce((out, s) => out.concat(s.nn.map(n => n.toLowerCase())), []);

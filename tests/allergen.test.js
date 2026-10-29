@@ -41,9 +41,27 @@ test('inferredSwitches on empty text is empty', () => {
   assert.deepStrictEqual(plain(g.inferredSwitches(null)), []);
 });
 
-test('switch list is the FDA nine plus coconut, each with keywords', () => {
+test('switch list is the FDA nine plus coconut, then pork and beef, each with keywords', () => {
   assert.deepStrictEqual(plain(g.ALLERGEN_SWITCHES.map(s => s.id)),
-    ['milk', 'eggs', 'fish', 'shellfish', 'treenuts', 'peanuts', 'wheat', 'soy', 'sesame', 'coconut']);
+    ['milk', 'eggs', 'fish', 'shellfish', 'treenuts', 'peanuts', 'wheat', 'soy', 'sesame', 'coconut', 'pork', 'beef']);
   g.ALLERGEN_SWITCHES.forEach(s => assert.ok(s.kw.length >= (['sesame', 'coconut', 'peanuts'].includes(s.id) ? 2 : 4), s.id));
   assert.strictEqual(g.ALLERGEN_SWITCHES.find(s => s.id === 'treenuts').note, 'Includes coconut');
+});
+
+// NetNutrition lists Pork and Crustaceans among its allergy filters.
+test('Pork is an avoid switch, and Crustaceans maps to Shellfish', () => {
+  assert.deepStrictEqual(plain(g.splitTraits(['Pork', 'Vegan']).allergens), ['Pork']);
+  assert.deepStrictEqual(plain(g.switchesForNames(['Crustaceans'])), ['shellfish']);
+  assert.ok(plain(g.inferredSwitches('Bacon bits, salt')).includes('pork'));
+  assert.ok(!plain(g.inferredSwitches('Hamburger bun')).includes('pork'));
+});
+
+test('preferences match NetNutrition: Gluten Free Friendly, Halal, Heart Healthy, Vegan, Vegetarian', () => {
+  assert.deepStrictEqual(plain(g.PREFERENCE_SWITCHES.map(p => [p.id, p.label])),
+    [['gff', 'Gluten Free Friendly'], ['halal', 'Halal'], ['hearthealthy', 'Heart Healthy'], ['vegan', 'Vegan'], ['vegetarian', 'Vegetarian']]);
+});
+
+test('Beef is a hide switch matched by name and ingredients', () => {
+  assert.deepStrictEqual(plain(g.switchesForNames(['Beef'])), ['beef']);
+  assert.ok(plain(g.inferredSwitches('Ground beef, onion')).includes('beef'));
 });

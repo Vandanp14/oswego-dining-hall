@@ -234,3 +234,27 @@ test('review: the docked panel has one landmark', () => {
   const mode = page.slice(page.indexOf('function setSheetMode('), page.indexOf('function closeSheet('));
   assert.ok(mode.includes("$('sheetBody').removeAttribute('role')"));
 });
+
+// Desktop polish (owner feedback on the first desktop release).
+test('polish: empty detail panel is a designed "No item selected" state', () => {
+  assert.ok(page.includes('No item selected'));
+  assert.ok(page.includes('class="panel-empty"') && page.includes('panel-empty svg'));
+});
+
+test('polish: the selected card outline follows the card radius', () => {
+  assert.ok(page.includes('main .group .row.sel{box-shadow:0 0 0 2px var(--accent)}'));
+  assert.ok(!page.includes('.row.sel .item{box-shadow'));
+});
+
+test('polish: first-visit notice is a centered dimmed dialog on tablet and desktop', () => {
+  for (const s of ['id="dlg"', 'id="dlgScrim"', 'role="dialog" aria-modal="true" aria-labelledby="dlgTitle"', 'function showDialog(', 'function closeDialog(']) assert.ok(page.includes(s), s);
+  const notice = page.slice(page.indexOf('function maybeNotice('), page.indexOf('function openContact('));
+  assert.ok(notice.includes("S.layout !== 'phone'") && notice.includes('showDialog('));
+});
+
+test('filter sheet: icons for every switch, a Preferences section, Clear filters', () => {
+  const ICON = (page.match(/var ICON = \{([\s\S]*?)\n  \};/) || [])[1] || '';
+  for (const id of ['milk', 'eggs', 'fish', 'shellfish', 'treenuts', 'peanuts', 'wheat', 'soy', 'sesame', 'coconut', 'pork', 'gff', 'halal', 'hearthealthy', 'vegan', 'vegetarian'])
+    assert.ok(new RegExp('\\b' + id + ':').test(ICON), 'icon ' + id);
+  for (const s of ['>Preferences<', 'Show only items marked ', 'data-clear-filters', 'Clear filters', '>Filters</button>', 'Lucide']) assert.ok(page.includes(s), s);
+});

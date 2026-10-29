@@ -122,6 +122,13 @@ ul.help{margin:0;padding:12px 16px 12px 34px;font-size:15px;color:var(--text2);l
 .about p{margin:0;padding:12px 16px;font-size:14px;color:var(--text2);line-height:1.5}.about p+p{padding-top:0}
 .foot{display:block;margin:24px auto 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--muted);font-size:12.5px}
 .lnkrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 16px 0}.lnkrow .lnk{min-height:44px;padding:0;border:0;background:none;color:var(--accent);font-size:15px;font-weight:600}
+.ico{width:1em;height:1em;flex:none;vertical-align:-.15em}
+.tag.alg .ico{width:12px;height:12px;margin-right:3px;vertical-align:-2px}
+.chipset .tag.alg .ico{width:14px;height:14px}
+.dmarks{display:flex;gap:8px;margin-top:5px;color:var(--muted)}.dmark{display:inline-flex}.dmark .ico{width:15px;height:15px}
+.swl{display:flex;align-items:center;gap:12px}.sw-ico{width:22px;height:22px;color:var(--accent-strong)}
+.dlist{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 10px}.dlist>span{display:inline-flex;align-items:center;gap:4px}.dlist .ico{width:15px;height:15px;color:var(--accent-strong)}
+.btn:disabled{opacity:.45}
 ol.rules{margin:0;padding:12px 16px 12px 36px;font-size:14px;color:var(--text2);line-height:1.5}
 .banner{border-radius:var(--r);padding:12px 14px;font-size:13px;margin-bottom:12px;background:var(--card);color:var(--text2)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;font-size:14px}.empty b{display:block;color:var(--text);font-size:17px;font-weight:600;margin-bottom:6px}
@@ -212,10 +219,30 @@ nav .brand,#sideControls{display:none}
   main .group .row+.row::before{display:none}
   main .group .item{height:100%;align-items:flex-start}
   main .group .item:hover{background:#FAFAFC}
-  main .group .more{grid-column:1/-1;border-radius:var(--r)}
+  main .group .more{grid-column:1/-1;border-top:0;border-radius:var(--r);background:none}
   main .group.skel .sk{background:var(--card);border-radius:var(--r)}
-  .row.sel .item{box-shadow:inset 0 0 0 2px var(--accent)}
+  main .group .row{transition-property:box-shadow,transform;transition-duration:.15s;transition-timing-function:ease-out}
+  main .group .row:active{transform:scale(.985)}
+  /* The outline sits on the rounded card itself, so it follows the corners. */
+  main .group .row.sel{box-shadow:0 0 0 2px var(--accent)}
+  main .group .nm{text-wrap:pretty}
   .day-seg{max-width:360px}
+  .stations{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent)}
+  #sideControls #mealBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #sideControls #mealBar::before{grid-column:1/-1}
+  #sideControls #mealBar .chip{padding:0 8px;text-align:center}
+  #sideControls #allergenBtn{justify-content:space-between;min-height:44px;margin-top:6px;padding:0 12px;border-radius:10px;background:var(--card);color:var(--text);font-weight:500;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
+  #sideControls #allergenBtn::after{content:"";width:7px;height:7px;border:solid var(--chev);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);margin-right:4px}
+  #sideControls #allergenBtn.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+  /* First-visit notice: a blocking task, so it dims the page (the detail panel never does). */
+  .dlg-scrim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.32);opacity:0;transition:opacity .2s ease}
+  .dlg-scrim.open{opacity:1}
+  .dlg{position:fixed;left:50%;top:50%;z-index:31;width:min(480px,calc(100vw - 48px));max-height:85vh;overflow:auto;padding:24px;border-radius:16px;background:var(--bg);
+    box-shadow:0 20px 60px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.06);opacity:0;transform:translate(-50%,-48%) scale(.98);
+    transition-property:opacity,transform;transition-duration:.15s;transition-timing-function:ease-in}
+  .dlg.open{opacity:1;transform:translate(-50%,-50%);transition-duration:.25s;transition-timing-function:var(--ease)}
+  .dlg h2{font:700 22px/1.2 var(--display);letter-spacing:-.015em;margin:0 0 14px;text-wrap:balance}
+  .dlg:focus{outline:none}
   /* The sidebar keeps the context, so the compact title bar would only cover the sticky station chips. */
   .mini{display:none}
   main .group .item:focus-visible{outline-offset:-2px;border-radius:var(--r)}
@@ -238,9 +265,14 @@ nav .brand,#sideControls{display:none}
   .sheet .sheet-head{padding-top:calc(env(safe-area-inset-top) + 18px)}
   .sheet.empty .done{display:none}
   .scrim{display:none!important}
-  .panel-empty{margin-top:30vh;text-align:center;color:var(--muted);font-size:15px;line-height:1.5;padding:0 24px}
+  .sheet.empty .sheet-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .sheet.empty .sheet-body{display:flex;flex:1;align-items:center;justify-content:center}
+  .panel-empty{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:260px;margin:0 auto 10vh;text-align:center;color:var(--muted);font-size:14px;line-height:1.45;text-wrap:pretty}
+  .panel-empty svg{width:52px;height:52px;margin-bottom:8px;color:#AEAEB2}
+  .panel-empty b{color:var(--text2);font-size:17px;font-weight:600}
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}
+  .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 </head>
@@ -253,13 +285,15 @@ nav .brand,#sideControls{display:none}
   <div id="controls">
   <div id="hallBar" data-label="Hall"></div>
   <div class="chips" id="mealBar" data-label="Meal"></div>
-  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Allergens</button></div>
+  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Filters</button></div>
   </div>
 </header>
 <main id="view"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr" id="srLive" aria-live="polite"></div>
 <div class="scrim" id="scrim" hidden></div>
+<div class="dlg-scrim" id="dlgScrim" hidden></div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle" tabindex="-1" hidden><h2 id="dlgTitle"></h2><div id="dlgBody"></div></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
   <div class="grip" id="grip"><div class="grabber"></div><div class="sheet-head"><div style="flex:1"><h2 id="sheetTitle"></h2><div class="sub" id="sheetSub"></div></div><button class="done" data-close>Done</button></div></div>
   <div class="sheet-body" id="sheetBody" tabindex="0" role="region" aria-labelledby="sheetTitle"></div>
@@ -412,22 +446,30 @@ nav .brand,#sideControls{display:none}
       return selected.indexOf(s.id) !== -1 && lower(s.nn).some(function (n) { return have.indexOf(n) !== -1; });
     });
   }
-  function hideReason(it, selected, switches) {
+  // prefs: preference switches ("show only items marked …"); an item must carry every selected one.
+  function hideReason(it, selected, switches, prefs) {
     if (!selected || !selected.length) return null;
     if (!Array.isArray(it.allergens)) return 'incomplete';
-    if (listsAny(it.allergens, selected, switches)) return 'listed';
-    if (it.ingredientStatus !== 'ok') return 'incomplete';
-    if ((it.inferred || []).some(function (id) { return selected.indexOf(id) !== -1; })) return 'ingredients';
-    return null;
+    var avoid = switches.some(function (s) { return selected.indexOf(s.id) !== -1; });
+    if (avoid) {
+      if (listsAny(it.allergens, selected, switches)) return 'listed';
+      if (it.ingredientStatus !== 'ok') return 'incomplete';
+      if ((it.inferred || []).some(function (id) { return selected.indexOf(id) !== -1; })) return 'ingredients';
+    }
+    var have = lower(it.diet);
+    var missing = (prefs || []).some(function (p) {
+      return selected.indexOf(p.id) !== -1 && !lower(p.nn).some(function (n) { return have.indexOf(n) !== -1; });
+    });
+    return missing ? 'pref' : null;
   }
   // listed: the item lists the allergen or its ingredients mention it; incomplete: allergen or ingredient info is missing.
-  function filterItems(items, selected, switches) {
-    var out = { shown: [], hidden: [], listed: 0, incomplete: 0 };
+  function filterItems(items, selected, switches, prefs) {
+    var out = { shown: [], hidden: [], listed: 0, incomplete: 0, pref: 0 };
     (items || []).forEach(function (it) {
-      var why = hideReason(it, selected, switches);
+      var why = hideReason(it, selected, switches, prefs);
       if (!why) { out.shown.push(it); return; }
       out.hidden.push(it);
-      if (why === 'incomplete') out.incomplete++; else out.listed++;
+      if (why === 'incomplete') out.incomplete++; else if (why === 'pref') out.pref++; else out.listed++;
     });
     return out;
   }
@@ -435,32 +477,35 @@ nav .brand,#sideControls{display:none}
   function noData(items) {
     return !!(items && items.length) && !items.some(function (it) { return Array.isArray(it.allergens); });
   }
-  function plateHidden(plate, itemsById, selected, switches) {
+  function plateHidden(plate, itemsById, selected, switches, prefs) {
     if (!selected || !selected.length) return false;
     return ((plate && plate.items) || []).some(function (p) {
       var it = itemsById[p.itemOid];
-      return !it || !!hideReason(it, selected, switches);
+      return !it || !!hideReason(it, selected, switches, prefs);
     });
   }
-  function parseSelection(raw, switches) {
+  function parseSelection(raw, switches, prefs) {
     var v;
     try { v = JSON.parse(raw); } catch (e) { return []; }
     if (!Array.isArray(v)) return [];
-    var ids = switches.map(function (s) { return s.id; });
+    var ids = switches.concat(prefs || []).map(function (s) { return s.id; });
     return v.filter(function (id, i) { return ids.indexOf(id) !== -1 && v.indexOf(id) === i; });
   }
   function labels(selected, switches) {
     return switches.filter(function (s) { return selected.indexOf(s.id) !== -1; }).map(function (s) { return s.label; });
   }
-  function bannerText(c, selected, switches, showing) {
-    var names = labels(selected, switches), lead = 'Filter on: ' + names.join(', ') + '. ', tail = ' Cross-contact is still possible.';
-    var them = names.length === 1 ? 'it' : 'them', total = c.listed + c.incomplete;
+  function bannerText(c, selected, switches, showing, prefs) {
+    var avoidNames = labels(selected, switches), prefNames = labels(selected, prefs || []);
+    var names = avoidNames.concat(prefNames), lead = 'Filter on: ' + names.join(', ') + '. ', tail = ' Cross-contact is still possible.';
+    // With preferences on too, name the allergens instead of "it"/"them".
+    var them = prefNames.length ? avoidNames.join(', ') : avoidNames.length === 1 ? 'it' : 'them', total = c.listed + c.incomplete + (c.pref || 0);
     if (c.noData) return lead + 'Allergen info hasn’t loaded for this menu yet, so everything here is hidden. Check back later, or turn the filter off.';
     if (showing) return lead + 'Showing ' + total + (total === 1 ? ' hidden item' : ' hidden items') + ', marked “Hidden by filter”.' + tail;
     if (!total) return lead + 'Nothing here is hidden.' + tail;
     var parts = [];
     if (c.listed) parts.push(c.listed + (c.listed === 1 ? ' that lists or mentions ' : ' that list or mention ') + them);
     if (c.incomplete) parts.push(c.incomplete + ' with incomplete info');
+    if (c.pref) parts.push(c.pref + ' not marked ' + prefNames.join(' and '));
     return lead + 'Hiding ' + parts.join(' · ') + '.' + tail;
   }
   function chips(names) {
@@ -523,14 +568,46 @@ nav .brand,#sideControls{display:none}
   // ---- Allergen filter (selection saved on this phone only) ----
   var ALG = { sel: null, showHiddenScope: null, lastCount: null };
   function switches() { return (S.boot && S.boot.allergenSwitches) || []; }
+  function prefs() { return (S.boot && S.boot.preferenceSwitches) || []; }
+  // Allergen and preference icons, 24 px line art. From Lucide (ISC) and Tabler Icons (pig, MIT); peanut, sesame,
+  // coconut and halal drawn for this app in the same style. Licenses: THIRD_PARTY_NOTICES.md.
+  var ICON = {
+    milk: '<path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/>',
+    eggs: '<path d="M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"/>',
+    fish: '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/>',
+    shellfish: '<path d="M10 2a3.28 3.28 0 003.227 1.798l6.17-.561A1 1 0 1119.614 8H8.5a6.44 6.44 0 00-5.63 9.75A6.5 6.5 0 008.5 21c1.38 0 2-.5 2.5-1"/><path d="M10 8a8.5 8.5 0 000 8"/><path d="M11 22c-.5-.5-1.12-1-2.5-1a1 1 0 010-5H12a7 7 0 007-7V8"/><path d="M13 12h.01"/><path d="M8 16c-2 0-4.5-4-4-6"/>',
+    treenuts: '<path d="M16.847 5.847 20 9a7.23 7.23 0 011.551 7.516C21.241 17.352 21 17.932 21 19v1a1 1 0 01-1 1h-1c-1.069 0-1.648.242-2.485.552A7.2 7.2 0 019.002 20l-3.155-3.153"/><path d="M18.21 5.43c-1.71.69-5.07 1.07-6.71 1.07.46 1.38.91 2.74.61 4.88a.88.88 0 01-.73.74c-1.78.28-3.54-.17-4.88-.62 0 1.64-.38 5-1.07 6.71-.21.52-.82.55-1.17.12A10 10 0 0118.33 4.26c.43.35.4.97-.12 1.17"/><path d="M4.93 4.93 3 3a.7.7 0 010-1"/>',
+    peanuts: '<path d="M12 2.5c-2.8 0-4.6 2.1-4.6 4.7 0 1.7.7 2.6.7 3.8 0 1.3-1.7 2.4-1.7 5.1A5.6 5.6 0 0 0 12 21.6a5.6 5.6 0 0 0 5.6-5.5c0-2.7-1.7-3.8-1.7-5.1 0-1.2.7-2.1.7-3.8 0-2.6-1.8-4.7-4.6-4.7Z"/><path d="M10.2 7h.01M13.8 8.5h.01M10.5 15.5h.01M13.8 17.5h.01"/>',
+    wheat: '<path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>',
+    soy: '<path d="M10.165 6.598C9.954 7.478 9.64 8.36 9 9c-.64.64-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402Z"/><path d="M5.341 10.62a4 4 0 1 0 5.279-5.28"/>',
+    sesame: '<path d="M8 3c2.2 2.1 2.6 5.3 0 7.5C5.4 8.3 5.8 5.1 8 3Z"/><path d="M16.5 6c2.2 2.1 2.6 5.3 0 7.5-2.6-2.2-2.2-5.4 0-7.5Z"/><path d="M10 13c2.2 2.1 2.6 5.3 0 7.5-2.6-2.2-2.2-5.4 0-7.5Z"/>',
+    coconut: '<circle cx="12" cy="13" r="8.5"/><path d="M9 10h.01M12 8.6h.01M15 10h.01"/><path d="M12 4.5c.6-1.2 1.6-2 3-2.3"/>',
+    beef: '<path d="M16.4 13.7A6.5 6.5 0 1 0 6.28 6.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3"/><path d="m18.5 6 1.754 3.5a6.48 6.48 0 0 1-1.854 8.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/><circle cx="12.5" cy="8.5" r="2.5"/>',
+    pork: '<path d="M15 11v.01"/><path d="M16 3l0 3.803a6.019 6.019 0 0 1 2.658 3.197h1.341a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-1.342a6.008 6.008 0 0 1 -1.658 2.473v2.027a1.5 1.5 0 0 1 -3 0v-.583a6.04 6.04 0 0 1 -1 .083h-4a6.04 6.04 0 0 1 -1 -.083v.583a1.5 1.5 0 0 1 -3 0v-2l0 -.027a6 6 0 0 1 4 -10.473h2.5l4.5 -3"/>',
+    gff: '<path d="m2 22 10-10"/><path d="m16 8-1.17 1.17"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="m8 8-.53.53a3.5 3.5 0 0 0 0 4.94L9 15l1.53-1.53c.55-.55.88-1.25.98-1.97"/><path d="M10.91 5.26c.15-.26.34-.51.56-.73L13 3l1.53 1.53a3.5 3.5 0 0 1 .28 4.62"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="m16 16-.53.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.49 3.49 0 0 1 1.97-.98"/><path d="M18.74 13.09c.26-.15.51-.34.73-.56L21 11l-1.53-1.53a3.5 3.5 0 0 0-4.62-.28"/><path d="M2 2l20 20"/>',
+    halal: '<circle cx="12" cy="12" r="9.5"/><path d="M9 7.5v9M15 7.5v9M9 12h6"/>',
+    hearthealthy: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+    vegan: '<path d="M16 8q6 0 6-6-6 0-6 6"/><path d="M17.41 3.59a10 10 0 1 0 3 3"/><path d="M2 2a26.6 26.6 0 0 1 10 20c.9-6.82 1.5-9.5 4-14"/>',
+    vegetarian: '<path d="M11 20a10 10 0 0010-10 25.9 25.9 0 00-1.04-7.281 1 1 0 00-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0011 20"/><path d="M2 21a5 5 0 012.911-4.544C7.613 15.212 8.351 15.24 11 13"/>'
+  };
+  function icon(id, cls) {
+    return ICON[id] ? '<svg class="' + (cls || 'ico') + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[id] + '</svg>' : '';
+  }
+  // Which icon a dining-hall name gets: the switch or preference whose names include it.
+  function iconFor(name) {
+    var n = String(name).toLowerCase();
+    var hit = switches().concat(prefs()).filter(function (s) { return s.nn.some(function (x) { return x.toLowerCase() === n; }); })[0];
+    return hit ? hit.id : null;
+  }
+
   function algSel() {
     // Wait for the switch list: parsing against an empty list would drop every saved id for the session.
-    if (ALG.sel === null && switches().length) ALG.sel = Allergens.parseSelection(JSON.stringify(Net.cacheGet('allergens')), switches());
+    if (ALG.sel === null && switches().length) ALG.sel = Allergens.parseSelection(JSON.stringify(Net.cacheGet('allergens')), switches(), prefs());
     return ALG.sel || [];
   }
   function algFilter(items) {
     (items || []).forEach(function (it) { delete it.filterHidden; });
-    var r = Allergens.filterItems(items, algSel(), switches());
+    var r = Allergens.filterItems(items, algSel(), switches(), prefs());
     r.noData = Allergens.noData(items);
     return r;
   }
@@ -538,7 +615,7 @@ nav .brand,#sideControls{display:none}
     if (!algSel().length) return '';
     var hidden = f.hidden.length;
     var showing = !!(withToggle && scope && ALG.showHiddenScope === scope && hidden);
-    var text = Allergens.bannerText(f, algSel(), switches(), showing);
+    var text = Allergens.bannerText(f, algSel(), switches(), showing, prefs());
     if (ALG.lastCount !== text) { ALG.lastCount = text; var sr = $('srLive'); if (sr) sr.textContent = text; }
     return '<div class="banner filt"><span>' + esc(text) + '</span><span>' +
       (withToggle && hidden ? '<button class="lnk" data-showhidden="' + esc(scope) + '">' + (showing ? 'Hide them again' : 'Show hidden') + '</button> · ' : '') +
@@ -546,28 +623,37 @@ nav .brand,#sideControls{display:none}
   }
   function algChips(it) {
     var c = Allergens.chips(it.allergens);
-    return c.shown.map(function (a) { return '<span class="tag alg">' + esc(a) + '</span>'; }).join('') +
+    return c.shown.map(function (a) { return '<span class="tag alg">' + icon(iconFor(a)) + esc(a) + '</span>'; }).join('') +
       (c.more ? '<span class="tag alg" aria-label="' + c.more + ' more allergens">+' + c.more + '</span>' : '');
+  }
+  // Dining-hall preference marks (Vegan, Halal, …) as a quiet icon row under the numbers.
+  function dietRow(it) {
+    var marks = (it.diet || []).map(function (d) { var id = iconFor(d); return id ? '<span class="dmark" role="img" aria-label="' + esc(d) + '" title="' + esc(d) + '">' + icon(id) + '</span>' : ''; }).join('');
+    return marks ? '<div class="dmarks">' + marks + '</div>' : '';
   }
   function renderAlgBtn() {
     var b = $('allergenBtn'); if (!b) return;
     var k = algSel().length;
     b.hidden = !switches().length;
-    b.textContent = k ? 'Allergens · ' + k : 'Allergens';
+    b.textContent = k ? 'Filters · ' + k : 'Filters';
     b.classList.toggle('on', !!k);
-    b.setAttribute('aria-label', k ? 'Allergen filter, ' + k + ' on' : 'Allergen filter, off');
+    b.setAttribute('aria-label', k ? 'Allergen and preference filters, ' + k + ' on' : 'Allergen and preference filters, off');
   }
   function algSheetBody() {
     var sel = algSel();
-    return '<p class="note" style="margin:0 16px 12px">Turn on an allergen to hide items from Menu, Picks and Chef. Saved on this phone only.</p>' +
-      '<div class="group">' + switches().map(function (s) {
-        var on = sel.indexOf(s.id) !== -1;
-        return '<button class="sw" role="switch" aria-checked="' + on + '" data-alg="' + esc(s.id) + '" aria-label="Hide items that list ' + esc(s.label) + (s.note ? ' (' + esc(s.note) + ')' : '') + '">' +
-          '<span>' + esc(s.label) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span><span class="tg" aria-hidden="true"></span></button>';
-      }).join('') + '</div>' +
-      '<div class="sec" style="margin-top:16px">What gets hidden</div><div class="group"><ol class="rules">' +
-      '<li>Items the dining hall lists with that allergen.</li><li>Items with no allergen info from the dining hall.</li>' +
-      '<li>Items with no ingredient list.</li><li>Items whose ingredients mention it, even without the dining hall’s icon.</li></ol></div>' +
+    var row = function (s, verb) {
+      var on = sel.indexOf(s.id) !== -1;
+      return '<button class="sw" role="switch" aria-checked="' + on + '" data-alg="' + esc(s.id) + '" aria-label="' + verb + esc(s.label) + (s.note ? ' (' + esc(s.note) + ')' : '') + '">' +
+        '<span class="swl">' + icon(s.id, 'ico sw-ico') + '<span>' + esc(s.label) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span></span><span class="tg" aria-hidden="true"></span></button>';
+    };
+    return '<p class="note" style="margin:0 16px 12px">Filters apply to Menu, Picks and Chef. Saved on this phone only.</p>' +
+      '<div class="sec">Allergens</div><div class="group">' + switches().filter(function (s) { return !s.group; }).map(function (s) { return row(s, 'Hide items that list '); }).join('') + '</div>' +
+      (switches().some(function (s) { return s.group === 'meat'; }) ? '<div class="sec" style="margin-top:16px">Meats</div><div class="group">' +
+        switches().filter(function (s) { return s.group === 'meat'; }).map(function (s) { return row(s, 'Hide items with '); }).join('') + '</div>' : '') +
+      '<p class="note" style="margin-bottom:16px">Hides items the dining hall lists with it, items whose ingredients mention it, and items with no allergen info or no ingredient list.</p>' +
+      (prefs().length ? '<div class="sec">Preferences</div><div class="group">' + prefs().map(function (s) { return row(s, 'Show only items marked '); }).join('') + '</div>' +
+        '<p class="note" style="margin-bottom:16px">Shows only items the dining hall marks with every preference you pick.</p>' : '') +
+      '<div class="row-btns"><button class="btn" data-clear-filters' + (sel.length ? '' : ' disabled') + '>Clear filters</button></div>' +
       '<p class="note">This uses what the dining hall lists. Shared equipment means cross-contact is still possible. If you have a food allergy, talk to dining staff or the campus dietitian.</p>';
   }
   // ---- Help, About and the first-visit notice ----
@@ -580,7 +666,7 @@ nav .brand,#sideControls{display:none}
       'Everything the dining hall lists for the hall, day and meal you pick, grouped by station.',
       'Tap an item for its nutrition label, allergens and ingredients.',
       '“Beef” marks items whose ingredients name beef. “Unverified” means the dining site gave no ingredient list.',
-      'Turn on the Allergens filter to hide items that list an allergen. “Show hidden” brings them back here.',
+      'Use Filters to hide items that list an allergen, or to show only items marked Vegan, Halal and so on. “Show hidden” brings them back here.',
       'Values are per listed serving, as published by the dining hall.']],
     picks: ['How Picks are ranked', [
       'Items are ranked by protein per calorie. Lower net carbs rank higher, and servings over 670 kcal rank lower.',
@@ -621,12 +707,33 @@ nav .brand,#sideControls{display:none}
         (a[0] === 'Contact' ? '<p><a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a></p>' : '') + '</div>';
     }).join('') + '</div>' + linkRow());
   }
+  // Centered dialog for the first-visit notice on tablet and desktop; phones keep the bottom sheet.
+  var dlg = { from: null };
+  function dialogOpen() { return !$('dlg').hidden; }
+  function showDialog(title, bodyHtml) {
+    dlg.from = document.activeElement;
+    $('dlgTitle').textContent = title; $('dlgBody').innerHTML = bodyHtml;
+    $('dlgScrim').hidden = false; $('dlg').hidden = false;
+    document.documentElement.classList.add('locked');
+    void $('dlg').offsetWidth;
+    $('dlgScrim').classList.add('open'); $('dlg').classList.add('open');
+    $('dlg').focus();
+  }
+  function closeDialog() {
+    if (!dialogOpen()) return;
+    $('dlg').classList.remove('open'); $('dlgScrim').classList.remove('open');
+    document.documentElement.classList.remove('locked');
+    setTimeout(function () { if (!$('dlg').classList.contains('open')) { $('dlg').hidden = true; $('dlgScrim').hidden = true; } }, 160);
+    if (dlg.from && document.body.contains(dlg.from)) dlg.from.focus();
+  }
   function maybeNotice() {
     if (Net.cacheGet('notice') === NOTICE_VERSION) return;
     Net.cacheSet('notice', NOTICE_VERSION);
-    showSheet('Before you start', 'Oswego Dining', '<div class="group"><p class="ing-box" style="font-size:15px">' + esc(NOTICE) + '</p></div>' +
+    var body = '<div class="group"><p class="ing-box" style="font-size:15px">' + esc(NOTICE) + '</p></div>' +
       '<div class="row-btns" style="margin:16px 0 0"><button class="btn go" data-notice-ok>Got it</button></div>' +
-      '<div class="lnkrow"><button class="lnk" data-about>About and disclaimers</button></div>');
+      '<div class="lnkrow"><button class="lnk" data-about>About and disclaimers</button></div>';
+    if (S.layout !== 'phone') showDialog('Before you start', body);
+    else showSheet('Before you start', 'Oswego Dining', body);
   }
   // Report a problem opens an email to the developer with the screen's context filled in.
   function openContact(ctx) {
@@ -639,7 +746,15 @@ nav .brand,#sideControls{display:none}
   }
   function footHtml() { return '<button class="foot" data-about>Unofficial · Data from SUNY Oswego Dining</button>'; }
 
-  function openAllergenSheet() { track('AllergenSheet', {}); showSheet('Allergens', 'Hide items that list…', algSheetBody()); }
+  function openAllergenSheet() { track('AllergenSheet', {}); showSheet('Filters', 'Allergens and preferences', algSheetBody()); }
+  function clearFilters() {
+    ALG.sel = []; ALG.showHiddenScope = null;
+    Net.cacheSet('allergens', []);
+    track('Allergens', { count: 0 });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-alg]'), function (b) { b.setAttribute('aria-checked', 'false'); });
+    var c = document.querySelector('[data-clear-filters]'); if (c) c.disabled = true;
+    render();
+  }
   function toggleAllergen(id) {
     var sel = algSel().slice(), i = sel.indexOf(id);
     if (i === -1) sel.push(id); else sel.splice(i, 1);
@@ -647,6 +762,7 @@ nav .brand,#sideControls{display:none}
     Net.cacheSet('allergens', sel);
     track('Allergens', { count: sel.length });
     var b = document.querySelector('[data-alg="' + id + '"]'); if (b) b.setAttribute('aria-checked', String(sel.indexOf(id) !== -1));
+    var c = document.querySelector('[data-clear-filters]'); if (c) c.disabled = !sel.length;
     render();
   }
 
@@ -837,7 +953,7 @@ nav .brand,#sideControls{display:none}
     var sel = S.sheetMode === 'panel' && S.selKey === scope + '|' + it.itemOid ? ' sel' : '';
     return '<div class="row' + sel + '"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
       (opts && (opts.ranked || opts.noStation) ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
-      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
+      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + dietRow(it) + '</div>' + CHEV + '</button></div>';
   }
 
   // ---- Food details sheet ----
@@ -860,10 +976,10 @@ nav .brand,#sideControls{display:none}
 
   function allergenGroup(it) {
     var list = !Array.isArray(it.allergens) ? '<div class="ing-box">Not available</div>'
-      : it.allergens.length ? '<div class="chipset">' + it.allergens.map(function (a) { return '<span class="tag alg">' + esc(a) + '</span>'; }).join('') + '</div>'
+      : it.allergens.length ? '<div class="chipset">' + it.allergens.map(function (a) { return '<span class="tag alg">' + icon(iconFor(a)) + esc(a) + '</span>'; }).join('') + '</div>'
       : '<div class="ing-box">None listed by the dining hall</div>';
     return '<div class="sec" style="margin-top:16px">Allergens</div><div class="group">' + list +
-      (it.diet && it.diet.length ? '<div class="kv"><span>Dietary (as listed by the dining hall)</span><span>' + esc(it.diet.join(' · ')) + '</span></div>' : '') + '</div>' +
+      (it.diet && it.diet.length ? '<div class="kv"><span>Dietary (as listed by the dining hall)</span><span class="dlist">' + it.diet.map(function (d) { return '<span>' + icon(iconFor(d)) + esc(d) + '</span>'; }).join('') + '</span></div>' : '') + '</div>' +
       '<p class="note">Allergens as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. If you have a food allergy, talk to dining staff or the campus dietitian before eating.</p>';
   }
 
@@ -980,7 +1096,9 @@ nav .brand,#sideControls{display:none}
     var el = $('sheet');
     el.classList.add('empty');
     $('sheetTitle').textContent = 'Details'; $('sheetSub').textContent = '';
-    $('sheetBody').innerHTML = '<p class="panel-empty">Select an item to see its nutrition label, allergens and ingredients.</p>';
+    $('sheetBody').innerHTML = '<div class="panel-empty"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect x="9" y="6" width="30" height="36" rx="5"/><path d="M16 16h16M16 23h16M16 30h10"/></svg>' +
+      '<b>No item selected</b><span>Select an item to see its nutrition label, allergens and ingredients.</span></div>';
     S.selKey = null;
     Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
   }
@@ -1040,7 +1158,18 @@ nav .brand,#sideControls{display:none}
   $('grip').addEventListener('pointerup', endDrag);
   $('grip').addEventListener('pointercancel', endDrag);
   $('scrim').addEventListener('click', closeSheet);
+  $('dlgScrim').addEventListener('click', closeDialog);
   document.addEventListener('keydown', function (e) {
+    if (dialogOpen()) {
+      if (e.key === 'Escape') { e.preventDefault(); closeDialog(); return; }
+      if (e.key === 'Tab') {
+        var d = Array.prototype.filter.call($('dlg').querySelectorAll('button,[href]'), function (x) { return !x.disabled; });
+        if (!d.length) return;
+        if (e.shiftKey && (document.activeElement === d[0] || document.activeElement === $('dlg'))) { e.preventDefault(); d[d.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === d[d.length - 1]) { e.preventDefault(); d[0].focus(); }
+      }
+      return;
+    }
     if (S.sheetMode === 'panel') {
       if (e.key === 'Escape' && !$('sheet').classList.contains('empty') && $('sheet').contains(document.activeElement)) { e.preventDefault(); hideSheet(); }
       return;
@@ -1125,7 +1254,7 @@ nav .brand,#sideControls{display:none}
     // Rows from before four-plate plans carry one plate in the legacy fields.
     var all = c.plates && c.plates.length ? c.plates : [{ goal: null, title: c.title, items: c.items || [], totals: c.totals || {} }];
     var byId = {}; (meal.all || []).forEach(function (it) { byId[it.itemOid] = it; });
-    var plates = S.plates = all.filter(function (p) { return !Allergens.plateHidden(p, byId, algSel(), switches()); });
+    var plates = S.plates = all.filter(function (p) { return !Allergens.plateHidden(p, byId, algSel(), switches(), prefs()); });
     var gone = all.length - plates.length;
     if (!plates.length && Allergens.noData(meal.all || [])) return coverageBanner(meal) + '<div class="empty"><b>Allergen info hasn’t loaded for this menu yet</b>Check back later, or turn the filter off to see Chef plates.</div>';
     if (!plates.length) return coverageBanner(meal) + noFit;
@@ -1191,7 +1320,7 @@ nav .brand,#sideControls{display:none}
   function visibleScope() { return S.tab === 'menu' ? scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal) : scopeKey(S.date, S.unit, S.meal); }
 
   function bootFrom(f) {
-    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, allergenSwitches: f.allergenSwitches || [],
+    return { serviceDate: f.serviceDate, halls: f.halls, mealEnds: f.mealEnds, rollover: f.rollover, keys: f.keys, allergenSwitches: f.allergenSwitches || [], preferenceSwitches: f.preferenceSwitches || [],
       dates: f.dates || [f.serviceDate], mealsByDate: f.mealsByDate || {}, mealsByHall: f.mealsByHall || {}, updatedAt: f.updatedAt, hours: f.hours || null };
   }
 
@@ -1311,10 +1440,11 @@ nav .brand,#sideControls{display:none}
     if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }
     if (t.hasAttribute('data-allergens')) { openAllergenSheet(); return; }
     if (t.hasAttribute('data-help')) { openHelp(S.tab); return; }
-    if (t.hasAttribute('data-about')) { openAbout(); return; }
+    if (t.hasAttribute('data-about')) { closeDialog(); openAbout(); return; }
     if (t.hasAttribute('data-contact')) { openContact(t.dataset.item ? { itemName: t.dataset.name } : {}); return; }
-    if (t.hasAttribute('data-notice-ok')) { closeSheet(); return; }
+    if (t.hasAttribute('data-notice-ok')) { if (dialogOpen()) closeDialog(); else closeSheet(); return; }
     if (t.dataset.alg) { toggleAllergen(t.dataset.alg); return; }
+    if (t.hasAttribute('data-clear-filters')) { clearFilters(); return; }
     if (t.hasAttribute('data-showhidden')) { ALG.showHiddenScope = ALG.showHiddenScope === t.dataset.showhidden ? null : t.dataset.showhidden; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
@@ -1337,6 +1467,13 @@ nav .brand,#sideControls{display:none}
     var wide = !!(window.matchMedia && matchMedia('(min-width:700px)').matches), desk = !!(window.matchMedia && matchMedia('(min-width:1100px)').matches);
     S.layout = desk ? 'desktop' : wide ? 'tablet' : 'phone';
     placeControls(S.layout);
+    // The centered dialog only exists on wide screens; on a phone its content moves into the bottom sheet.
+    if (S.layout === 'phone' && dialogOpen()) {
+      var t = $('dlgTitle').textContent, b = $('dlgBody').innerHTML;
+      $('dlg').hidden = true; $('dlgScrim').hidden = true; $('dlg').classList.remove('open'); $('dlgScrim').classList.remove('open');
+      document.documentElement.classList.remove('locked');
+      setTimeout(function () { showSheet(t, 'Oswego Dining', b); }, 0);
+    }
     // Keyboard order follows the screen: sidebar first on wide screens, tab bar last on phones.
     var nav = $('tabs');
     if (S.layout === 'phone') { if (nav.previousElementSibling !== $('sheet')) $('sheet').parentNode.insertBefore(nav, $('sheet').nextSibling); }

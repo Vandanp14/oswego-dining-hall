@@ -33,7 +33,9 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 | No safety claims | The app never calls an item "allergen-free", "safe" or "free of" anything. No icons reads "None listed by the dining hall"; no data reads "Not available" | `web/index.html` (`allergenGroup`); guarded by `tests/page.test.js` |
 | Cross-contact warning | Every allergen surface says recipes and suppliers change, shared equipment means cross-contact is possible, and to talk to dining staff or the campus dietitian | food sheet, filter sheet, filter banners, About |
 | Labels always visible | Allergen labels on every item in Menu, Picks and Chef lists; full list in the food sheet | `web/index.html` (`algChips`, `allergenGroup`) |
-| Opt-in filter | "Hide items that list…" switches for the FDA major nine plus coconut: Milk, Eggs, Fish, Shellfish, Tree Nuts, Peanuts, Wheat, Soy, Sesame, Coconut. Saved on the phone only | `src/Allergen.js` (`ALLERGEN_SWITCHES`), `web/index.html` (`<script id="allergens">`) |
+| Opt-in filter | Filters sheet, "Hide items that list…" switches for the FDA major nine plus coconut, matching NetNutrition's list: Milk, Eggs, Fish, Shellfish (NetNutrition's "Crustaceans"), Tree Nuts, Peanuts, Wheat, Soy, Sesame, Coconut. A separate **Meats** heading adds Pork (NetNutrition lists it) and Beef (app rule, using the beef check). These two are not FDA major allergens and are never labeled as such. Saved on the phone only | `src/Allergen.js` (`ALLERGEN_SWITCHES`), `web/index.html` (`<script id="allergens">`) |
+| Preferences | "Show only items marked…" switches as NetNutrition lists them: Gluten Free Friendly, Halal, Heart Healthy, Vegan, Vegetarian. An item must carry every selected mark; items without dining-hall data hide | `PREFERENCE_SWITCHES`, `Allergens.hideReason` |
+| Icons | Each allergen and preference has a line icon next to its name, always with the text label (never icon alone in the filter or food sheet) | `ICON` map in `web/index.html`; sources in `THIRD_PARTY_NOTICES.md` |
 | Tree nuts and coconut | The Tree Nuts switch also hides coconut items and says "Includes coconut" | `ALLERGEN_SWITCHES` |
 | Conservative hiding | With any switch on, an item is hidden if it lists the allergen, **or** has no allergen info, **or** has no ingredient list, **or** its ingredients mention the allergen without the dining hall's icon | `Allergens.hideReason`; keywords in `src/Allergen.js` (`inferredSwitches`) |
 | Applies everywhere | Menu, Picks and Chef. Chef hides any plate that contains a filtered item; if every plate is hidden it says "No Chef plate fits your allergen filter today" | `viewMenu`, `viewPicks`, `viewChef` |
@@ -103,7 +105,7 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 
 ## Open items
 
-1. **Allergen icons after deploy.** Every meal is re-scraped once to collect icons. This happens at the daily 04:00 ET sync, or immediately if the owner runs `startDailySync` in the Apps Script editor. Until then, a filter hides most items as "incomplete info".
+1. **Allergen icons after deploy.** Every meal is re-scraped once to collect icons. This happens at the daily 04:00 ET sync, or immediately if the owner runs `enableDailySync` in the Apps Script editor (`startDailySync` only runs from its trigger). Until then, a filter hides most items as "incomplete info".
 2. **VoiceOver pass.** Manual screen-reader test on iPhone, then update the date in About › Accessibility.
 3. **Contact form.** Parked on branch `feat/contact-form`. It needs the `script.send_mail` permission, so the owner must re-authorize the script before it ships.
 
