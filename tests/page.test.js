@@ -186,3 +186,9 @@ test('desktop detail panel: empty state, non-modal, no history entry', () => {
   const show = page.slice(page.indexOf('function showSheet('), page.indexOf('function hideSheet('));
   assert.ok(show.indexOf("S.sheetMode === 'panel'") < show.indexOf('history.pushState'), 'panel branch returns before history is touched');
 });
+
+test('the docked panel drops aria-modal (not allowed on role=region)', () => {
+  const mode = page.slice(page.indexOf('function setSheetMode('), page.indexOf('function closeSheet('));
+  const panel = mode.slice(mode.indexOf("if (mode === 'panel')"), mode.indexOf('} else {'));
+  assert.ok(panel.includes("removeAttribute('aria-modal')") && !panel.includes("setAttribute('aria-modal'"));
+});

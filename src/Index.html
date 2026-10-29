@@ -980,7 +980,7 @@ nav .brand,#sideControls{display:none}
     el.classList.remove('drag'); setSheetY(0);
     if (history.state && history.state.sheet) history.replaceState(null, '');
     if (mode === 'panel') {
-      el.setAttribute('role', 'region'); el.setAttribute('aria-modal', 'false');
+      el.setAttribute('role', 'region'); el.removeAttribute('aria-modal');
       el.hidden = false; el.classList.add('open'); panelEmpty();
     } else {
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
