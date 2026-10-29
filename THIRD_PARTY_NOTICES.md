@@ -2,7 +2,7 @@
 
 The allergen and preference icons in `web/index.html` include artwork from these projects. The peanut, sesame, coconut and halal icons were drawn for this app.
 
-## Lucide (milk, egg, fish, shrimp, nut, bean, wheat, wheat-off, heart-pulse, vegan, leaf)
+## Lucide (milk, egg, fish, shrimp, nut, bean, wheat, wheat-off, heart-pulse, vegan, leaf, beef)
 
 https://lucide.dev, version 1.63.0
 

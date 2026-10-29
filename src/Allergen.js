@@ -17,8 +17,10 @@ var ALLERGEN_SWITCHES = [
   { id: 'soy', label: 'Soy', nn: ['Soy', 'Soybean', 'Soybeans'], kw: ['soy', 'soya', 'soybeans?', 'tofu', 'edamame', 'tempeh', 'miso', 'lecithin'] },
   { id: 'sesame', label: 'Sesame', nn: ['Sesame'], kw: ['sesame', 'tahini'] },
   { id: 'coconut', label: 'Coconut', nn: ['Coconut'], kw: ['coconut', 'copra'] },
-  // Not an allergen, but NetNutrition lists Pork in its allergy filters, so it is a "hide" switch here too.
-  { id: 'pork', label: 'Pork', nn: ['Pork'], kw: ['pork', 'bacon', 'ham', 'prosciutto', 'pancetta', 'lard', 'chorizo', 'pepperoni'] },
+  // Not FDA major allergens: "hide" switches the app offers too (NetNutrition lists Pork; Beef is the owner's rule).
+  // group 'meat' puts them under their own heading so they are never presented as official allergens.
+  { id: 'pork', label: 'Pork', group: 'meat', nn: ['Pork'], kw: ['pork', 'bacon', 'ham', 'prosciutto', 'pancetta', 'lard', 'chorizo', 'pepperoni'] },
+  { id: 'beef', label: 'Beef', group: 'meat', nn: ['Beef'], kw: ['beef', 'veal', 'brisket', 'bovine'] },
 ];
 
 // Preference filters, as NetNutrition lists them: "show only items the dining hall marks with this".

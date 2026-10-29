@@ -582,6 +582,7 @@ nav .brand,#sideControls{display:none}
     soy: '<path d="M10.165 6.598C9.954 7.478 9.64 8.36 9 9c-.64.64-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402Z"/><path d="M5.341 10.62a4 4 0 1 0 5.279-5.28"/>',
     sesame: '<path d="M8 3c2.2 2.1 2.6 5.3 0 7.5C5.4 8.3 5.8 5.1 8 3Z"/><path d="M16.5 6c2.2 2.1 2.6 5.3 0 7.5-2.6-2.2-2.2-5.4 0-7.5Z"/><path d="M10 13c2.2 2.1 2.6 5.3 0 7.5-2.6-2.2-2.2-5.4 0-7.5Z"/>',
     coconut: '<circle cx="12" cy="13" r="8.5"/><path d="M9 10h.01M12 8.6h.01M15 10h.01"/><path d="M12 4.5c.6-1.2 1.6-2 3-2.3"/>',
+    beef: '<path d="M16.4 13.7A6.5 6.5 0 1 0 6.28 6.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3"/><path d="m18.5 6 1.754 3.5a6.48 6.48 0 0 1-1.854 8.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/><circle cx="12.5" cy="8.5" r="2.5"/>',
     pork: '<path d="M15 11v.01"/><path d="M16 3l0 3.803a6.019 6.019 0 0 1 2.658 3.197h1.341a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-1.342a6.008 6.008 0 0 1 -1.658 2.473v2.027a1.5 1.5 0 0 1 -3 0v-.583a6.04 6.04 0 0 1 -1 .083h-4a6.04 6.04 0 0 1 -1 -.083v.583a1.5 1.5 0 0 1 -3 0v-2l0 -.027a6 6 0 0 1 4 -10.473h2.5l4.5 -3"/>',
     gff: '<path d="m2 22 10-10"/><path d="m16 8-1.17 1.17"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="m8 8-.53.53a3.5 3.5 0 0 0 0 4.94L9 15l1.53-1.53c.55-.55.88-1.25.98-1.97"/><path d="M10.91 5.26c.15-.26.34-.51.56-.73L13 3l1.53 1.53a3.5 3.5 0 0 1 .28 4.62"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="m16 16-.53.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.49 3.49 0 0 1 1.97-.98"/><path d="M18.74 13.09c.26-.15.51-.34.73-.56L21 11l-1.53-1.53a3.5 3.5 0 0 0-4.62-.28"/><path d="M2 2l20 20"/>',
     halal: '<circle cx="12" cy="12" r="9.5"/><path d="M9 7.5v9M15 7.5v9M9 12h6"/>',
@@ -646,7 +647,9 @@ nav .brand,#sideControls{display:none}
         '<span class="swl">' + icon(s.id, 'ico sw-ico') + '<span>' + esc(s.label) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span></span><span class="tg" aria-hidden="true"></span></button>';
     };
     return '<p class="note" style="margin:0 16px 12px">Filters apply to Menu, Picks and Chef. Saved on this phone only.</p>' +
-      '<div class="sec">Allergens</div><div class="group">' + switches().map(function (s) { return row(s, 'Hide items that list '); }).join('') + '</div>' +
+      '<div class="sec">Allergens</div><div class="group">' + switches().filter(function (s) { return !s.group; }).map(function (s) { return row(s, 'Hide items that list '); }).join('') + '</div>' +
+      (switches().some(function (s) { return s.group === 'meat'; }) ? '<div class="sec" style="margin-top:16px">Meats</div><div class="group">' +
+        switches().filter(function (s) { return s.group === 'meat'; }).map(function (s) { return row(s, 'Hide items with '); }).join('') + '</div>' : '') +
       '<p class="note" style="margin-bottom:16px">Hides items the dining hall lists with it, items whose ingredients mention it, and items with no allergen info or no ingredient list.</p>' +
       (prefs().length ? '<div class="sec">Preferences</div><div class="group">' + prefs().map(function (s) { return row(s, 'Show only items marked '); }).join('') + '</div>' +
         '<p class="note" style="margin-bottom:16px">Shows only items the dining hall marks with every preference you pick.</p>' : '') +

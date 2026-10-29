@@ -249,7 +249,7 @@ test('the dishes goals version makes existing plates due once', () => {
 
 test('bootstrap lists the allergen switches without keywords', () => {
   const b = JSON.parse(JSON.stringify(g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 })));
-  assert.strictEqual(b.allergenSwitches.length, 11);
+  assert.strictEqual(b.allergenSwitches.length, 12);
   assert.deepStrictEqual(b.allergenSwitches[0], { id: 'milk', label: 'Milk', nn: ['Milk', 'Dairy'] });
   assert.strictEqual(b.allergenSwitches[4].note, 'Includes coconut');
   assert.ok(b.allergenSwitches.every(s => s.kw === undefined));
@@ -259,5 +259,5 @@ test('bootstrap lists the allergen switches without keywords', () => {
 test('bootstrap lists the preference switches', () => {
   const b = JSON.parse(JSON.stringify(g.apiBootstrapImpl_(seeded(), { iso: '2026-10-22', minutes: 600 })));
   assert.deepStrictEqual(b.preferenceSwitches.map(p => p.id), ['gff', 'halal', 'hearthealthy', 'vegan', 'vegetarian']);
-  assert.strictEqual(b.allergenSwitches.length, 11);
+  assert.strictEqual(b.allergenSwitches.length, 12);
 });

@@ -216,3 +216,10 @@ test('traits stored before Pork was an allergen are re-sorted when served', () =
   assert.deepStrictEqual(a.a, ['Soy', 'Pork']);
   assert.deepStrictEqual(a.d, ['Halal']);
 });
+
+test('items the beef check flags carry the beef switch even without the word beef', () => {
+  const s = store();
+  s.save('MenuData', s.load('MenuData').map(r => r.itemOid === 'BEEF' ? Object.assign({}, r, { itemName: 'Cheeseburger', ingredientsRaw: 'patty, bun', traitsJson: JSON.stringify({ allergens: [], diet: [] }) }) : r));
+  const it = JSON.parse(JSON.stringify(g.mealPayload_(g.apiMealImpl_(s, '2026-10-22', '1', 'Dinner')))).all.find(i => i.o === 'BEEF');
+  assert.ok(it.ax.includes('beef'), JSON.stringify(it));
+});

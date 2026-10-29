@@ -19,6 +19,8 @@ function allergenFields_(it) {
   // Re-sort with today's switch list, so rows stored before Pork counted as an allergen still read right.
   if (t) t = splitTraits((t.allergens || []).concat(t.diet || []));
   const inferred = inferredSwitches(it.ingredientsRaw);
+  // The beef check also reads names (burgers, steaks), so its verdict feeds the Beef switch.
+  if (it.beefStatus === 'beef' && inferred.indexOf('beef') === -1) inferred.push('beef');
   // A row whose label never loaded (pending, errored) has no ingredient status; it must not default to 'ok' on the phone.
   return Object.assign({ ingredientStatus: it.ingredientStatus || 'missing' }, t ? { allergens: t.allergens || [], diet: (t.diet || []).length ? t.diet : null } : {},
     inferred.length ? { inferred } : {});
