@@ -174,3 +174,9 @@ test('filter screens explain missing allergen info, Picks renumber, header says 
 test('wide screens get a sidebar holding the existing controls', () => {
   for (const s of ['id="controls"', 'id="sideControls"', '@media (min-width:700px)', '@media (min-width:1100px)', '<div class="brand"', 'function placeControls(']) assert.ok(page.includes(s), s);
 });
+
+test('wide screens show item lists as card grids', () => {
+  const wide = page.slice(page.indexOf('@media (min-width:700px){'));
+  assert.ok(wide.includes('grid-template-columns:repeat(auto-fill,minmax(260px,1fr))'));
+  assert.ok(page.includes('.row.sel'));
+});
