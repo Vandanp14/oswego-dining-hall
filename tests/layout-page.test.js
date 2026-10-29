@@ -21,3 +21,9 @@ test('mode: phone below 700, tablet to 1099, desktop from 1100', () => {
   assert.strictEqual(L.mode(1100), 'desktop');
   assert.strictEqual(L.mode(2560), 'desktop');
 });
+
+test('sheets dock as a side panel only on desktop', () => {
+  assert.strictEqual(L.sheetMode('desktop'), 'panel');
+  assert.strictEqual(L.sheetMode('tablet'), 'modal');
+  assert.strictEqual(L.sheetMode('phone'), 'modal');
+});

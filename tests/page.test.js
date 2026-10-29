@@ -180,3 +180,9 @@ test('wide screens show item lists as card grids', () => {
   assert.ok(wide.includes('grid-template-columns:repeat(auto-fill,minmax(260px,1fr))'));
   assert.ok(page.includes('.row.sel'));
 });
+
+test('desktop detail panel: empty state, non-modal, no history entry', () => {
+  for (const s of ['Select an item to see its nutrition label, allergens and ingredients.', "S.sheetMode === 'panel'", "setAttribute('aria-modal'", "setAttribute('role'", 'function panelEmpty(']) assert.ok(page.includes(s), s);
+  const show = page.slice(page.indexOf('function showSheet('), page.indexOf('function hideSheet('));
+  assert.ok(show.indexOf("S.sheetMode === 'panel'") < show.indexOf('history.pushState'), 'panel branch returns before history is touched');
+});

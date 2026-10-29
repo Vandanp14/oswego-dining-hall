@@ -216,7 +216,25 @@ nav .brand,#sideControls{display:none}
   .row.sel .item{box-shadow:inset 0 0 0 2px var(--accent)}
   .day-seg{max-width:360px}
 }
-@media (min-width:1100px){:root{--side:240px}}
+@media (min-width:700px) and (max-width:1099px){
+  .sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(560px,calc(100vw - 48px));max-width:none;max-height:85vh;margin:0;border-radius:14px;padding-bottom:0;
+    box-shadow:0 12px 40px rgba(0,0,0,.18);transform:translate(-50%,-46%);opacity:0;transition:transform .3s var(--ease),opacity .2s ease}
+  .sheet.open{transform:translate(-50%,-50%);opacity:1}
+  .grip{cursor:default}.grabber{visibility:hidden;height:8px}
+}
+@media (min-width:1100px){
+  :root{--side:240px;--panel:400px}
+  body{padding-right:calc(var(--panel) + var(--gut))}
+  .mini{right:calc(var(--panel) + var(--gut))}
+  .toast{left:calc(var(--side) + var(--gut) + (100vw - var(--side) - var(--panel) - 2 * var(--gut)) / 2)}
+  .sheet{top:0;bottom:0;left:auto;right:var(--gut);width:var(--panel);max-width:none;max-height:none;margin:0;border-radius:0;padding-bottom:0;z-index:5;
+    box-shadow:none;border-left:.5px solid var(--hair);transform:none!important;opacity:1!important;transition:none}
+  .sheet .grabber{display:none}
+  .sheet .sheet-head{padding-top:calc(env(safe-area-inset-top) + 18px)}
+  .sheet.empty .done{display:none}
+  .scrim{display:none!important}
+  .panel-empty{margin-top:30vh;text-align:center;color:var(--muted);font-size:15px;line-height:1.5;padding:0 24px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
@@ -371,7 +389,9 @@ nav .brand,#sideControls{display:none}
 (function (w) {
   'use strict';
   function mode(width) { return width < 700 ? 'phone' : width < 1100 ? 'tablet' : 'desktop'; }
-  w.Layout = { mode: mode };
+  // Desktop docks sheets as a right-side detail panel; phone and tablet open them over the page.
+  function sheetMode(m) { return m === 'desktop' ? 'panel' : 'modal'; }
+  w.Layout = { mode: mode, sheetMode: sheetMode };
 })(window);
 </script>
 <script id="allergens">
@@ -809,7 +829,8 @@ nav .brand,#sideControls{display:none}
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + (opts.rankNo || it.rank) + '</div>' : '';
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
     S.shown[scope + '|' + it.itemOid] = it;
-    return '<div class="row"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
+    var sel = S.sheetMode === 'panel' && S.selKey === scope + '|' + it.itemOid ? ' sel' : '';
+    return '<div class="row' + sel + '"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + tags + '</div>' +
       (opts && (opts.ranked || opts.noStation) ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
       (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
   }
@@ -872,6 +893,13 @@ nav .brand,#sideControls{display:none}
   function setSheetY(y) { sheet.y = y; $('sheet').style.transform = y ? 'translateY(' + y + 'px)' : ''; }
 
   function openSheet(it, scope) {
+    if (S.sheetMode === 'panel') {
+      Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+      S.selKey = scope + '|' + it.itemOid;
+      Array.prototype.forEach.call(document.querySelectorAll('button.item'), function (b) {
+        if (b.dataset.scope === scope && b.dataset.oid === String(it.itemOid)) b.parentNode.classList.add('sel');
+      });
+    }
     showSheet(it.itemName, [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · '), sheetContent(it, scope));
     // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
     var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
@@ -898,6 +926,14 @@ nav .brand,#sideControls{display:none}
 
   function showSheet(title, sub, bodyHtml) {
     var el = $('sheet');
+    if (S.sheetMode === 'panel') {
+      // Docked panel on desktop: no scrim, scroll lock, focus trap or history entry; the list stays usable.
+      if (el.classList.contains('empty')) sheet.from = document.activeElement;
+      $('sheetTitle').textContent = title; $('sheetSub').textContent = sub;
+      $('sheetBody').innerHTML = bodyHtml; $('sheetBody').scrollTop = 0;
+      el.classList.remove('empty'); el.focus();
+      return;
+    }
     // A sheet opened from inside another keeps the first opener, so closing returns focus to the page.
     if ($('sheet').hidden) sheet.from = document.activeElement;
     $('sheetTitle').textContent = title;
@@ -915,6 +951,12 @@ nav .brand,#sideControls{display:none}
 
   function hideSheet() {
     var el = $('sheet');
+    if (S.sheetMode === 'panel') {
+      if (el.classList.contains('empty')) return;
+      panelEmpty();
+      if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
+      return;
+    }
     if (el.hidden) return;
     el.classList.remove('open', 'drag'); $('scrim').classList.remove('open'); setSheetY(0);
     document.documentElement.classList.remove('locked');
@@ -922,11 +964,39 @@ nav .brand,#sideControls{display:none}
     if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
   }
 
+  function panelEmpty() {
+    var el = $('sheet');
+    el.classList.add('empty');
+    $('sheetTitle').textContent = 'Details'; $('sheetSub').textContent = '';
+    $('sheetBody').innerHTML = '<p class="panel-empty">Select an item to see its nutrition label, allergens and ingredients.</p>';
+    S.selKey = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+  }
+  // Switching between the docked panel and the pop-up resets any half-open modal state.
+  function setSheetMode(mode) {
+    var el = $('sheet');
+    if (S.sheetMode === mode) return;
+    S.sheetMode = mode;
+    $('scrim').classList.remove('open'); $('scrim').hidden = true;
+    document.documentElement.classList.remove('locked');
+    el.classList.remove('drag'); setSheetY(0);
+    if (history.state && history.state.sheet) history.replaceState(null, '');
+    if (mode === 'panel') {
+      el.setAttribute('role', 'region'); el.setAttribute('aria-modal', 'false');
+      el.hidden = false; el.classList.add('open'); panelEmpty();
+    } else {
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      el.hidden = true; el.classList.remove('open', 'empty');
+      S.selKey = null;
+      Array.prototype.forEach.call(document.querySelectorAll('.row.sel'), function (r) { r.classList.remove('sel'); });
+    }
+  }
   function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
   window.addEventListener('popstate', hideSheet);
 
   // Drag the grabber or header down to dismiss; the sheet tracks the finger 1:1 and honours a quick flick.
   $('grip').addEventListener('pointerdown', function (e) {
+    if (S.layout !== 'phone') return;
     if (e.target.closest('button')) return;
     $('grip').setPointerCapture(e.pointerId);
     sheet.drag = { y0: e.clientY, t: e.timeStamp, last: e.clientY, lt: e.timeStamp, v: 0 };
@@ -948,6 +1018,10 @@ nav .brand,#sideControls{display:none}
   $('grip').addEventListener('pointercancel', endDrag);
   $('scrim').addEventListener('click', closeSheet);
   document.addEventListener('keydown', function (e) {
+    if (S.sheetMode === 'panel') {
+      if (e.key === 'Escape' && !$('sheet').classList.contains('empty') && $('sheet').contains(document.activeElement)) { e.preventDefault(); hideSheet(); }
+      return;
+    }
     if ($('sheet').hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Tab') {
@@ -1235,7 +1309,7 @@ nav .brand,#sideControls{display:none}
     if (mode === 'phone') { if (c.parentNode !== document.querySelector('header')) document.querySelector('header').appendChild(c); }
     else if (c.parentNode !== side) side.appendChild(c);
   }
-  function applyLayout() { S.layout = Layout.mode(window.innerWidth); placeControls(S.layout); }
+  function applyLayout() { S.layout = Layout.mode(window.innerWidth); placeControls(S.layout); setSheetMode(Layout.sheetMode(S.layout)); }
   if (window.matchMedia) ['(min-width:700px)', '(min-width:1100px)'].forEach(function (q) {
     var m = matchMedia(q); if (m.addEventListener) m.addEventListener('change', applyLayout); else if (m.addListener) m.addListener(applyLayout);
   });
