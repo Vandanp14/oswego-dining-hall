@@ -644,6 +644,89 @@ nav .brand,#sideControls{display:none}
     var p = partialText(s, label);
     return formatValue(s, unit) + (p ? ' · ' + p : '');
   }
+  // ---- Temporary storage: one tab's sessionStorage, checked strictly because a browser can restore anything into it ----
+  var SESSION_KEY = 'fa2:my-plate:v1', MAX_CHARS = 48000;
+  function boundedText(v, max) { return typeof v === 'string' && v.length <= max; }
+  function okList(v) { return v === null || (Array.isArray(v) && v.length <= 40 && v.every(function (x) { return boundedText(x, 100); })); }
+  function okStatus(v) { return v === null || (typeof v === 'string' && /^[a-z_-]{1,30}$/i.test(v)); }
+  function okNumber(v) { return v === null || known(v) !== null; }
+  // A whitelisted copy of a saved entry, or null when any field has the wrong shape. Nothing gets repaired.
+  function cleanEntry(e) {
+    if (!e || typeof e !== 'object' || !validId(e.itemOid) || !boundedText(e.itemName, 300) || !e.itemName || !boundedText(e.station, 200) || !boundedText(e.servingText, 200) || !validServings(e.servings)) return null;
+    var nu = e.nutrition;
+    if (!nu || typeof nu !== 'object' || !NUTRIENTS.every(function (k) { return okNumber(nu[k]); })) return null;
+    var both = nu.totalCarbsG !== null && nu.fiberG !== null;
+    if (nu.netCarbsG !== (both ? Math.max(0, nu.totalCarbsG - nu.fiberG) : null)) return null;
+    if (known(e.sourceUpdatedAt) === null || !okList(e.allergens) || !okList(e.diet) || !okList(e.inferred)) return null;
+    if (!okStatus(e.ingredientStatus) || !okStatus(e.beefStatus) || !okStatus(e.nutritionStatus) || !okStatus(e.status)) return null;
+    var n = {};
+    NUTRIENTS.forEach(function (k) { n[k] = nu[k]; });
+    return { itemOid: e.itemOid, itemName: e.itemName, station: e.station, servingText: e.servingText, servings: e.servings, nutrition: n, sourceUpdatedAt: e.sourceUpdatedAt,
+      allergens: e.allergens && e.allergens.slice(), diet: e.diet && e.diet.slice(), inferred: e.inferred && e.inferred.slice(),
+      ingredientStatus: e.ingredientStatus, beefStatus: e.beefStatus, nutritionStatus: e.nutritionStatus, status: e.status };
+  }
+  function cleanPlate(p) {
+    if (!p || typeof p !== 'object' || p.version !== 1 || !validDate(p.createdServiceDate) || !parseScope(p.scope) || !boundedText(p.hallName, 200)) return null;
+    if (!Array.isArray(p.items) || !p.items.length || p.items.length > MAX_ITEMS) return null;
+    var seen = Object.create(null), items = [];
+    for (var i = 0; i < p.items.length; i++) {
+      var e = cleanEntry(p.items[i]);
+      if (!e || seen[e.itemOid]) return null;
+      seen[e.itemOid] = true; items.push(e);
+    }
+    return { version: 1, createdServiceDate: p.createdServiceDate, scope: p.scope, hallName: p.hallName, items: items };
+  }
+  // Memory is the live copy for this page. After the first read storage is only written to, so a failed delete can't come back.
+  function createSession(o) {
+    var storage = o.storage || null, serviceDate = o.serviceDate;
+    var live = null, started = false, ok = !!storage, once = null;
+    function attempt(fn) {
+      if (!storage) { ok = false; return; }
+      try { fn(); ok = true; } catch (e) { ok = false; }
+    }
+    function drop() { attempt(function () { storage.removeItem(SESSION_KEY); }); }
+    function result(notice) {
+      var note = notice || once || (ok ? null : 'storage');
+      once = null;
+      return { plate: live ? copy(live) : null, persistence: ok ? 'session' : 'memory', notice: note };
+    }
+    function restore(nowMs) {
+      var raw = null;
+      attempt(function () { raw = storage.getItem(SESSION_KEY); });
+      if (raw === null || raw === undefined) return;
+      var parsed = null;
+      if (typeof raw === 'string' && raw.length <= MAX_CHARS) { try { parsed = cleanPlate(JSON.parse(raw)); } catch (e) { parsed = null; } }
+      if (!parsed || parsed.createdServiceDate > serviceDate(nowMs)) { once = 'invalid'; drop(); return; }
+      live = parsed;
+    }
+    function expire(nowMs) {
+      if (live && serviceDate(nowMs) > live.createdServiceDate) { live = null; once = 'expired'; drop(); }
+    }
+    function sync(nowMs) {
+      if (!started) { started = true; restore(nowMs); }
+      expire(nowMs);
+    }
+    function read(nowMs) { sync(nowMs); return result(); }
+    function clear(nowMs) {
+      sync(nowMs);
+      live = null;
+      drop();
+      return result();
+    }
+    function write(plate, nowMs) {
+      if (plate === null) return clear(nowMs);
+      sync(nowMs);
+      var clean = cleanPlate(plate), today = serviceDate(nowMs);
+      if (!clean || clean.createdServiceDate > today) return result('invalid');
+      if (clean.createdServiceDate < today) return result('expired');
+      var text = JSON.stringify(clean);
+      if (text.length > MAX_CHARS) return result('invalid');
+      live = clean;
+      attempt(function () { storage.setItem(SESSION_KEY, text); });
+      return result();
+    }
+    return { read: read, write: write, clear: clear };
+  }
   // Reads only what it is handed. An item counts as removed only against a complete, newer copy of the same meal.
   function warnings(plate, o) {
     var out = { hiddenIds: [], removedIds: [] };
@@ -661,7 +744,7 @@ nav .brand,#sideControls{display:none}
     return out;
   }
   w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, setServings: setServings, remove: remove, totals: totals,
-    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope };
+    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope, createSession: createSession };
 })(window);
 </script>
 <script>
