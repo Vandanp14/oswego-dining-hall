@@ -18,13 +18,28 @@ const rows = items.map((it, i) => {
     nutritionStatus: 'ok', ingredientStatus: beef === 'unknown' ? 'missing' : 'ok', status: 'ok',
     traitsJson: i % 11 === 5 ? '' : JSON.stringify(g.splitTraits(it.traits)) };
 });
+// My Plate fixtures: known numbers, missing and zero values, one id at two stations, hostile text, an allergen, and a second meal.
+const milkTraits = JSON.stringify(g.splitTraits(['Milk']));
+const plateRow = (key, name, station, itemOid, n, over) => Object.assign({ recordKey: key, scopeKey: '2026-10-22|1|Breakfast', menuDate: '2026-10-22', hallName: 'Lakeside Dining Hall', unitOid: '1', mealName: 'Breakfast',
+  menuOid: '9527036', courseOid: '', categoryName: station, itemOid, itemName: name, servingText: '1 serving (120g)', caloriesKcal: n[0], proteinG: n[1], totalCarbsG: n[2], fiberG: n[3], netCarbsG: n[2] == null || n[3] == null ? null : Math.max(0, n[2] - n[3]), fatG: n[4],
+  ingredientsRaw: 'Ingredients for ' + name, beefStatus: 'clear', beefReason: 'no beef detected in ingredients', nutritionStatus: 'ok', ingredientStatus: 'ok', status: 'ok', traitsJson: JSON.stringify(g.splitTraits([])) }, over);
+const plateRows = [
+  plateRow('p1', 'Plate Test Chicken', 'Grill', '900001', [200, 30, 4, 1, 8]),
+  plateRow('p2', 'Plate Test Chicken', 'Deli', '900001', [999, 99, 9, 9, 9]),
+  plateRow('p3', 'Plate Test Rice', 'Sides', '900002', [100, 2, 22, 2, 0]),
+  plateRow('p4', 'Plate Test NoData', 'Sides', '-900003', [null, null, null, null, null], { nutritionStatus: 'missing' }),
+  plateRow('p5', 'Plate Test Zero', 'Sides', '900004', [0, 0, 0, 0, 0]),
+  plateRow('p6', 'Plate Test Milk', 'Sides', '900005', [150, 8, 12, 0, 8], { traitsJson: milkTraits }),
+  plateRow('p7', 'Hostile <img src=x onerror=window.__pwn=1> "Name" & Co', 'Sides', '900006', [50, 1, 1, 0, 1]),
+  plateRow('p8', 'Plate Cross Soup', 'Soup', '900007', [120, 9, 14, 3, 2], { recordKey: 'p8', scopeKey: '2026-10-22|2|Lunch', unitOid: '2', mealName: 'Lunch', hallName: 'Cooper Dining Hall' }),
+];
 const store = memStore({
-  MenuData: rows,
+  MenuData: rows.concat(plateRows),
   Runs: [
     { scopeKey: '2026-10-22|1|Breakfast', menuDate: '2026-10-22', unitOid: '1', hallName: 'Lakeside Dining Hall', mealName: 'Breakfast', complete: true, discovered: rows.length, updatedAt: Date.parse('2026-10-22T08:10:00Z') },
     { scopeKey: '2026-10-22|1|Lunch', menuDate: '2026-10-22', unitOid: '1', mealName: 'Lunch', complete: false, discovered: 12, updatedAt: 1 },
     { scopeKey: '2026-10-22|1|Dinner', menuDate: '2026-10-22', unitOid: '1', mealName: 'Dinner', complete: true, discovered: 0, updatedAt: 1 },
-    { scopeKey: '2026-10-22|2|Lunch', menuDate: '2026-10-22', unitOid: '2', mealName: 'Lunch', complete: true, discovered: 0, updatedAt: 1 },
+    { scopeKey: '2026-10-22|2|Lunch', menuDate: '2026-10-22', unitOid: '2', mealName: 'Lunch', complete: true, discovered: 1, updatedAt: Date.parse('2026-10-22T08:10:00Z') },
     { scopeKey: '2026-10-23|1|Breakfast', menuDate: '2026-10-23', unitOid: '1', mealName: 'Breakfast', complete: true, discovered: 0, updatedAt: 1 },
   ],
 });

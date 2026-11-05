@@ -103,8 +103,15 @@ html.locked,html.locked body{overflow:hidden}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:1px;letter-spacing:.01em}
 .tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--unk-soft);color:var(--unk)}
 .tag.alg{background:#EDEDF0;color:#3C3C43;font-weight:500}
-.hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}#allergenBtn{padding:0 2px}
-.hrs.on{color:var(--accent-strong);font-weight:600}
+.hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+/* Hours is information, so it reads as a disclosure row. Filters and My Plate are actions, so they look like buttons. */
+#hoursLine{width:100%;margin:4px 0 0;padding:0 2px}#hoursLine .chev{margin-left:auto}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.act{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--card);color:var(--accent-strong);font-size:14px;font-weight:600;text-align:left;box-shadow:0 0 0 .5px rgba(0,0,0,.06);touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
+.act:active{background:var(--press);transform:scale(.97)}
+.act.on{background:var(--accent-soft)}
+.act .ico{width:18px;height:18px}
+.act-n{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
 .banner.filt{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .banner.filt .lnk{min-height:44px;margin:-10px 0 -12px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 16px;border:0;background:none;text-align:left;font-size:16px;color:var(--text);position:relative}
@@ -188,7 +195,28 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .row-btns{display:flex;gap:8px;margin-top:12px}.row-btns .btn{flex:1}
 .note{font-size:13px;color:var(--muted);margin:8px 16px 0;line-height:1.45}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:rgba(30,30,32,.92);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:500;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+/* Blocking dialog: the first-visit notice on wide screens and My Plate confirmations everywhere. Dims the page; the detail panel never does. */
+.dlg-scrim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.32);opacity:0;transition:opacity .2s ease}
+.dlg-scrim.open{opacity:1}
+.dlg{position:fixed;left:50%;top:50%;z-index:31;width:min(480px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:24px;border-radius:16px;background:var(--bg);
+  box-shadow:0 20px 60px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.06);opacity:0;transform:translate(-50%,-48%) scale(.98);
+  transition-property:opacity,transform;transition-duration:.15s;transition-timing-function:ease-in}
+.dlg.open{opacity:1;transform:translate(-50%,-50%);transition-duration:.25s;transition-timing-function:var(--ease)}
+.dlg h2{font:700 22px/1.2 var(--display);letter-spacing:-.015em;margin:0 0 14px;text-wrap:balance}
+.dlg:focus{outline:none}
 nav .brand,#sideControls{display:none}
+.mp-status{margin:0 0 12px;color:var(--accent-strong);font-weight:500}.mp-status:empty{display:none}
+.dlg .btn{padding:0 10px}
+.mp-sel{width:auto;min-width:88px;background-color:var(--bg)}
+.mp-row{position:relative;padding:12px 16px}.mp-row+.mp-row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.mp-row .tag:first-of-type{margin-left:6px}
+.mp-ctl{display:flex;align-items:center;gap:8px;margin-top:6px}.mp-ctl label{font-size:14px;color:var(--text2)}
+.btn,.mp-rm{touch-action:manipulation}
+.mp-rm{margin-left:auto;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--accent);font-size:15px;font-weight:600}
+.mp-val{color:var(--text)!important;font-weight:600}.mp-val small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:1px}
+.mp-empty h3{margin:0;font-size:17px;font-weight:600;color:var(--text)}.mp-empty h3:focus{outline:none}
+.mp-empty{padding:32px 16px}
+.mp-notes .note{margin-top:8px}
 /* Wide screens (layout A): the tab bar becomes a left sidebar holding the hall, meal, hours and Allergens controls.
    Everything is capped at 1600 px; --gut is the empty space on each side beyond that. */
 @media (min-width:700px){
@@ -209,6 +237,8 @@ nav .brand,#sideControls{display:none}
   #sideControls #mealBar::before{flex-basis:100%;margin-bottom:0}
   #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
   #sideControls .hrs{margin:0;padding:0 6px}
+  #sideControls .acts{display:flex;flex-direction:column;gap:6px}
+  #sideControls .act>span:not(.act-n){flex:1}
   .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
   .toast{left:calc(50% + var(--side) / 2);bottom:24px}
   .stations{margin:0 -28px 4px;padding:8px 28px}
@@ -231,18 +261,9 @@ nav .brand,#sideControls{display:none}
   #sideControls #mealBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #sideControls #mealBar::before{grid-column:1/-1}
   #sideControls #mealBar .chip{padding:0 8px;text-align:center}
-  #sideControls #allergenBtn{justify-content:space-between;min-height:44px;margin-top:6px;padding:0 12px;border-radius:10px;background:var(--card);color:var(--text);font-weight:500;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
-  #sideControls #allergenBtn::after{content:"";width:7px;height:7px;border:solid var(--chev);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);margin-right:4px}
-  #sideControls #allergenBtn.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
-  /* First-visit notice: a blocking task, so it dims the page (the detail panel never does). */
-  .dlg-scrim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.32);opacity:0;transition:opacity .2s ease}
-  .dlg-scrim.open{opacity:1}
-  .dlg{position:fixed;left:50%;top:50%;z-index:31;width:min(480px,calc(100vw - 48px));max-height:85vh;overflow:auto;padding:24px;border-radius:16px;background:var(--bg);
-    box-shadow:0 20px 60px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.06);opacity:0;transform:translate(-50%,-48%) scale(.98);
-    transition-property:opacity,transform;transition-duration:.15s;transition-timing-function:ease-in}
-  .dlg.open{opacity:1;transform:translate(-50%,-50%);transition-duration:.25s;transition-timing-function:var(--ease)}
-  .dlg h2{font:700 22px/1.2 var(--display);letter-spacing:-.015em;margin:0 0 14px;text-wrap:balance}
-  .dlg:focus{outline:none}
+  #sideControls #allergenBtn,#sideControls #myPlateBtn{justify-content:space-between;min-height:44px;margin-top:6px;padding:0 12px;border-radius:10px;background:var(--card);color:var(--text);font-weight:500;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
+  #sideControls #allergenBtn::after,#sideControls #myPlateBtn::after{content:"";width:7px;height:7px;border:solid var(--chev);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);margin-right:4px}
+  #sideControls #allergenBtn.on,#sideControls #myPlateBtn.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
   /* The sidebar keeps the context, so the compact title bar would only cover the sticky station chips. */
   .mini{display:none}
   main .group .item:focus-visible{outline-offset:-2px;border-radius:var(--r)}
@@ -272,8 +293,20 @@ nav .brand,#sideControls{display:none}
   .panel-empty b{color:var(--text2);font-size:17px;font-weight:600}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}
-  .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}}
+  .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}.act:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
+#myPlatePrint{display:none}
+@media print{
+  html.mp-printing,html.mp-printing body{overflow:visible!important;height:auto!important;background:#fff!important}
+  html.mp-printing body{padding:0!important}
+  html.mp-printing body>*:not(#myPlatePrint){display:none!important}
+  html.mp-printing #myPlatePrint{display:block;color:#000;font:11pt/1.4 var(--font)}
+  #myPlatePrint h1{font:700 20pt/1.2 var(--font);margin:0 0 6pt}
+  #myPlatePrint h2{font:700 13pt/1.2 var(--font);margin:14pt 0 4pt;break-after:avoid;page-break-after:avoid}
+  #myPlatePrint p{margin:0 0 4pt}
+  .mp-p-row{padding:5pt 0;border-bottom:.5pt solid #000;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere}
+  .mp-p-total{display:flex;justify-content:space-between;gap:16pt}.mp-p-total span:last-child{text-align:right}
+}
 </style>
 </head>
 <body>
@@ -285,7 +318,7 @@ nav .brand,#sideControls{display:none}
   <div id="controls">
   <div id="hallBar" data-label="Hall"></div>
   <div class="chips" id="mealBar" data-label="Meal"></div>
-  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Filters</button></div>
+  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><div class="acts"><button class="act" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Filters</button><button class="act" id="myPlateBtn" data-my-plate aria-haspopup="dialog">My Plate</button></div></div>
   </div>
 </header>
 <main id="view"></main>
@@ -305,6 +338,7 @@ nav .brand,#sideControls{display:none}
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
   <div id="sideControls"></div>
 </nav>
+<div id="myPlatePrint"></div>
 <script>window.__BOOT = null;</script>
 <script id="analytics">
 // Vercel Web Analytics on the Vercel page only: page views plus the app's named events. No cookies.
@@ -551,6 +585,232 @@ nav .brand,#sideControls{display:none}
   w.Menu = { sections: sections };
 })(window);
 </script>
+<script id="my-plate">
+// My Plate helpers (pure): a temporary meal calculator built from a copy of menu nutrition.
+// Nothing here touches the page or the network. Missing values stay null, never zero.
+(function (w) {
+  'use strict';
+  var NUTRIENTS = ['caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG'];
+  var MAX_ITEMS = 30, MIN_SERVINGS = 0.5, MAX_SERVINGS = 5;
+  function validServings(s) { return typeof s === 'number' && s >= MIN_SERVINGS && s <= MAX_SERVINGS && Number.isInteger(s * 2); }
+  // NetNutrition ids are numeric strings; composed salad ids can be negative.
+  function validId(id) { return typeof id === 'string' && /^-?\d{1,20}$/.test(id); }
+  function validDate(d) {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    var t = new Date(d + 'T00:00:00Z');
+    return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  }
+  function parseScope(scope) {
+    var p = typeof scope === 'string' ? scope.split('|') : [];
+    if (p.length !== 3 || !validDate(p[0]) || !/^\d{1,20}$/.test(p[1]) || !p[2] || p[2].length > 200) return null;
+    return { date: p[0], unit: p[1], meal: p[2] };
+  }
+  function known(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; }
+  function text(v, max) { return (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max); }
+  function list(v) {
+    if (!Array.isArray(v)) return null;
+    return v.filter(function (x) { return typeof x === 'string'; }).slice(0, 40).map(function (x) { return x.slice(0, 100); });
+  }
+  function status(v) { return typeof v === 'string' ? v.slice(0, 30) : null; }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+
+  function snapshot(item, servings, sourceUpdatedAt) {
+    if (!item || !validServings(servings)) return null;
+    var id = typeof item.itemOid === 'number' ? String(item.itemOid) : item.itemOid;
+    if (!validId(id)) return null;
+    var carbs = known(item.totalCarbsG), fiber = known(item.fiberG);
+    return {
+      itemOid: id, itemName: text(item.itemName, 300) || 'Unnamed item', station: text(item.categoryName || item.courseName, 200), servingText: text(item.servingText, 200), servings: servings,
+      nutrition: { caloriesKcal: known(item.caloriesKcal), proteinG: known(item.proteinG), totalCarbsG: carbs, fiberG: fiber,
+        netCarbsG: carbs !== null && fiber !== null ? Math.max(0, carbs - fiber) : null, fatG: known(item.fatG) },
+      sourceUpdatedAt: known(sourceUpdatedAt) || 0,
+      allergens: list(item.allergens), diet: list(item.diet), inferred: list(item.inferred),
+      ingredientStatus: status(item.ingredientStatus), beefStatus: status(item.beefStatus), nutritionStatus: status(item.nutritionStatus), status: status(item.status),
+    };
+  }
+  function indexOf(plate, id) {
+    for (var i = 0; plate && i < plate.items.length; i++) if (plate.items[i].itemOid === id) return i;
+    return -1;
+  }
+  // Nothing changes until every confirmation is in: the filter question comes before the replace question.
+  function add(plate, entry, c) {
+    var keep = function (reason) { return { plate: plate, changed: false, reason: reason }; };
+    if (!entry || !validId(entry.itemOid) || !validServings(entry.servings) || !c || !parseScope(c.scope) || !validDate(c.createdServiceDate)) return keep('invalid');
+    var same = !!plate && plate.scope === c.scope, at = same ? indexOf(plate, entry.itemOid) : -1;
+    if (same && at === -1 && plate.items.length >= MAX_ITEMS) return keep('full');
+    if (c.hiddenReason && !c.confirmedHidden) return keep('filter-confirm');
+    if (plate && !same && !c.confirmedReplace) return keep('scope-confirm');
+    var next = same ? copy(plate) : { version: 1, createdServiceDate: c.createdServiceDate, scope: c.scope, hallName: text(c.hallName, 200), items: [] };
+    if (at === -1) { next.items.push(copy(entry)); return { plate: next, changed: true, reason: 'added' }; }
+    var was = next.items[at].servings, want = was + entry.servings;
+    next.items[at].servings = Math.min(want, MAX_SERVINGS);
+    return want > MAX_SERVINGS ? { plate: next, changed: next.items[at].servings !== was, reason: 'capped' } : { plate: next, changed: true, reason: 'added' };
+  }
+  function setServings(plate, id, servings) {
+    var at = indexOf(plate, id);
+    if (at === -1 || !validServings(servings)) return plate;
+    var next = copy(plate);
+    next.items[at].servings = servings;
+    return next;
+  }
+  function remove(plate, id) {
+    var at = indexOf(plate, id);
+    if (at === -1) return plate;
+    if (plate.items.length === 1) return null;
+    var next = copy(plate);
+    next.items.splice(at, 1);
+    return next;
+  }
+  // Sums keep full precision; only formatTotal rounds.
+  function totals(plate) {
+    var items = (plate && plate.items) || [], out = {};
+    NUTRIENTS.forEach(function (key) {
+      var sum = null, missing = 0;
+      items.forEach(function (e) {
+        var v = e.nutrition[key];
+        if (v === null || v === undefined) missing++; else sum = (sum || 0) + v * e.servings;
+      });
+      out[key] = { value: sum, missing: missing, count: items.length };
+    });
+    return out;
+  }
+  function formatValue(s, unit) { return s.value === null ? 'Not available' : (Math.round(s.value * 10) / 10) + (unit ? ' ' + unit : ''); }
+  function partialText(s, label) { return s.value !== null && s.missing ? 'Partial — ' + s.missing + (s.missing === 1 ? ' item' : ' items') + ' missing ' + label : ''; }
+  function formatTotal(s, label, unit) {
+    var p = partialText(s, label);
+    return formatValue(s, unit) + (p ? ' · ' + p : '');
+  }
+  // ---- Temporary storage: one tab's sessionStorage, checked strictly because a browser can restore anything into it ----
+  var SESSION_KEY = 'fa2:my-plate:v1', MAX_CHARS = 48000;
+  function boundedText(v, max) { return typeof v === 'string' && v.length <= max; }
+  function okList(v) { return v === null || (Array.isArray(v) && v.length <= 40 && v.every(function (x) { return boundedText(x, 100); })); }
+  function okStatus(v) { return v === null || (typeof v === 'string' && /^[a-z_-]{1,30}$/i.test(v)); }
+  function okNumber(v) { return v === null || known(v) !== null; }
+  // A whitelisted copy of a saved entry, or null when any field has the wrong shape. Nothing gets repaired.
+  function cleanEntry(e) {
+    if (!e || typeof e !== 'object' || !validId(e.itemOid) || !boundedText(e.itemName, 300) || !e.itemName || !boundedText(e.station, 200) || !boundedText(e.servingText, 200) || !validServings(e.servings)) return null;
+    var nu = e.nutrition;
+    if (!nu || typeof nu !== 'object' || !NUTRIENTS.every(function (k) { return okNumber(nu[k]); })) return null;
+    var both = nu.totalCarbsG !== null && nu.fiberG !== null;
+    if (nu.netCarbsG !== (both ? Math.max(0, nu.totalCarbsG - nu.fiberG) : null)) return null;
+    if (known(e.sourceUpdatedAt) === null || !okList(e.allergens) || !okList(e.diet) || !okList(e.inferred)) return null;
+    if (!okStatus(e.ingredientStatus) || !okStatus(e.beefStatus) || !okStatus(e.nutritionStatus) || !okStatus(e.status)) return null;
+    var n = {};
+    NUTRIENTS.forEach(function (k) { n[k] = nu[k]; });
+    return { itemOid: e.itemOid, itemName: e.itemName, station: e.station, servingText: e.servingText, servings: e.servings, nutrition: n, sourceUpdatedAt: e.sourceUpdatedAt,
+      allergens: e.allergens && e.allergens.slice(), diet: e.diet && e.diet.slice(), inferred: e.inferred && e.inferred.slice(),
+      ingredientStatus: e.ingredientStatus, beefStatus: e.beefStatus, nutritionStatus: e.nutritionStatus, status: e.status };
+  }
+  function cleanPlate(p) {
+    if (!p || typeof p !== 'object' || p.version !== 1 || !validDate(p.createdServiceDate) || !parseScope(p.scope) || !boundedText(p.hallName, 200)) return null;
+    if (!Array.isArray(p.items) || !p.items.length || p.items.length > MAX_ITEMS) return null;
+    var seen = Object.create(null), items = [];
+    for (var i = 0; i < p.items.length; i++) {
+      var e = cleanEntry(p.items[i]);
+      if (!e || seen[e.itemOid]) return null;
+      seen[e.itemOid] = true; items.push(e);
+    }
+    return { version: 1, createdServiceDate: p.createdServiceDate, scope: p.scope, hallName: p.hallName, items: items };
+  }
+  // Memory is the live copy for this page. After the first read storage is only written to, so a failed delete can't come back.
+  function createSession(o) {
+    var storage = o.storage || null, serviceDate = o.serviceDate;
+    var live = null, started = false, ok = !!storage, once = null;
+    function attempt(fn) {
+      if (!storage) { ok = false; return; }
+      try { fn(); ok = true; } catch (e) { ok = false; }
+    }
+    function drop() { attempt(function () { storage.removeItem(SESSION_KEY); }); }
+    function result(notice) {
+      var note = notice || once || (ok ? null : 'storage');
+      once = null;
+      return { plate: live ? copy(live) : null, persistence: ok ? 'session' : 'memory', notice: note };
+    }
+    function restore(nowMs) {
+      var raw = null;
+      attempt(function () { raw = storage.getItem(SESSION_KEY); });
+      if (raw === null || raw === undefined) return;
+      var parsed = null;
+      if (typeof raw === 'string' && raw.length <= MAX_CHARS) { try { parsed = cleanPlate(JSON.parse(raw)); } catch (e) { parsed = null; } }
+      if (!parsed || parsed.createdServiceDate > serviceDate(nowMs)) { once = 'invalid'; drop(); return; }
+      live = parsed;
+    }
+    function expire(nowMs) {
+      if (live && serviceDate(nowMs) > live.createdServiceDate) { live = null; once = 'expired'; drop(); }
+    }
+    function sync(nowMs) {
+      if (!started) { started = true; restore(nowMs); }
+      expire(nowMs);
+    }
+    function read(nowMs) { sync(nowMs); return result(); }
+    function clear(nowMs) {
+      sync(nowMs);
+      live = null;
+      drop();
+      return result();
+    }
+    function write(plate, nowMs) {
+      if (plate === null) return clear(nowMs);
+      sync(nowMs);
+      var clean = cleanPlate(plate), today = serviceDate(nowMs);
+      if (!clean || clean.createdServiceDate > today) return result('invalid');
+      if (clean.createdServiceDate < today) return result('expired');
+      var text = JSON.stringify(clean);
+      if (text.length > MAX_CHARS) return result('invalid');
+      live = clean;
+      attempt(function () { storage.setItem(SESSION_KEY, text); });
+      return result();
+    }
+    return { read: read, write: write, clear: clear };
+  }
+  var TOTALS = [['caloriesKcal', 'Calories', 'calories', 'kcal'], ['proteinG', 'Protein', 'protein', 'g'], ['totalCarbsG', 'Total carbohydrate', 'total carbohydrate', 'g'],
+    ['fiberG', 'Dietary fiber', 'dietary fiber', 'g'], ['netCarbsG', 'Net carbs', 'net carbs', 'g'], ['fatG', 'Total fat', 'total fat', 'g']];
+  var NOTES = ['Estimated from the dining hall’s listed servings. Actual portions and recipes may vary.', 'Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.',
+    '2,000 calories a day is used for general nutrition advice, but calorie needs vary.', 'Allergens as listed by the dining hall; cross-contact is possible. Talk to dining staff about food allergies.',
+    'Temporary on this tab. Resets at the next 3 a.m. Eastern service-day change.'];
+  var HIDDEN_WARNING = 'Some plate items are hidden by your current filters.';
+  // What the printout says, as copied plain data. The page turns it into text nodes.
+  function exportModel(plate, o) {
+    if (!plate) return null;
+    var w = (o && o.warnings) || { hiddenIds: [], removedIds: [] }, sc = parseScope(plate.scope), t = totals(plate);
+    return {
+      title: 'My Plate', hallName: plate.hallName, menuDate: sc.date, mealName: sc.meal, exportedAtText: (o && o.exportedAtText) || '',
+      sourceName: 'SUNY Oswego Dining NetNutrition', sourceUrl: 'https://netnutrition.cbord.com/nn-prod/oswego',
+      rows: plate.items.map(function (e) {
+        var flags = [];
+        if (e.beefStatus === 'beef') flags.push('Beef');
+        else if (e.beefStatus === 'unknown') flags.push('Unverified');
+        if (e.nutritionStatus === 'missing' || e.status === 'error') flags.push('Nutrition missing');
+        if (w.hiddenIds.indexOf(e.itemOid) !== -1) flags.push('Hidden by your current filters');
+        if (w.removedIds.indexOf(e.itemOid) !== -1) flags.push('No longer listed in the refreshed menu');
+        return { itemName: e.itemName, station: e.station, servingText: e.servingText, servings: e.servings, flags: flags,
+          allergensText: !e.allergens ? 'Allergen info not available' : e.allergens.length ? 'Allergens listed: ' + e.allergens.join(', ') : 'None listed by the dining hall' };
+      }),
+      totals: TOTALS.map(function (x) { return { label: x[1], text: formatTotal(t[x[0]], x[2], x[3]) }; }),
+      notices: (w.hiddenIds.length ? [HIDDEN_WARNING] : []).concat(w.removedIds.length ? ['Some plate items are no longer listed in the refreshed menu.'] : []).concat(NOTES),
+    };
+  }
+  // Reads only what it is handed. An item counts as removed only against a complete, newer copy of the same meal.
+  function warnings(plate, o) {
+    var out = { hiddenIds: [], removedIds: [] };
+    if (!plate) return out;
+    var scope = parseScope(plate.scope), meal = o && o.meal, cov = meal && meal.coverage, listed = null;
+    if (cov && scope && meal.menuDate === scope.date && String(meal.unitOid) === scope.unit && meal.mealName === scope.meal &&
+        Array.isArray(meal.all) && cov.complete === true && cov.scraped !== false && typeof cov.updatedAt === 'number' && isFinite(cov.updatedAt)) {
+      listed = Object.create(null);
+      meal.all.forEach(function (it) { listed[String(it.itemOid)] = true; });
+    }
+    plate.items.forEach(function (e) {
+      if (o && o.hideReason && o.hideReason(e)) out.hiddenIds.push(e.itemOid);
+      if (listed && cov.updatedAt > (known(e.sourceUpdatedAt) || 0) && !listed[e.itemOid]) out.removedIds.push(e.itemOid);
+    });
+    return out;
+  }
+  w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, setServings: setServings, remove: remove, totals: totals,
+    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope, createSession: createSession,
+    exportModel: exportModel, TOTALS: TOTALS, NOTES: NOTES, HIDDEN_WARNING: HIDDEN_WARNING };
+})(window);
+</script>
 <script>
 (function () {
   'use strict';
@@ -572,6 +832,8 @@ nav .brand,#sideControls{display:none}
   // Allergen and preference icons, 24 px line art. From Lucide (ISC) and Tabler Icons (pig, MIT); peanut, sesame,
   // coconut and halal drawn for this app in the same style. Licenses: THIRD_PARTY_NOTICES.md.
   var ICON = {
+    sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     milk: '<path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/>',
     eggs: '<path d="M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"/>',
     fish: '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/>',
@@ -635,7 +897,7 @@ nav .brand,#sideControls{display:none}
     var b = $('allergenBtn'); if (!b) return;
     var k = algSel().length;
     b.hidden = !switches().length;
-    b.textContent = k ? 'Filters · ' + k : 'Filters';
+    b.innerHTML = icon('sliders') + '<span>Filters</span>' + (k ? '<span class="act-n num" aria-hidden="true">' + k + '</span>' : '');
     b.classList.toggle('on', !!k);
     b.setAttribute('aria-label', k ? 'Allergen and preference filters, ' + k + ' on' : 'Allergen and preference filters, off');
   }
@@ -656,8 +918,273 @@ nav .brand,#sideControls{display:none}
       '<div class="row-btns"><button class="btn" data-clear-filters' + (sel.length ? '' : ' disabled') + '>Clear filters</button></div>' +
       '<p class="note">This uses what the dining hall lists. Shared equipment means cross-contact is still possible. If you have a food allergy, talk to dining staff or the campus dietitian.</p>';
   }
+  // ---- My Plate: temporary, on this tab only. Nothing in here reports to analytics or reads the network. ----
+  var PLATE_STORAGE_MSG = 'Your plate works, but may be lost when you refresh.';
+  var HIDE_WHY = { listed: 'It lists an allergen or meat you chose to hide.', ingredients: 'Its ingredients mention an allergen or meat you chose to hide.',
+    incomplete: 'Its allergen or ingredient information is missing.', pref: 'The dining hall hasn’t marked it with every preference you picked.' };
+  // food: the item the open sheet shows, kept because a re-render can drop it from S.shown. html: the plate body last painted.
+  var mp = { adding: false, addedAt: -1000, removedAt: -1000, confirm: null, confirmAt: 0, food: null, notice: null, memoryOnly: false, storageSaid: false, html: null };
+  function plateStorage() { try { return window.sessionStorage || null; } catch (e) { return null; } }
+  var plateSession = MyPlate.createSession({ storage: plateStorage(), serviceDate: Net.serviceDateNY });
+
+  // Turns a session result into page state and hands back the plate.
+  function plateResult(r) {
+    if (r.notice === 'expired') { mp.notice = 'Your earlier plate was cleared at the 3 a.m. Eastern service-day change.'; plateSay(mp.notice); }
+    if (r.notice === 'invalid') { mp.notice = r.plate ? 'That change couldn’t be made, so your plate stayed the same.' : 'A saved plate couldn’t be read, so it was cleared.'; plateSay(mp.notice); }
+    // Storage trouble only matters once there is a plate to lose.
+    mp.memoryOnly = r.persistence === 'memory';
+    if (mp.memoryOnly && r.plate && !mp.storageSaid) { mp.storageSaid = true; plateSay(PLATE_STORAGE_MSG); }
+    if (!mp.memoryOnly) mp.storageSaid = false;
+    return r.plate;
+  }
+  // One visible line in the open sheet plus the screen-reader region, or the toast when no sheet shows it.
+  function plateSay(msg) {
+    var el = $('sheet'), up = S.sheetMode === 'panel' ? !el.classList.contains('empty') : !el.hidden && el.classList.contains('open');
+    var spots = up ? el.querySelectorAll('[data-mp-status]') : [];
+    if (!spots.length) { toast(msg); return; }
+    Array.prototype.forEach.call(spots, function (el) { el.textContent = msg; });
+    $('srLive').textContent = msg;
+  }
+  function checkMyPlateExpiry(nowMs) {
+    var plate = plateResult(plateSession.read(nowMs));
+    paintMyPlate(plate);
+    return plate;
+  }
+  function refreshMyPlate() { return checkMyPlateExpiry(Date.now()); }
+  function plateWrite(plate) { var saved = plateResult(plateSession.write(plate, Date.now())); paintMyPlate(saved); return saved; }
+  // A meal already in memory or in a loaded day file. Never starts a load: warnings must not cost a request.
+  function loadedMeal(scope) {
+    if (!S.boot) return null;
+    if (S.meals[scope]) return S.meals[scope];
+    var p = scope.split('|'), f = S.days[p[0]], raw = f && f.meals && f.meals[p[1] + '|' + p[2]];
+    return raw ? (S.meals[scope] = expandMeal(JSON.parse(JSON.stringify(raw)))) : null;
+  }
+  function plateHide(e) { return Allergens.hideReason(e, algSel(), switches(), prefs()); }
+  function plateWarnings(plate) { return MyPlate.warnings(plate, { hideReason: plateHide, meal: plate ? loadedMeal(plate.scope) : null }); }
+  function hallNameOf(unit) { var h = S.boot && S.boot.halls.filter(function (x) { return x.unitOid === unit; })[0]; return h ? h.hallName : ''; }
+  function plateSub(plate) {
+    if (!plate) return 'Temporary on this tab';
+    var sc = MyPlate.parseScope(plate.scope);
+    return [plate.hallName, fmtDate(sc.date), sc.meal].filter(Boolean).join(' · ');
+  }
+  function servingOptions(selected) {
+    var out = '';
+    for (var v = 0.5; v <= 5; v += 0.5) out += '<option value="' + v + '"' + (v === selected ? ' selected' : '') + '>' + v + '</option>';
+    return out;
+  }
+  function plateTotalsHtml(plate) {
+    var t = MyPlate.totals(plate);
+    return MyPlate.TOTALS.map(function (x) {
+      var partial = MyPlate.partialText(t[x[0]], x[2]);
+      return '<div class="kv" data-total="' + x[0] + '"><span>' + x[1] + '</span><span class="mp-val num">' + esc(MyPlate.formatValue(t[x[0]], x[3])) + (partial ? '<small>' + esc(partial) + '</small>' : '') + '</span></div>';
+    }).join('');
+  }
+  function plateRow(e, w) {
+    var tags = '';
+    if (e.beefStatus === 'beef') tags += '<span class="tag beef">Beef</span>';
+    else if (e.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
+    if (e.nutritionStatus === 'missing' || e.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
+    if (w.hiddenIds.indexOf(e.itemOid) !== -1) tags += '<span class="tag unk">Hidden by filter</span>';
+    if (w.removedIds.indexOf(e.itemOid) !== -1) tags += '<span class="tag unk">No longer listed in the refreshed menu</span>';
+    var sid = 'mpS' + e.itemOid;
+    return '<div class="mp-row"><div class="nm">' + esc(e.itemName) + tags + '</div>' +
+      '<div class="stn">' + esc([e.station, e.servingText ? 'Listed serving: ' + e.servingText : 'Serving size not listed'].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="mp-ctl"><label for="' + sid + '">Servings</label><select class="mp-sel num" id="' + sid + '" data-my-plate-servings="' + esc(e.itemOid) + '" aria-label="' + esc('Servings of ' + e.itemName) + '">' + servingOptions(e.servings) + '</select>' +
+      '<button class="mp-rm" data-my-plate-remove="' + esc(e.itemOid) + '" aria-label="' + esc('Remove ' + e.itemName) + '">Remove</button></div></div>';
+  }
+  function plateNotesHtml() {
+    return '<div class="mp-notes">' + MyPlate.NOTES.map(function (x) { return '<p class="note">' + esc(x) + '</p>'; }).join('') + '</div>';
+  }
+  function myPlateBody(plate, w) {
+    var banners = (mp.notice ? '<div class="banner">' + esc(mp.notice) + '</div>' : '') +
+      (mp.memoryOnly && plate ? '<div class="banner">' + esc(PLATE_STORAGE_MSG) + '</div>' : '') +
+      (w.hiddenIds.length ? '<div class="banner filt"><span>' + esc(MyPlate.HIDDEN_WARNING) + ' Cross-contact is still possible.</span><span><button class="lnk" data-allergens>Change filter</button></span></div>' : '');
+    if (!plate) return banners + '<div class="empty mp-empty"><h3 id="mpEmpty" tabindex="-1">Your plate is empty</h3>Add foods from the menu to see your meal totals.</div><div class="row-btns" style="margin:0"><button class="btn go" data-my-plate-print disabled>Print / Save PDF</button></div>' + plateNotesHtml();
+    return banners + '<div class="sec">Estimated totals</div><div class="group num" id="mpTotals">' + plateTotalsHtml(plate) + '</div>' +
+      '<div class="sec" style="margin-top:16px">Foods</div><div class="group">' + plate.items.map(function (e) { return plateRow(e, w); }).join('') + '</div>' +
+      '<div class="row-btns"><button class="btn go" data-my-plate-print>Print / Save PDF</button></div>' + plateLimitNote() +
+      '<div class="row-btns" style="margin-top:8px"><button class="btn" data-my-plate-clear>Clear plate</button></div>' + plateNotesHtml();
+  }
+  function renderMyPlateBtn(plate) {
+    var b = $('myPlateBtn'), k = plate ? plate.items.length : 0;
+    b.innerHTML = icon('utensils') + '<span>My Plate</span>' + (k ? '<span class="act-n num" aria-hidden="true">' + k + '</span>' : '');
+    b.classList.toggle('on', !!k);
+    b.setAttribute('aria-label', 'My Plate, ' + k + (k === 1 ? ' food' : ' foods'));
+  }
+  // Repaints only when something changed, so background refreshes don't disturb focus or an open select.
+  function paintMyPlate(plate) {
+    renderMyPlateBtn(plate);
+    var b = $('mpBody');
+    if (!b) return;
+    var html = myPlateBody(plate, plateWarnings(plate));
+    if (html === mp.html) return;
+    var a = document.activeElement, keep = a && b.contains(a) ? ['data-my-plate-servings', 'data-my-plate-remove', 'data-my-plate-clear'].filter(function (k) { return a.hasAttribute(k); })[0] : null;
+    var sel = keep ? '[' + keep + '="' + a.getAttribute(keep) + '"]' : null, top = $('sheetBody').scrollTop;
+    mp.html = html;
+    b.innerHTML = html;
+    $('sheetSub').textContent = plateSub(plate);
+    $('sheetBody').scrollTop = top;
+    var back = sel && b.querySelector(sel);
+    if (back) back.focus();
+  }
+  function openMyPlateSheet() {
+    var plate = checkMyPlateExpiry(Date.now());
+    mp.html = null;
+    showSheet('My Plate', plateSub(plate), '<p class="note mp-status" data-mp-status></p><div id="mpBody"></div>');
+    paintMyPlate(plate);
+  }
+  // A modal question over the page. Closing it any other way (Escape, scrim, Back) counts as no.
+  function plateConfirm(title, text, yes, no, done) {
+    showDialog(title, '<div class="group"><p class="ing-box" style="font-size:15px">' + esc(text) + '</p></div>' +
+      '<div class="row-btns" style="margin:16px 0 0"><button class="btn" data-mp-no>' + esc(no) + '</button><button class="btn go" data-mp-yes>' + esc(yes) + '</button></div>');
+    mp.confirm = done; mp.confirmAt = performance.now();
+  }
+  function plateAnswer(yes) {
+    // A double tap must not land on the next question.
+    if (!mp.confirm || performance.now() - mp.confirmAt < 300) return;
+    closeDialog(yes);
+  }
+  function plateAddFinished() {
+    mp.adding = false;
+    var b = document.querySelector('[data-my-plate-add]');
+    if (b) b.removeAttribute('aria-disabled');
+  }
+  // The add commits once, after every question is answered, against the plate and filters as they are at that moment.
+  function requestMyPlateAdd(item, scope, servings) {
+    // A double tap or held key is one add; a slower second tap is a real one.
+    if (mp.adding || performance.now() - mp.addedAt < 400) return;
+    var entry = MyPlate.snapshot(item, servings, (loadedMeal(scope) || { coverage: {} }).coverage.updatedAt);
+    if (!entry) { plateSay('This food can’t be added to your plate.'); return; }
+    mp.adding = true;
+    var b = document.querySelector('[data-my-plate-add]');
+    // Safari doesn't focus a tapped button, and cancelling a question returns focus to whatever had it.
+    if (b) { b.setAttribute('aria-disabled', 'true'); b.focus(); }
+    continuePlateAdd({ entry: entry, scope: scope, hidden: false, replace: false, sig: null });
+  }
+  function continuePlateAdd(req) {
+    var now = Date.now(), plate = checkMyPlateExpiry(now), day = Net.serviceDateNY(now);
+    // A rollover, a changed plate or changed filters void any answers already given.
+    var sig = JSON.stringify([day, plate && plate.scope, algSel()]);
+    if (req.sig !== sig) { req.sig = sig; req.hidden = false; req.replace = false; }
+    var why = plateHide(req.entry);
+    var r = MyPlate.add(plate, req.entry, { scope: req.scope, hallName: hallNameOf(req.scope.split('|')[1]), createdServiceDate: day, hiddenReason: why, confirmedHidden: req.hidden, confirmedReplace: req.replace });
+    if (r.reason === 'filter-confirm') {
+      plateConfirm('Add hidden item?', req.entry.itemName + ' is hidden by your filters. ' + (HIDE_WHY[why] || '') + ' Adding it does not make it safe for you.', 'Add anyway', 'Don’t add', function (yes) {
+        if (!yes) { plateAddFinished(); return; }
+        req.hidden = true; continuePlateAdd(req);
+      });
+      return;
+    }
+    if (r.reason === 'scope-confirm') {
+      plateConfirm('Replace plate?', 'Your plate holds foods from ' + plateSub(plate) + '. A plate covers one meal, so adding ' + req.entry.itemName + ' replaces them.', 'Replace plate', 'Keep current plate', function (yes) {
+        if (!yes) { plateAddFinished(); return; }
+        req.replace = true; continuePlateAdd(req);
+      });
+      return;
+    }
+    plateAddFinished();
+    if (r.reason === 'full') { plateSay('Your plate is full at ' + MyPlate.MAX_ITEMS + ' foods.'); return; }
+    if (r.reason === 'invalid') { plateSay('This food can’t be added to your plate.'); return; }
+    mp.notice = null;
+    mp.addedAt = performance.now();
+    if (r.changed) plateWrite(r.plate);
+    var saved = r.plate.items.filter(function (e) { return e.itemOid === req.entry.itemOid; })[0];
+    plateSay(r.reason === 'capped' ? req.entry.itemName + ' stays at the limit of 5 servings.' : 'Added ' + req.entry.itemName + ': ' + saved.servings + (saved.servings === 1 ? ' serving' : ' servings') + ' on your plate.');
+  }
+  function changeMyPlateServings(id, value) {
+    var plate = checkMyPlateExpiry(Date.now());
+    if (!plate) return;
+    var next = plateResult(plateSession.write(MyPlate.setServings(plate, id, value), Date.now()));
+    // The select keeps its node and focus; only the totals change, and an open picker stays open.
+    var t = $('mpTotals');
+    if (t && next) { t.innerHTML = plateTotalsHtml(next); mp.html = myPlateBody(next, plateWarnings(next)); }
+    else paintMyPlate(next);
+  }
+  function removeFromMyPlate(id) {
+    // The next row's Remove slides under the same finger, so a double tap must not reach it.
+    if (performance.now() - mp.removedAt < 300) return;
+    mp.removedAt = performance.now();
+    var plate = checkMyPlateExpiry(Date.now());
+    if (!plate) { var gone = $('mpEmpty'); if (gone) gone.focus(); return; }
+    var ids = plate.items.map(function (e) { return e.itemOid; }), i = ids.indexOf(id);
+    var next = ids[i + 1] || ids[i - 1] || null;
+    mp.notice = null;
+    var name = i !== -1 ? plate.items[i].itemName : '';
+    plateWrite(MyPlate.remove(plate, id));
+    var target = next ? document.querySelector('[data-my-plate-remove="' + next + '"]') : $('mpEmpty');
+    if (target) target.focus();
+    if (name) plateSay('Removed ' + name + '.');
+  }
+  function clearMyPlate() {
+    if (!checkMyPlateExpiry(Date.now())) return;
+    plateConfirm('Clear plate?', 'This removes every food from your plate.', 'Clear plate', 'Keep plate', function (yes) {
+      if (!yes) return;
+      mp.notice = null;
+      paintMyPlate(plateResult(plateSession.clear(Date.now())));
+      var e = $('mpEmpty'); if (e) e.focus();
+      plateSay('Plate cleared.');
+    });
+  }
+  // Apps Script serves the page in a sandboxed frame, and installed apps may ignore print without any error, so they say so up front.
+  function plateLimitNote() {
+    var framed = true;
+    try { framed = window.top !== window; } catch (e) { /* a cross-origin top is still a frame */ }
+    var installed = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!framed && !installed) return '';
+    return '<p class="note">If no print window opens here, open <a href="https://oswego-dining.vercel.app" target="_blank" rel="noopener">oswego-dining.vercel.app</a> in your browser to print. This plate stays on this tab and won’t move there.</p>';
+  }
+  function plateStamp(nowMs) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(nowMs));
+  }
+  function buildMyPlatePrint(m) {
+    var root = $('myPlatePrint');
+    var add = function (parent, tag, cls, text) {
+      var el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    root.textContent = '';
+    add(root, 'h1', '', m.title);
+    add(root, 'p', '', [m.hallName, fmtDate(m.menuDate), m.mealName].filter(Boolean).join(' · '));
+    add(root, 'p', '', 'Exported ' + m.exportedAtText);
+    add(root, 'h2', '', 'Estimated totals');
+    m.totals.forEach(function (t) {
+      var r = add(root, 'div', 'mp-p-row mp-p-total');
+      add(r, 'span', '', t.label);
+      add(r, 'span', '', t.text);
+    });
+    add(root, 'h2', '', 'Foods');
+    m.rows.forEach(function (x) {
+      var r = add(root, 'div', 'mp-p-row');
+      add(r, 'b', '', x.itemName);
+      add(r, 'div', '', '× ' + x.servings + ' · ' + (x.servingText ? 'Listed serving: ' + x.servingText : 'Serving size not listed') + (x.station ? ' · ' + x.station : ''));
+      add(r, 'div', '', x.allergensText);
+      x.flags.forEach(function (f) { add(r, 'div', '', f); });
+    });
+    add(root, 'h2', '', 'Notes');
+    m.notices.forEach(function (x) { add(root, 'p', '', x); });
+    add(root, 'p', '', 'Source: ' + m.sourceName + ', ' + m.sourceUrl);
+  }
+  function printMyPlate() {
+    var plate = checkMyPlateExpiry(Date.now()), fail = 'Printing isn’t available here. Your plate is still on this tab.';
+    if (!plate) return;
+    if (typeof window.print !== 'function') { plateSay(fail); return; }
+    buildMyPlatePrint(MyPlate.exportModel(plate, { exportedAtText: plateStamp(Date.now()), warnings: plateWarnings(plate) }));
+    document.documentElement.classList.add('mp-printing');
+    try { window.print(); } catch (e) { cleanMyPlatePrint(); plateSay(fail); }
+  }
+  // Only the printout goes. Closing the print window says nothing about whether a PDF was saved.
+  function cleanMyPlatePrint() {
+    document.documentElement.classList.remove('mp-printing');
+    $('myPlatePrint').textContent = '';
+  }
+  // ---- End My Plate ----
+
   // ---- Help, About and the first-visit notice ----
   var NOTICE_VERSION = '2026-10-28';
+  var ABOUT_UPDATED = '2026-11-05';
   var NOTICE = 'Oswego Dining is a student-built app. It is not run by SUNY Oswego Auxiliary Services. Menus, nutrition, and allergens come from the dining hall’s NetNutrition site and can change. If you have a food allergy or a medical diet, talk to dining staff or the campus dietitian.';
   var NN_URL = 'https://netnutrition.cbord.com/nn-prod/oswego';
   var CONTACT_EMAIL = 'vpatel4@oswego.edu';
@@ -665,6 +1192,7 @@ nav .brand,#sideControls{display:none}
     menu: ['How the Menu tab works', [
       'Everything the dining hall lists for the hall, day and meal you pick, grouped by station.',
       'Tap an item for its nutrition label, allergens and ingredients.',
+      'Use Add to My Plate on an item to total a meal. My Plate is temporary: it stays on this tab and resets at the next 3 a.m. Eastern service-day change.',
       '“Beef” marks items whose ingredients name beef. “Unverified” means the dining site gave no ingredient list.',
       'Use Filters to hide items that list an allergen, or to show only items marked Vegan, Halal and so on. “Show hidden” brings them back here.',
       'Values are per listed serving, as published by the dining hall.']],
@@ -682,11 +1210,11 @@ nav .brand,#sideControls{display:none}
   };
   var ABOUT = [
     ['Not affiliated', 'Oswego Dining is an independent student project. It is not operated or endorsed by SUNY Oswego or Auxiliary Services. “SUNY Oswego” is used only to name the dining halls.'],
-    ['Data source and accuracy', 'Menus, nutrition, ingredients and allergens come from the dining hall’s NetNutrition site and are shown as published. This app does not change or add to official nutrition data, except net carbs (total carbohydrate − dietary fiber), which is labeled. Menus, recipes and suppliers change, so the app can be out of date or wrong. NetNutrition and dining staff are the official source.'],
+    ['Data source and accuracy', 'Menus, nutrition, ingredients and allergens come from the dining hall’s NetNutrition site and are shown as published. This app does not change or add to official nutrition data, except net carbs (total carbohydrate − dietary fiber), which is labeled, and My Plate totals, which are estimates from those listed values. Menus, recipes and suppliers change, so the app can be out of date or wrong. NetNutrition and dining staff are the official source.'],
     ['Allergens and cross-contact', 'Allergens are shown as listed by SUNY Oswego Dining on NetNutrition. Recipes and suppliers change, and shared equipment means cross-contact is possible. The allergen filter only hides what the dining hall lists or what ingredients mention. If you have a food allergy, talk to dining staff or the campus dietitian before eating.'],
     ['Not medical or dietary advice', 'Rankings and Chef plates are general information. Talk to a doctor or the campus Registered Dietitian about a medical diet, eating disorder concerns, pregnancy or other needs.'],
     ['AI-generated content', 'Chef plates are suggested by Google Gemini from items on today’s menu, then checked against the dining hall’s nutrition data. AI can make odd choices.'],
-    ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone.'],
+    ['Privacy', 'No accounts and no cookies. Anonymous page and tap counts are collected with Vercel Web Analytics. Your allergen filter and this notice are saved only on this phone. My Plate is kept temporarily in this browser tab and is never sent to the app or its analytics; it resets at the next 3 a.m. Eastern service-day change.'],
     ['Accessibility', 'This app aims to meet WCAG 2.1 AA. Automated checks (axe-core) passed on 2026-10-28 for every tab and sheet at phone sizes, with keyboard use and 200% zoom checked by hand. Manual screen-reader testing with VoiceOver is in progress. Known limits: dining hall data can lack allergen or ingredient details, and the hours and menu come from another site. If something is hard to use, email ' + CONTACT_EMAIL + '.'],
     ['Contact', 'Questions, wrong information or an accessibility barrier: email ' + CONTACT_EMAIL + '.'],
   ];
@@ -701,7 +1229,7 @@ nav .brand,#sideControls{display:none}
   }
   function openAbout() {
     track('About', {});
-    showSheet('About', 'Last updated ' + NOTICE_VERSION, '<div class="about">' + ABOUT.map(function (a) {
+    showSheet('About', 'Last updated ' + ABOUT_UPDATED, '<div class="about">' + ABOUT.map(function (a) {
       return '<div class="sec" style="margin-top:16px">' + esc(a[0]) + '</div><div class="group"><p>' + esc(a[1]) + '</p>' +
         (a[0] === 'Data source and accuracy' ? '<p><a href="' + NN_URL + '" target="_blank" rel="noopener">Open NetNutrition</a></p>' : '') +
         (a[0] === 'Contact' ? '<p><a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a></p>' : '') + '</div>';
@@ -719,12 +1247,15 @@ nav .brand,#sideControls{display:none}
     $('dlgScrim').classList.add('open'); $('dlg').classList.add('open');
     $('dlg').focus();
   }
-  function closeDialog() {
+  function closeDialog(confirmed) {
     if (!dialogOpen()) return;
+    var answer = mp.confirm; mp.confirm = null;
     $('dlg').classList.remove('open'); $('dlgScrim').classList.remove('open');
-    document.documentElement.classList.remove('locked');
+    // A modal sheet underneath keeps the page locked.
+    if (S.sheetMode === 'panel' || !$('sheet').classList.contains('open')) document.documentElement.classList.remove('locked');
     setTimeout(function () { if (!$('dlg').classList.contains('open')) { $('dlg').hidden = true; $('dlgScrim').hidden = true; } }, 160);
     if (dlg.from && document.body.contains(dlg.from)) dlg.from.focus();
+    if (answer) answer(confirmed === true);
   }
   function maybeNotice() {
     if (Net.cacheGet('notice') === NOTICE_VERSION) return;
@@ -992,7 +1523,10 @@ nav .brand,#sideControls{display:none}
     var lvk = function (key, unit) {
       return '<span data-nk="' + key + '" data-v="' + (it[key] == null ? '' : it[key]) + '" data-unit="' + unit + '" data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">' + lv(it[key], unit, nt, key) + '</span>';
     };
-    return '<div class="stats num"><div class="stat"><b>' + n(it.proteinG, 'g') + '</b><span>protein</span></div><div class="stat"><b>' + n(it.netCarbsG, 'g') + '</b><span>net carbs</span></div><div class="stat"><b>' + n(it.caloriesKcal) + '</b><span>cal</span></div></div>' +
+    var addPlate = '<div class="group"><div class="field"><label for="mpServings">Servings</label><select class="mp-sel num" id="mpServings">' + servingOptions(1) + '</select></div></div>' +
+      '<div class="row-btns" style="margin:12px 0"><button class="btn go" data-my-plate-add data-scope="' + esc(scope) + '" data-oid="' + esc(it.itemOid) + '">Add to My Plate</button></div>' +
+      '<p class="note mp-status" data-mp-status></p>';
+    return '<div class="stats num"><div class="stat"><b>' + n(it.proteinG, 'g') + '</b><span>protein</span></div><div class="stat"><b>' + n(it.netCarbsG, 'g') + '</b><span>net carbs</span></div><div class="stat"><b>' + n(it.caloriesKcal) + '</b><span>cal</span></div></div>' + addPlate +
       '<p class="note">' + 'Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.' + '</p>' +
       '<div class="sec" style="margin-top:16px">Nutrition label</div><div class="group num">' +
       kv('Serving size', esc(it.servingText || 'Not listed')) +
@@ -1021,6 +1555,7 @@ nav .brand,#sideControls{display:none}
         if (b.dataset.scope === scope && b.dataset.oid === String(it.itemOid)) b.parentNode.classList.add('sel');
       });
     }
+    mp.food = { item: it, scope: scope };
     showSheet(it.itemName, [it.categoryName || it.courseName, it.servingText].filter(Boolean).join(' · '), sheetContent(it, scope));
     // Ingredients are fetched when a sheet first opens for a meal, so the day file stays small.
     var sp = scope.split('|'); loadIngredients(sp[0], sp[1], sp[2]);
@@ -1108,6 +1643,7 @@ nav .brand,#sideControls{display:none}
     if (S.sheetMode === mode) return;
     // A sheet open while the window crosses a breakpoint is re-shown in the new mode, not thrown away.
     var wasOpen = S.sheetMode === 'panel' ? !el.classList.contains('empty') : (!el.hidden && el.classList.contains('open'));
+    var foodServings = $('mpServings') ? $('mpServings').value : null;
     var keep = wasOpen ? { title: $('sheetTitle').textContent, sub: $('sheetSub').textContent, body: $('sheetBody').innerHTML, sel: S.selKey } : null;
     S.sheetMode = mode;
     $('scrim').classList.remove('open'); $('scrim').hidden = true;
@@ -1129,11 +1665,17 @@ nav .brand,#sideControls{display:none}
       var from = sheet.from;
       showSheet(keep.title, keep.sub, keep.body);
       sheet.from = from && !el.contains(from) ? from : selButton(keep.sel);
+      // Copied HTML loses live select values: put them back.
+      if (foodServings !== null && $('mpServings')) $('mpServings').value = foodServings;
+      if ($('mpBody')) { mp.html = null; refreshMyPlate(); }
       if (mode === 'panel' && keep.sel) { S.selKey = keep.sel; var b = selButton(keep.sel); if (b) b.parentNode.classList.add('sel'); }
     }
   }
   function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
-  window.addEventListener('popstate', hideSheet);
+  // Back answers an open plate question with no, then closes the sheet under it.
+  window.addEventListener('popstate', function () { if (mp.confirm) closeDialog(); hideSheet(); });
+
+  window.addEventListener('afterprint', cleanMyPlatePrint);
 
   // Drag the grabber or header down to dismiss; the sheet tracks the finger 1:1 and honours a quick flick.
   $('grip').addEventListener('pointerdown', function (e) {
@@ -1158,7 +1700,7 @@ nav .brand,#sideControls{display:none}
   $('grip').addEventListener('pointerup', endDrag);
   $('grip').addEventListener('pointercancel', endDrag);
   $('scrim').addEventListener('click', closeSheet);
-  $('dlgScrim').addEventListener('click', closeDialog);
+  $('dlgScrim').addEventListener('click', function () { closeDialog(); });
   document.addEventListener('keydown', function (e) {
     if (dialogOpen()) {
       if (e.key === 'Escape') { e.preventDefault(); closeDialog(); return; }
@@ -1379,6 +1921,8 @@ nav .brand,#sideControls{display:none}
   function render() {
     renderView();
     if (S.boot) $('view').insertAdjacentHTML('beforeend', footHtml());
+    // Filters or a fresh day file may have changed the plate's warnings.
+    refreshMyPlate();
   }
   function renderView() {
     S.shown = {};
@@ -1437,6 +1981,17 @@ nav .brand,#sideControls{display:none}
       var sc = scopeKey(S.allFilter.date || S.date, S.unit, S.allFilter.meal), name = S.menuSecs[Number(t.dataset.showall)];
       (S.menuOpen[sc] = S.menuOpen[sc] || {})[name] = true; render(); return;
     }
+    if (t.hasAttribute('data-my-plate')) { openMyPlateSheet(); return; }
+    if (t.hasAttribute('data-my-plate-add')) {
+      var f = mp.food;
+      if (f && f.scope === t.dataset.scope && String(f.item.itemOid) === t.dataset.oid) requestMyPlateAdd(f.item, f.scope, Number($('mpServings').value));
+      return;
+    }
+    if (t.dataset.myPlateRemove) { removeFromMyPlate(t.dataset.myPlateRemove); return; }
+    if (t.hasAttribute('data-my-plate-clear')) { t.focus(); clearMyPlate(); return; }
+    if (t.hasAttribute('data-my-plate-print')) { printMyPlate(); return; }
+    if (t.hasAttribute('data-mp-yes')) { plateAnswer(true); return; }
+    if (t.hasAttribute('data-mp-no')) { plateAnswer(false); return; }
     if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }
     if (t.hasAttribute('data-allergens')) { openAllergenSheet(); return; }
     if (t.hasAttribute('data-help')) { openHelp(S.tab); return; }
@@ -1456,6 +2011,10 @@ nav .brand,#sideControls{display:none}
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') { S.allFilter.q = e.target.value; var pos = e.target.selectionStart; render(); var q = $('q'); q.focus(); q.setSelectionRange(pos, pos); }
   });
+  document.addEventListener('change', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-my-plate-servings');
+    if (id) changeMyPlateServings(id, Number(e.target.value));
+  });
   // The hall, meal, hours and Allergens controls are one node: in the header on phones, in the sidebar on wide screens.
   function placeControls(mode) {
     var c = $('controls'), side = $('sideControls');
@@ -1468,7 +2027,8 @@ nav .brand,#sideControls{display:none}
     S.layout = desk ? 'desktop' : wide ? 'tablet' : 'phone';
     placeControls(S.layout);
     // The centered dialog only exists on wide screens; on a phone its content moves into the bottom sheet.
-    if (S.layout === 'phone' && dialogOpen()) {
+    if (mp.confirm) closeDialog();
+    else if (S.layout === 'phone' && dialogOpen()) {
       var t = $('dlgTitle').textContent, b = $('dlgBody').innerHTML;
       $('dlg').hidden = true; $('dlgScrim').hidden = true; $('dlg').classList.remove('open'); $('dlgScrim').classList.remove('open');
       document.documentElement.classList.remove('locked');
@@ -1501,6 +2061,7 @@ nav .brand,#sideControls{display:none}
     var f = dayFor(today);
     if (f) { S.boot = bootFrom(f); start(); } else if (!S.boot) $('view').innerHTML = skeleton();
   }
+  checkMyPlateExpiry(Date.now());
   boot();
 
   // A home-screen app can sit in memory for days. On return, reload for a new service day,
@@ -1508,6 +2069,7 @@ nav .brand,#sideControls{display:none}
   var hiddenAt = 0;
   // Returning never fetches by itself: the saved file is re-judged and refreshed only if stale.
   function resume() {
+    checkMyPlateExpiry(Date.now());
     if (!S.boot) return;
     S.checked = {}; S.dayErr = {};
     pollStatus();
@@ -1529,6 +2091,7 @@ nav .brand,#sideControls{display:none}
       function () { S.statusBusy = false; });
   }
   // Hall status counts down while the app is open.
+  setInterval(function () { if (document.visibilityState === 'visible') checkMyPlateExpiry(Date.now()); }, 30000);
   setInterval(function () { if (S.started && S.boot && document.visibilityState === 'visible') { renderHalls(true); pollStatus(); } }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else resume();

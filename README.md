@@ -9,6 +9,7 @@ I built this app to answer one question while I’m at SUNY Oswego: **what at th
 - **Menu** shows everything served, by station, with each item's nutrition label, allergens and ingredients.
 - **Picks** ranks items by protein per calorie; lower net carbs rank higher. There are no personal targets.
 - **Chef** suggests four plates made from real menu items. The app calculates their nutrition totals from the menu data.
+- **My Plate** totals a meal from the foods you pick, at 0.5 to 5 servings each. Totals are estimates from the listed servings, and missing values are labeled rather than counted as zero. The plate is temporary: it stays in that browser tab, resets at the next 3 a.m. Eastern service-day change, and is never sent anywhere. Print / Save PDF uses your browser's print window, so the steps for saving a PDF depend on the browser.
 - **Filters** hide items that list a chosen allergen (or lack allergen or ingredient info) and can show only items marked Vegan, Vegetarian, Halal, Heart Healthy or Gluten Free Friendly. They're saved on the phone only.
 - **About** carries the disclaimers (unofficial, data source, cross-contact, not medical advice, AI, privacy, accessibility) and a way to report a problem by email.
 

@@ -35,6 +35,12 @@ window.__a11y = {
     for (const t of ['menu', 'picks', 'chef']) { await tab(t); click('header [data-help]'); await w(500); out.push(...await this.scan('help ' + t)); await close(); }
     click('#view .foot'); await w(500); out.push(...await this.scan('about')); await close();
     click('[data-hours]'); await w(500); out.push(...await this.scan('hours')); await close();
+    // My Plate: empty, filled with a partial total, and both confirmations.
+    await tab('menu');
+    click('[data-my-plate]'); await w(500); out.push(...await this.scan('my plate empty')); await close();
+    click('button.item'); await w(700); out.push(...await this.scan('food sheet with add')); click('[data-my-plate-add]'); await w(100); await close();
+    click('[data-my-plate]'); await w(500); out.push(...await this.scan('my plate filled'));
+    click('[data-my-plate-clear]'); await w(400); out.push(...await this.scan('clear confirmation')); click('[data-mp-yes]'); await w(250); await close();
     return out;
   },
 };
