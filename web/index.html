@@ -551,6 +551,121 @@ nav .brand,#sideControls{display:none}
   w.Menu = { sections: sections };
 })(window);
 </script>
+<script id="my-plate">
+// My Plate helpers (pure): a temporary meal calculator built from a copy of menu nutrition.
+// Nothing here touches the page or the network. Missing values stay null, never zero.
+(function (w) {
+  'use strict';
+  var NUTRIENTS = ['caloriesKcal', 'proteinG', 'totalCarbsG', 'fiberG', 'netCarbsG', 'fatG'];
+  var MAX_ITEMS = 30, MIN_SERVINGS = 0.5, MAX_SERVINGS = 5;
+  function validServings(s) { return typeof s === 'number' && s >= MIN_SERVINGS && s <= MAX_SERVINGS && Number.isInteger(s * 2); }
+  // NetNutrition ids are numeric strings; composed salad ids can be negative.
+  function validId(id) { return typeof id === 'string' && /^-?\d{1,20}$/.test(id); }
+  function validDate(d) {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    var t = new Date(d + 'T00:00:00Z');
+    return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  }
+  function parseScope(scope) {
+    var p = typeof scope === 'string' ? scope.split('|') : [];
+    if (p.length !== 3 || !validDate(p[0]) || !/^\d{1,20}$/.test(p[1]) || !p[2] || p[2].length > 200) return null;
+    return { date: p[0], unit: p[1], meal: p[2] };
+  }
+  function known(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; }
+  function text(v, max) { return (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max); }
+  function list(v) {
+    if (!Array.isArray(v)) return null;
+    return v.filter(function (x) { return typeof x === 'string'; }).slice(0, 40).map(function (x) { return x.slice(0, 100); });
+  }
+  function status(v) { return typeof v === 'string' ? v.slice(0, 30) : null; }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+
+  function snapshot(item, servings, sourceUpdatedAt) {
+    if (!item || !validServings(servings)) return null;
+    var id = typeof item.itemOid === 'number' ? String(item.itemOid) : item.itemOid;
+    if (!validId(id)) return null;
+    var carbs = known(item.totalCarbsG), fiber = known(item.fiberG);
+    return {
+      itemOid: id, itemName: text(item.itemName, 300) || 'Unnamed item', station: text(item.categoryName || item.courseName, 200), servingText: text(item.servingText, 200), servings: servings,
+      nutrition: { caloriesKcal: known(item.caloriesKcal), proteinG: known(item.proteinG), totalCarbsG: carbs, fiberG: fiber,
+        netCarbsG: carbs !== null && fiber !== null ? Math.max(0, carbs - fiber) : null, fatG: known(item.fatG) },
+      sourceUpdatedAt: known(sourceUpdatedAt) || 0,
+      allergens: list(item.allergens), diet: list(item.diet), inferred: list(item.inferred),
+      ingredientStatus: status(item.ingredientStatus), beefStatus: status(item.beefStatus), nutritionStatus: status(item.nutritionStatus), status: status(item.status),
+    };
+  }
+  function indexOf(plate, id) {
+    for (var i = 0; plate && i < plate.items.length; i++) if (plate.items[i].itemOid === id) return i;
+    return -1;
+  }
+  // Nothing changes until every confirmation is in: the filter question comes before the replace question.
+  function add(plate, entry, c) {
+    var keep = function (reason) { return { plate: plate, changed: false, reason: reason }; };
+    if (!entry || !validId(entry.itemOid) || !validServings(entry.servings) || !c || !parseScope(c.scope) || !validDate(c.createdServiceDate)) return keep('invalid');
+    var same = !!plate && plate.scope === c.scope, at = same ? indexOf(plate, entry.itemOid) : -1;
+    if (same && at === -1 && plate.items.length >= MAX_ITEMS) return keep('full');
+    if (c.hiddenReason && !c.confirmedHidden) return keep('filter-confirm');
+    if (plate && !same && !c.confirmedReplace) return keep('scope-confirm');
+    var next = same ? copy(plate) : { version: 1, createdServiceDate: c.createdServiceDate, scope: c.scope, hallName: text(c.hallName, 200), items: [] };
+    if (at === -1) { next.items.push(copy(entry)); return { plate: next, changed: true, reason: 'added' }; }
+    var was = next.items[at].servings, want = was + entry.servings;
+    next.items[at].servings = Math.min(want, MAX_SERVINGS);
+    return want > MAX_SERVINGS ? { plate: next, changed: next.items[at].servings !== was, reason: 'capped' } : { plate: next, changed: true, reason: 'added' };
+  }
+  function setServings(plate, id, servings) {
+    var at = indexOf(plate, id);
+    if (at === -1 || !validServings(servings)) return plate;
+    var next = copy(plate);
+    next.items[at].servings = servings;
+    return next;
+  }
+  function remove(plate, id) {
+    var at = indexOf(plate, id);
+    if (at === -1) return plate;
+    if (plate.items.length === 1) return null;
+    var next = copy(plate);
+    next.items.splice(at, 1);
+    return next;
+  }
+  // Sums keep full precision; only formatTotal rounds.
+  function totals(plate) {
+    var items = (plate && plate.items) || [], out = {};
+    NUTRIENTS.forEach(function (key) {
+      var sum = null, missing = 0;
+      items.forEach(function (e) {
+        var v = e.nutrition[key];
+        if (v === null || v === undefined) missing++; else sum = (sum || 0) + v * e.servings;
+      });
+      out[key] = { value: sum, missing: missing, count: items.length };
+    });
+    return out;
+  }
+  function formatValue(s, unit) { return s.value === null ? 'Not available' : (Math.round(s.value * 10) / 10) + (unit ? ' ' + unit : ''); }
+  function partialText(s, label) { return s.value !== null && s.missing ? 'Partial — ' + s.missing + (s.missing === 1 ? ' item' : ' items') + ' missing ' + label : ''; }
+  function formatTotal(s, label, unit) {
+    var p = partialText(s, label);
+    return formatValue(s, unit) + (p ? ' · ' + p : '');
+  }
+  // Reads only what it is handed. An item counts as removed only against a complete, newer copy of the same meal.
+  function warnings(plate, o) {
+    var out = { hiddenIds: [], removedIds: [] };
+    if (!plate) return out;
+    var scope = parseScope(plate.scope), meal = o && o.meal, cov = meal && meal.coverage, listed = null;
+    if (cov && scope && meal.menuDate === scope.date && String(meal.unitOid) === scope.unit && meal.mealName === scope.meal &&
+        Array.isArray(meal.all) && cov.complete === true && cov.scraped !== false && typeof cov.updatedAt === 'number' && isFinite(cov.updatedAt)) {
+      listed = Object.create(null);
+      meal.all.forEach(function (it) { listed[String(it.itemOid)] = true; });
+    }
+    plate.items.forEach(function (e) {
+      if (o && o.hideReason && o.hideReason(e)) out.hiddenIds.push(e.itemOid);
+      if (listed && cov.updatedAt > (known(e.sourceUpdatedAt) || 0) && !listed[e.itemOid]) out.removedIds.push(e.itemOid);
+    });
+    return out;
+  }
+  w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, setServings: setServings, remove: remove, totals: totals,
+    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope };
+})(window);
+</script>
 <script>
 (function () {
   'use strict';
