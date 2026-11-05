@@ -63,6 +63,21 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 | Not advice | About says rankings and plates are general information, and to see a doctor or the campus Registered Dietitian for a medical diet, eating disorder concerns, pregnancy or other needs | About |
 | No changes to official data | About says the app does not change or add to official nutrition data | About |
 
+## My Plate
+
+A manual meal calculator. It adds no API action, server write, Sheets row, Gemini call or analytics event.
+
+| Control | Behavior | Where |
+|---|---|---|
+| Estimates | Totals are labeled estimates from the dining hall's listed servings. Six nutrients only; this is not a full FDA label, and sugar and sodium are left out | `MyPlate.totals`, `MyPlate.NOTES` |
+| Missing data | Missing values are never counted as zero. A partly known total reads "Partial — N items missing [nutrient]"; a fully unknown one reads "Not available". A reported zero counts as known | `MyPlate.formatTotal` |
+| Net carbs | Calculated per item as total carbohydrate − dietary fiber, floored at 0, and labeled "Not an FDA label value" | `MyPlate.snapshot`, `MyPlate.NOTES` |
+| Manual, so no eligibility rule | Any food visible in Menu can be added, including beef and unverified items, with their existing labels. Picks and Chef rules don't change | `plateRow` |
+| Filters | Adding an item hidden by an active filter requires an "Add hidden item?" confirmation that gives the reason. Items already on a plate are never removed by a filter change; they are marked and the plate warns. The plate never calls a food safe or free of anything | `continuePlateAdd`, `myPlateBody` |
+| Menu changes | A saved item is marked "No longer listed in the refreshed menu" only against a complete, newer copy of the same meal. It stays on the plate and in the totals | `MyPlate.warnings` |
+| Temporary storage | One tab's `sessionStorage`, validated on restore and cleared at the next 3 a.m. Eastern service-day change. This is not guaranteed erasure on tab close: browsers can restore or duplicate a tab's session. If storage fails, the plate keeps working in memory and says it may be lost on refresh | `MyPlate.createSession` |
+| Print / Save PDF | The browser's print window, with the disclaimers, cross-contact statement, source and an Eastern timestamp. The app never claims a PDF was saved. Contexts where print may silently do nothing say so and link to the public app | `printMyPlate`, `plateLimitNote` |
+
 ## ADA / WCAG 2.1 AA
 
 | Control | Behavior | How checked |
@@ -94,6 +109,10 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 |---|---|
 | `npm test` (Node 22, `node:test`) | 286 passing at release |
 | Volume test: 15 meals × 400–600 items | Day file builds in < 0.5 s and stays under the 2.25 MB server cache; allergen fields correct on every item; filter renders in ~33 ms; no filtered item leaked into Menu or Picks |
+| My Plate browser checks (`tests/ui/my-plate.check.js`) | No failures in the fixture preview in Chromium at 390×844, 320×568, 820×1180 and 1440×1000, including focus, confirmations, rollover, denied storage and hostile text |
+| My Plate accessibility | axe-core 4.10.2: no serious or critical issues on the empty plate, filled plate, food sheet and clear confirmation at 390×844, in the Chromium preview. Keyboard-only journey passed there with reduced motion on |
+| My Plate print output | A 30-row plate with long names and partial totals produced a readable 4-page PDF from Chromium print media, with no app chrome |
+| My Plate network and privacy | No network request during serving changes, removal or export in the preview; no plate key in `localStorage`; no plate analytics call in the code |
 | Independent code review of the full change | 1 Critical and 5 Important found; Critical and 3 Important fixed with tests; 2 concerned the parked contact form |
 
 ## Limits
@@ -108,6 +127,8 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 1. **Allergen icons after deploy.** Every meal is re-scraped once to collect icons. This happens at the daily 04:00 ET sync, or immediately if the owner runs `enableDailySync` in the Apps Script editor (`startDailySync` only runs from its trigger). Until then, a filter hides most items as "incomplete info".
 2. **VoiceOver pass.** Manual screen-reader test on iPhone, then update the date in About › Accessibility.
 3. **Contact form.** Parked on branch `feat/contact-form`. It needs the `script.send_mail` permission, so the owner must re-authorize the script before it ships.
+4. **My Plate print on real devices.** Not yet tested: desktop Safari, iPhone Safari, an installed home-screen app, and the Apps Script page, whose sandbox may ignore print. Those contexts are unverified, not passed.
+5. **My Plate with VoiceOver.** Add it to the VoiceOver pass in item 2.
 
 ## Keeping this current
 
