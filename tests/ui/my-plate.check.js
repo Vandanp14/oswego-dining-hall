@@ -328,6 +328,64 @@ window.__myPlateCheck = (function () {
       await clearPlate();
       await setFilter('milk', false);
     },
+    async printing() {
+      await goMeal('1', 'Breakfast');
+      await openPlate();
+      ok(q('[data-my-plate-print]').disabled, 'empty plate cannot export');
+      await addFood('Plate Test Chicken', 1, 'Grill');
+      await addFood('Hostile', 2);
+      await addFood('Plate Test NoData', 1);
+      await goMeal('2', 'Lunch');
+      await openPlate();
+      const realPrint = window.print, realRun = google.script.run, realFetch = window.fetch;
+      const calls = [];
+      const wrap = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof k === 'string' && k.startsWith('api')) calls.push(k); if (typeof v !== 'function') return v; return (...a) => { const r = v.apply(t, a); return r && typeof r === 'object' ? wrap(r) : r; }; } });
+      google.script.run = wrap(realRun);
+      window.fetch = (...a) => { calls.push('fetch'); return realFetch(...a); };
+      let printed = 0, during = null;
+      window.print = () => {
+        printed++;
+        const r = q('#myPlatePrint');
+        during = { cls: document.documentElement.classList.contains('mp-printing'), text: r.textContent, imgs: r.querySelectorAll('img,script,a[href^="javascript"]').length };
+      };
+      try {
+        const before = stored(), mem = q('#mpBody').textContent, keysBefore = Object.keys(localStorage).sort();
+        q('[data-my-plate-print]').click(); await wait(30);
+        eq(printed, 1, 'one print call');
+        ok(during && during.cls, 'print mode set before print');
+        ok(during.text.includes('Lakeside') && during.text.includes('Breakfast'), 'export uses the plate scope, not the page being browsed');
+        ok(during.text.includes('<img src=x onerror=window.__pwn=1>'), 'hostile name prints as text');
+        eq(during.imgs, 0, 'hostile name makes no nodes');
+        ok(!window.__pwn, 'hostile name did not run');
+        ok(during.text.includes('Partial — 1 item missing protein'), 'partial labels print');
+        ok(during.text.includes('Estimated from the dining hall') && during.text.includes('Not an FDA label value') && during.text.includes('cross-contact is possible') && during.text.includes('3 a.m. Eastern'), 'statements print');
+        ok(during.text.includes('https://netnutrition.cbord.com/nn-prod/oswego'), 'source prints');
+        ok(/E[SD]T/.test(during.text), 'timestamp is Eastern');
+        ok(during.text.includes('× 2'), 'multiplier prints');
+        window.dispatchEvent(new Event('afterprint')); await wait(30);
+        ok(!document.documentElement.classList.contains('mp-printing'), 'afterprint clears print mode');
+        eq(q('#myPlatePrint').textContent, '', 'afterprint clears the region');
+        eq(stored(), before, 'cancel keeps the plate');
+        eq(q('#mpBody').textContent, mem, 'plate view unchanged');
+        ok(!q('[data-mp-status]').textContent.toLowerCase().includes('saved'), 'never claims a save');
+        eq(Object.keys(localStorage).sort(), keysBefore, 'no PDF or plate in long-lived storage');
+        eq(calls.filter(c => c !== 'apiStatus'), [], 'no transport calls from export');
+        // Plate edits make no application calls either.
+        const sel = qa('[data-my-plate-servings]')[0]; sel.value = '4'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+        eq(calls.filter(c => c !== 'apiStatus'), [], 'no transport calls from a serving change');
+        window.print = () => { throw new Error('blocked'); };
+        q('[data-my-plate-print]').click(); await wait(30);
+        ok(q('[data-mp-status]').textContent.includes('Printing'), 'throwing print explains itself');
+        ok(!document.documentElement.classList.contains('mp-printing'), 'throwing print cleans up');
+        eq(q('#myPlatePrint').textContent, '', 'throwing print clears the region');
+        ok(stored().items.length === 3, 'throwing print keeps the plate');
+        window.print = undefined;
+        q('[data-my-plate-print]').click(); await wait(30);
+        ok(q('[data-mp-status]').textContent.includes('Printing'), 'no print method explains itself');
+        ok(stored().items.length === 3, 'no print method keeps the plate');
+      } finally { window.print = realPrint; google.script.run = realRun; window.fetch = realFetch; }
+      await clearPlate();
+    },
     async escapeAndBack() {
       await goMeal('1', 'Breakfast');
       const opener = q('[data-my-plate]');

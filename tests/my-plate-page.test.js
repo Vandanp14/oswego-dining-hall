@@ -74,3 +74,27 @@ test('privacy copy explains temporary tab storage without promising deletion on 
   assert.ok(!/deleted when you close|erased when you close|cleared when you close/i.test(about));
   assert.ok(page.includes("'Last updated ' + ABOUT_UPDATED"));
 });
+
+test('the print region is outside the app and hidden on screen', () => {
+  assert.ok(/<div id="myPlatePrint"><\/div>\s*<script>window\.__BOOT/.test(page) || page.includes('<div id="myPlatePrint"></div>'));
+  assert.ok(/#myPlatePrint\{display:none\}/.test(page));
+  const css = between('@media print{', '</style>');
+  for (const s of ['html.mp-printing body>*:not(#myPlatePrint){display:none!important}', 'html.mp-printing #myPlatePrint{display:block', 'break-inside:avoid', 'overflow:visible!important']) assert.ok(css.includes(s), s);
+});
+
+test('print is built from text nodes, runs from the gesture, and never touches the plate on cleanup', () => {
+  const build = between('function buildMyPlatePrint(', 'function printMyPlate(');
+  assert.ok(build.includes('textContent') && !build.includes('innerHTML'));
+  const print = between('function printMyPlate(', 'function cleanMyPlatePrint(');
+  assert.ok(print.indexOf('buildMyPlatePrint(') < print.indexOf('window.print()'));
+  assert.ok(print.includes('catch'));
+  const clean = between('function cleanMyPlatePrint(', '// ---- End My Plate ----');
+  assert.ok(!/plateSession|plateWrite/.test(clean));
+  assert.ok(page.includes("window.addEventListener('afterprint', cleanMyPlatePrint)"));
+  assert.ok(page.includes('Intl.DateTimeFormat') && page.includes("timeZone: 'America/New_York'"));
+});
+
+test('export action is labeled for what browsers can actually do', () => {
+  assert.ok(page.includes('Print / Save PDF'));
+  assert.ok(!/Download PDF|PDF saved|Saved as PDF/.test(page));
+});

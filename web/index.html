@@ -285,6 +285,18 @@ nav .brand,#sideControls{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}
   .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
+#myPlatePrint{display:none}
+@media print{
+  html.mp-printing,html.mp-printing body{overflow:visible!important;height:auto!important;background:#fff!important}
+  html.mp-printing body{padding:0!important}
+  html.mp-printing body>*:not(#myPlatePrint){display:none!important}
+  html.mp-printing #myPlatePrint{display:block;color:#000;font:11pt/1.4 var(--font)}
+  #myPlatePrint h1{font:700 20pt/1.2 var(--font);margin:0 0 6pt}
+  #myPlatePrint h2{font:700 13pt/1.2 var(--font);margin:14pt 0 4pt;break-after:avoid;page-break-after:avoid}
+  #myPlatePrint p{margin:0 0 4pt}
+  .mp-p-row{padding:5pt 0;border-bottom:.5pt solid #000;break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere}
+  .mp-p-total{display:flex;justify-content:space-between;gap:16pt}.mp-p-total span:last-child{text-align:right}
+}
 </style>
 </head>
 <body>
@@ -316,6 +328,7 @@ nav .brand,#sideControls{display:none}
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
   <div id="sideControls"></div>
 </nav>
+<div id="myPlatePrint"></div>
 <script>window.__BOOT = null;</script>
 <script id="analytics">
 // Vercel Web Analytics on the Vercel page only: page views plus the app's named events. No cookies.
@@ -740,6 +753,30 @@ nav .brand,#sideControls{display:none}
     }
     return { read: read, write: write, clear: clear };
   }
+  var TOTALS = [['caloriesKcal', 'Calories', 'calories', 'kcal'], ['proteinG', 'Protein', 'protein', 'g'], ['totalCarbsG', 'Total carbohydrate', 'total carbohydrate', 'g'],
+    ['fiberG', 'Dietary fiber', 'dietary fiber', 'g'], ['netCarbsG', 'Net carbs', 'net carbs', 'g'], ['fatG', 'Total fat', 'total fat', 'g']];
+  var NOTES = ['Estimated from the dining hall’s listed servings. Actual portions and recipes may vary.', 'Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.',
+    '2,000 calories a day is used for general nutrition advice, but calorie needs vary.', 'Allergens as listed by the dining hall; cross-contact is possible. Talk to dining staff about food allergies.',
+    'Temporary on this tab. Resets at the next 3 a.m. Eastern service-day change.'];
+  var HIDDEN_WARNING = 'Some plate items are hidden by your current filters.';
+  // What the printout says, as copied plain data. The page turns it into text nodes.
+  function exportModel(plate, o) {
+    if (!plate) return null;
+    var w = (o && o.warnings) || { hiddenIds: [], removedIds: [] }, sc = parseScope(plate.scope), t = totals(plate);
+    return {
+      title: 'My Plate', hallName: plate.hallName, menuDate: sc.date, mealName: sc.meal, exportedAtText: (o && o.exportedAtText) || '',
+      sourceName: 'SUNY Oswego Dining NetNutrition', sourceUrl: 'https://netnutrition.cbord.com/nn-prod/oswego',
+      rows: plate.items.map(function (e) {
+        var flags = [];
+        if (w.hiddenIds.indexOf(e.itemOid) !== -1) flags.push('Hidden by your current filters');
+        if (w.removedIds.indexOf(e.itemOid) !== -1) flags.push('No longer listed in the refreshed menu');
+        return { itemName: e.itemName, station: e.station, servingText: e.servingText, servings: e.servings, flags: flags,
+          allergensText: !e.allergens ? 'Allergen info not available' : e.allergens.length ? 'Allergens listed: ' + e.allergens.join(', ') : 'None listed by the dining hall' };
+      }),
+      totals: TOTALS.map(function (x) { return { label: x[1], text: formatTotal(t[x[0]], x[2], x[3]) }; }),
+      notices: (w.hiddenIds.length ? [HIDDEN_WARNING] : []).concat(w.removedIds.length ? ['Some plate items are no longer listed in the refreshed menu.'] : []).concat(NOTES),
+    };
+  }
   // Reads only what it is handed. An item counts as removed only against a complete, newer copy of the same meal.
   function warnings(plate, o) {
     var out = { hiddenIds: [], removedIds: [] };
@@ -757,7 +794,8 @@ nav .brand,#sideControls{display:none}
     return out;
   }
   w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, setServings: setServings, remove: remove, totals: totals,
-    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope, createSession: createSession };
+    formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope, createSession: createSession,
+    exportModel: exportModel, TOTALS: TOTALS, NOTES: NOTES, HIDDEN_WARNING: HIDDEN_WARNING };
 })(window);
 </script>
 <script>
@@ -866,8 +904,6 @@ nav .brand,#sideControls{display:none}
       '<p class="note">This uses what the dining hall lists. Shared equipment means cross-contact is still possible. If you have a food allergy, talk to dining staff or the campus dietitian.</p>';
   }
   // ---- My Plate: temporary, on this tab only. Nothing in here reports to analytics or reads the network. ----
-  var PLATE_TOTALS = [['caloriesKcal', 'Calories', 'calories', 'kcal'], ['proteinG', 'Protein', 'protein', 'g'], ['totalCarbsG', 'Total carbohydrate', 'total carbohydrate', 'g'],
-    ['fiberG', 'Dietary fiber', 'dietary fiber', 'g'], ['netCarbsG', 'Net carbs', 'net carbs', 'g'], ['fatG', 'Total fat', 'total fat', 'g']];
   var PLATE_STORAGE_MSG = 'Your plate works, but may be lost when you refresh.';
   var HIDE_WHY = { listed: 'It lists an allergen or meat you chose to hide.', ingredients: 'Its ingredients mention an allergen or meat you chose to hide.',
     incomplete: 'Its allergen or ingredient information is missing.', pref: 'The dining hall hasn’t marked it with every preference you picked.' };
@@ -921,7 +957,7 @@ nav .brand,#sideControls{display:none}
   }
   function plateTotalsHtml(plate) {
     var t = MyPlate.totals(plate);
-    return PLATE_TOTALS.map(function (x) {
+    return MyPlate.TOTALS.map(function (x) {
       var partial = MyPlate.partialText(t[x[0]], x[2]);
       return '<div class="kv" data-total="' + x[0] + '"><span>' + x[1] + '</span><span class="mp-val num">' + esc(MyPlate.formatValue(t[x[0]], x[3])) + (partial ? '<small>' + esc(partial) + '</small>' : '') + '</span></div>';
     }).join('');
@@ -940,20 +976,17 @@ nav .brand,#sideControls{display:none}
       '<button class="mp-rm" data-my-plate-remove="' + esc(e.itemOid) + '" aria-label="' + esc('Remove ' + e.itemName) + '">Remove</button></div></div>';
   }
   function plateNotesHtml() {
-    return '<div class="mp-notes"><p class="note">Estimated from the dining hall’s listed servings. Actual portions and recipes may vary.</p>' +
-      '<p class="note">Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.</p>' +
-      '<p class="note">2,000 calories a day is used for general nutrition advice, but calorie needs vary.</p>' +
-      '<p class="note">Allergens as listed by the dining hall; cross-contact is possible. Talk to dining staff about food allergies.</p>' +
-      '<p class="note">Temporary on this tab. Resets at the next 3 a.m. Eastern service-day change.</p></div>';
+    return '<div class="mp-notes">' + MyPlate.NOTES.map(function (x) { return '<p class="note">' + esc(x) + '</p>'; }).join('') + '</div>';
   }
   function myPlateBody(plate, w) {
     var banners = (mp.notice ? '<div class="banner">' + esc(mp.notice) + '</div>' : '') +
       (mp.memoryOnly ? '<div class="banner">' + esc(PLATE_STORAGE_MSG) + '</div>' : '') +
-      (w.hiddenIds.length ? '<div class="banner filt"><span>Some plate items are hidden by your current filters. Cross-contact is still possible.</span><span><button class="lnk" data-allergens>Change filter</button></span></div>' : '');
-    if (!plate) return banners + '<div class="empty mp-empty"><h3 id="mpEmpty" tabindex="-1">Your plate is empty</h3>Add foods from the menu to see your meal totals.</div>' + plateNotesHtml();
+      (w.hiddenIds.length ? '<div class="banner filt"><span>' + esc(MyPlate.HIDDEN_WARNING) + ' Cross-contact is still possible.</span><span><button class="lnk" data-allergens>Change filter</button></span></div>' : '');
+    if (!plate) return banners + '<div class="empty mp-empty"><h3 id="mpEmpty" tabindex="-1">Your plate is empty</h3>Add foods from the menu to see your meal totals.</div><div class="row-btns" style="margin:0"><button class="btn go" data-my-plate-print disabled>Print / Save PDF</button></div>' + plateNotesHtml();
     return banners + '<div class="sec">Estimated totals</div><div class="group num" id="mpTotals">' + plateTotalsHtml(plate) + '</div>' +
       '<div class="sec" style="margin-top:16px">Foods</div><div class="group">' + plate.items.map(function (e) { return plateRow(e, w); }).join('') + '</div>' +
-      '<div class="row-btns"><button class="btn" data-my-plate-clear>Clear plate</button></div>' + plateNotesHtml();
+      '<div class="row-btns"><button class="btn go" data-my-plate-print>Print / Save PDF</button></div>' + plateLimitNote() +
+      '<div class="row-btns" style="margin-top:8px"><button class="btn" data-my-plate-clear>Clear plate</button></div>' + plateNotesHtml();
   }
   function renderMyPlateBtn(plate) {
     var b = $('myPlateBtn'), k = plate ? plate.items.length : 0;
@@ -1069,6 +1102,58 @@ nav .brand,#sideControls{display:none}
       var e = $('mpEmpty'); if (e) e.focus();
       plateSay('Plate cleared.');
     });
+  }
+  // Apps Script's sandboxed frame and home-screen apps may ignore print without any error, so they say so up front.
+  function plateLimitNote() {
+    if (!window.__BOOT && !navigator.standalone) return '';
+    return '<p class="note">If no print window opens here, open <a href="https://oswego-dining.vercel.app" target="_blank" rel="noopener">oswego-dining.vercel.app</a> in your browser to print. This plate stays on this tab and won’t move there.</p>';
+  }
+  function plateStamp(nowMs) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(nowMs));
+  }
+  function buildMyPlatePrint(m) {
+    var root = $('myPlatePrint');
+    var add = function (parent, tag, cls, text) {
+      var el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    root.textContent = '';
+    add(root, 'h1', '', m.title);
+    add(root, 'p', '', [m.hallName, fmtDate(m.menuDate), m.mealName].filter(Boolean).join(' · '));
+    add(root, 'p', '', 'Exported ' + m.exportedAtText);
+    add(root, 'h2', '', 'Estimated totals');
+    m.totals.forEach(function (t) {
+      var r = add(root, 'div', 'mp-p-row mp-p-total');
+      add(r, 'span', '', t.label);
+      add(r, 'span', '', t.text);
+    });
+    add(root, 'h2', '', 'Foods');
+    m.rows.forEach(function (x) {
+      var r = add(root, 'div', 'mp-p-row');
+      add(r, 'b', '', x.itemName);
+      add(r, 'div', '', '× ' + x.servings + ' · ' + (x.servingText ? 'Listed serving: ' + x.servingText : 'Serving size not listed') + (x.station ? ' · ' + x.station : ''));
+      add(r, 'div', '', x.allergensText);
+      x.flags.forEach(function (f) { add(r, 'div', '', f); });
+    });
+    add(root, 'h2', '', 'Notes');
+    m.notices.forEach(function (x) { add(root, 'p', '', x); });
+    add(root, 'p', '', 'Source: ' + m.sourceName + ', ' + m.sourceUrl);
+  }
+  function printMyPlate() {
+    var plate = checkMyPlateExpiry(Date.now()), fail = 'Printing isn’t available here. Your plate is still on this tab.';
+    if (!plate) return;
+    if (typeof window.print !== 'function') { plateSay(fail); return; }
+    buildMyPlatePrint(MyPlate.exportModel(plate, { exportedAtText: plateStamp(Date.now()), warnings: plateWarnings(plate) }));
+    document.documentElement.classList.add('mp-printing');
+    try { window.print(); } catch (e) { cleanMyPlatePrint(); plateSay(fail); }
+  }
+  // Only the printout goes. Closing the print window says nothing about whether a PDF was saved.
+  function cleanMyPlatePrint() {
+    document.documentElement.classList.remove('mp-printing');
+    $('myPlatePrint').textContent = '';
   }
   // ---- End My Plate ----
 
@@ -1561,6 +1646,8 @@ nav .brand,#sideControls{display:none}
   // Back answers an open plate question with no, then closes the sheet under it.
   window.addEventListener('popstate', function () { if (mp.confirm) closeDialog(); hideSheet(); });
 
+  window.addEventListener('afterprint', cleanMyPlatePrint);
+
   // Drag the grabber or header down to dismiss; the sheet tracks the finger 1:1 and honours a quick flick.
   $('grip').addEventListener('pointerdown', function (e) {
     if (S.layout !== 'phone') return;
@@ -1873,6 +1960,7 @@ nav .brand,#sideControls{display:none}
     }
     if (t.dataset.myPlateRemove) { removeFromMyPlate(t.dataset.myPlateRemove); return; }
     if (t.hasAttribute('data-my-plate-clear')) { t.focus(); clearMyPlate(); return; }
+    if (t.hasAttribute('data-my-plate-print')) { printMyPlate(); return; }
     if (t.hasAttribute('data-mp-yes')) { plateAnswer(true); return; }
     if (t.hasAttribute('data-mp-no')) { plateAnswer(false); return; }
     if (t.hasAttribute('data-hours')) { openHoursSheet(); return; }

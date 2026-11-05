@@ -191,3 +191,50 @@ test('filter and removal warnings preserve entries', () => {
   assert.deepStrictEqual(plain(P.warnings(old, { hideReason: none, meal: meal() }).removedIds), ['5'], 'missing capture time counts as 0');
   assert.deepStrictEqual(plain(P.warnings(null, { hideReason: none })), { hiddenIds: [], removedIds: [] });
 });
+
+const exportPlate = () => build(entry(CHICKEN, 2), entry(item(5, { caloriesKcal: 10 }), 1.5));
+
+test('export model keeps the plate scope and copies its rows', () => {
+  const pl = exportPlate(), before = plain(pl);
+  const m = P.exportModel(pl, { exportedAtText: 'Nov 2, 2026, 1:00 PM EST', warnings: { hiddenIds: [], removedIds: [] } });
+  assert.strictEqual(m.title, 'My Plate');
+  assert.strictEqual(m.hallName, 'Lakeside');
+  assert.strictEqual(m.menuDate, '2026-11-02');
+  assert.strictEqual(m.mealName, 'Lunch');
+  assert.strictEqual(m.exportedAtText, 'Nov 2, 2026, 1:00 PM EST');
+  assert.strictEqual(m.sourceName, 'SUNY Oswego Dining NetNutrition');
+  assert.strictEqual(m.sourceUrl, 'https://netnutrition.cbord.com/nn-prod/oswego');
+  assert.deepStrictEqual(plain(m.rows[0]), { itemName: 'Chicken', station: 'Grill', servingText: '4 oz', servings: 2, allergensText: 'Allergens listed: Soy', flags: [] });
+  assert.strictEqual(m.rows[1].servings, 1.5);
+  assert.strictEqual(m.rows[1].allergensText, 'Allergen info not available');
+  assert.strictEqual(P.exportModel(build(entry(RICE)), {}).rows[0].allergensText, 'None listed by the dining hall');
+  m.rows[0].flags.push('x');
+  m.rows[0].itemName = 'changed';
+  assert.deepStrictEqual(plain(pl), before);
+  assert.strictEqual(P.exportModel(null, {}), null);
+});
+
+test('export model has all six totals with partial labels', () => {
+  const m = P.exportModel(exportPlate(), {});
+  assert.deepStrictEqual(plain(m.totals.map(t => t.label)), ['Calories', 'Protein', 'Total carbohydrate', 'Dietary fiber', 'Net carbs', 'Total fat']);
+  assert.strictEqual(m.totals[0].text, '415 kcal');
+  assert.strictEqual(m.totals[1].text, '60 g · Partial — 1 item missing protein');
+});
+
+test('export model carries every statement and warning', () => {
+  const clean = P.exportModel(exportPlate(), {});
+  ['Estimated from the dining hall’s listed servings. Actual portions and recipes may vary.', 'Net carbs = total carbohydrate − dietary fiber. Not an FDA label value.',
+    '2,000 calories a day is used for general nutrition advice, but calorie needs vary.', 'Allergens as listed by the dining hall; cross-contact is possible. Talk to dining staff about food allergies.',
+    'Temporary on this tab. Resets at the next 3 a.m. Eastern service-day change.'].forEach(s => assert.ok(clean.notices.includes(s), s));
+  assert.ok(!clean.notices.includes('Some plate items are hidden by your current filters.'));
+  const m = P.exportModel(exportPlate(), { warnings: { hiddenIds: ['5'], removedIds: ['101'] } });
+  assert.ok(m.notices.includes('Some plate items are hidden by your current filters.'));
+  assert.ok(m.notices.includes('Some plate items are no longer listed in the refreshed menu.'));
+  assert.deepStrictEqual(plain(m.rows[1].flags), ['Hidden by your current filters']);
+  assert.deepStrictEqual(plain(m.rows[0].flags), ['No longer listed in the refreshed menu']);
+});
+
+test('export model has no percent-of-goal or target language', () => {
+  const m = JSON.stringify(P.exportModel(exportPlate(), {}));
+  assert.ok(!/daily value|% ?dv|goal|target/i.test(m));
+});
