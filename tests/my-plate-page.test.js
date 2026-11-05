@@ -98,3 +98,29 @@ test('export action is labeled for what browsers can actually do', () => {
   assert.ok(page.includes('Print / Save PDF'));
   assert.ok(!/Download PDF|PDF saved|Saved as PDF/.test(page));
 });
+
+test('the print limit note covers any embedded frame and any installed app', () => {
+  const body = between('function plateLimitNote(', 'function plateStamp(');
+  assert.ok(body.includes('window.top !== window'), 'Apps Script serves the page in a frame even when boot data is null');
+  assert.ok(body.includes('display-mode: standalone') && body.includes('navigator.standalone'));
+});
+
+test('quick repeat taps are guarded and taps are not delayed by double-tap zoom', () => {
+  assert.ok(/\.mp-rm\{[^}]*touch-action:manipulation/.test(page) || /\.btn,\.mp-rm\{touch-action:manipulation\}/.test(page));
+  const body = between('function removeFromMyPlate(', 'function clearMyPlate(');
+  assert.ok(body.includes('mp.removedAt'));
+});
+
+test('crossing a sheet-mode breakpoint repaints plate values', () => {
+  const body = between('function setSheetMode(', 'function closeSheet(');
+  assert.ok(body.includes('refreshMyPlate()') && body.includes('mpServings'));
+});
+
+test('header actions are real buttons, separate from the hours row', () => {
+  assert.ok(/<button class="hrs num" id="hoursLine"[^>]*><\/button><div class="acts"><button class="act" id="allergenBtn"[^>]*>[^<]*<\/button><button class="act" id="myPlateBtn"/.test(page));
+  assert.ok(/\.act\{[^}]*min-height:44px/.test(page));
+  assert.ok(/\.act:active\{[^}]*transform:scale\(\.97\)/.test(page));
+  assert.ok(page.includes('.act:active{transform:none}'), 'reduced motion drops the press scale');
+  assert.ok(page.includes("'act-n'") || page.includes('class="act-n'), 'a count badge');
+  for (const name of ['sliders', 'utensils']) assert.ok(new RegExp(name + ": '<").test(page), name);
+});

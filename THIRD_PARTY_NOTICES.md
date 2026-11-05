@@ -1,8 +1,8 @@
 # Third-party notices
 
-The allergen and preference icons in `web/index.html` include artwork from these projects. The peanut, sesame, coconut and halal icons were drawn for this app.
+The allergen, preference and header action icons in `web/index.html` include artwork from these projects. The peanut, sesame, coconut and halal icons were drawn for this app.
 
-## Lucide (milk, egg, fish, shrimp, nut, bean, wheat, wheat-off, heart-pulse, vegan, leaf, beef)
+## Lucide (milk, egg, fish, shrimp, nut, bean, wheat, wheat-off, heart-pulse, vegan, leaf, beef, sliders-horizontal, utensils)
 
 https://lucide.dev, version 1.63.0
 

@@ -76,7 +76,7 @@ A manual meal calculator. It adds no API action, server write, Sheets row, Gemin
 | Filters | Adding an item hidden by an active filter requires an "Add hidden item?" confirmation that gives the reason. Items already on a plate are never removed by a filter change; they are marked and the plate warns. The plate never calls a food safe or free of anything | `continuePlateAdd`, `myPlateBody` |
 | Menu changes | A saved item is marked "No longer listed in the refreshed menu" only against a complete, newer copy of the same meal. It stays on the plate and in the totals | `MyPlate.warnings` |
 | Temporary storage | One tab's `sessionStorage`, validated on restore and cleared at the next 3 a.m. Eastern service-day change. This is not guaranteed erasure on tab close: browsers can restore or duplicate a tab's session. If storage fails, the plate keeps working in memory and says it may be lost on refresh | `MyPlate.createSession` |
-| Print / Save PDF | The browser's print window, with the disclaimers, cross-contact statement, source and an Eastern timestamp. The app never claims a PDF was saved. Contexts where print may silently do nothing say so and link to the public app | `printMyPlate`, `plateLimitNote` |
+| Print / Save PDF | The browser's print window, with each food's status labels, the disclaimers, cross-contact statement, source and an Eastern timestamp. The app never claims a PDF was saved. Contexts where print may silently do nothing say so and link to the public app | `printMyPlate`, `plateLimitNote` |
 
 ## ADA / WCAG 2.1 AA
 
@@ -110,7 +110,7 @@ A manual meal calculator. It adds no API action, server write, Sheets row, Gemin
 | `npm test` (Node 22, `node:test`) | 286 passing at release |
 | Volume test: 15 meals × 400–600 items | Day file builds in < 0.5 s and stays under the 2.25 MB server cache; allergen fields correct on every item; filter renders in ~33 ms; no filtered item leaked into Menu or Picks |
 | My Plate browser checks (`tests/ui/my-plate.check.js`) | No failures in the fixture preview in Chromium at 390×844, 320×568, 820×1180 and 1440×1000, including focus, confirmations, rollover, denied storage and hostile text |
-| My Plate accessibility | axe-core 4.10.2: no serious or critical issues on the empty plate, filled plate, food sheet and clear confirmation at 390×844, in the Chromium preview. Keyboard-only journey passed there with reduced motion on |
+| My Plate accessibility | axe-core 4.10.2: no serious or critical issues on the empty plate, filled plate, food sheet and clear confirmation at 390×844 and 320×568, in the Chromium preview. Keyboard-only journey passed there with reduced motion on |
 | My Plate print output | A 30-row plate with long names and partial totals produced a readable 4-page PDF from Chromium print media, with no app chrome |
 | My Plate network and privacy | No network request during serving changes, removal or export in the preview; no plate key in `localStorage`; no plate analytics call in the code |
 | Independent code review of the full change | 1 Critical and 5 Important found; Critical and 3 Important fixed with tests; 2 concerned the parked contact form |

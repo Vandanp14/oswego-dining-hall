@@ -238,3 +238,10 @@ test('export model has no percent-of-goal or target language', () => {
   const m = JSON.stringify(P.exportModel(exportPlate(), {}));
   assert.ok(!/daily value|% ?dv|goal|target/i.test(m));
 });
+
+test('export rows carry the plate status labels', () => {
+  const pl = build(entry({ itemOid: '1', itemName: 'Burger', beefStatus: 'beef', nutritionStatus: 'missing' }), entry({ itemOid: '2', itemName: 'Mystery', beefStatus: 'unknown', status: 'error' }));
+  const m = P.exportModel(pl, {});
+  assert.deepStrictEqual(plain(m.rows[0].flags), ['Beef', 'Nutrition missing']);
+  assert.deepStrictEqual(plain(m.rows[1].flags), ['Unverified', 'Nutrition missing']);
+});

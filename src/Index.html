@@ -101,8 +101,15 @@ html.locked,html.locked body{overflow:hidden}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:1px;letter-spacing:.01em}
 .tag.beef{background:var(--beef-soft);color:var(--beef)}.tag.unk{background:var(--unk-soft);color:var(--unk)}
 .tag.alg{background:#EDEDF0;color:#3C3C43;font-weight:500}
-.hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}#allergenBtn,#myPlateBtn{padding:0 2px}
-.hrs.on{color:var(--accent-strong);font-weight:600}
+.hdr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+/* Hours is information, so it reads as a disclosure row. Filters and My Plate are actions, so they look like buttons. */
+#hoursLine{width:100%;margin:4px 0 0;padding:0 2px}#hoursLine .chev{margin-left:auto}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.act{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--card);color:var(--accent-strong);font-size:14px;font-weight:600;text-align:left;box-shadow:0 0 0 .5px rgba(0,0,0,.06);touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
+.act:active{background:var(--press);transform:scale(.97)}
+.act.on{background:var(--accent-soft)}
+.act .ico{width:18px;height:18px}
+.act-n{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
 .banner.filt{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .banner.filt .lnk{min-height:44px;margin:-10px 0 -12px;padding:0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 16px;border:0;background:none;text-align:left;font-size:16px;color:var(--text);position:relative}
@@ -202,6 +209,7 @@ nav .brand,#sideControls{display:none}
 .mp-row{position:relative;padding:12px 16px}.mp-row+.mp-row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .mp-row .tag:first-of-type{margin-left:6px}
 .mp-ctl{display:flex;align-items:center;gap:8px;margin-top:6px}.mp-ctl label{font-size:14px;color:var(--text2)}
+.btn,.mp-rm{touch-action:manipulation}
 .mp-rm{margin-left:auto;min-height:44px;min-width:44px;padding:0 4px;border:0;background:none;color:var(--accent);font-size:15px;font-weight:600}
 .mp-val{color:var(--text)!important;font-weight:600}.mp-val small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:1px}
 .mp-empty h3{margin:0;font-size:17px;font-weight:600;color:var(--text)}.mp-empty h3:focus{outline:none}
@@ -227,6 +235,8 @@ nav .brand,#sideControls{display:none}
   #sideControls #mealBar::before{flex-basis:100%;margin-bottom:0}
   #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
   #sideControls .hrs{margin:0;padding:0 6px}
+  #sideControls .acts{display:flex;flex-direction:column;gap:6px}
+  #sideControls .act>span:not(.act-n){flex:1}
   .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
   .toast{left:calc(50% + var(--side) / 2);bottom:24px}
   .stations{margin:0 -28px 4px;padding:8px 28px}
@@ -281,7 +291,7 @@ nav .brand,#sideControls{display:none}
   .panel-empty b{color:var(--text2);font-size:17px;font-weight:600}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}
-  .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}}
+  .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}.act:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 #myPlatePrint{display:none}
 @media print{
@@ -306,7 +316,7 @@ nav .brand,#sideControls{display:none}
   <div id="controls">
   <div id="hallBar" data-label="Hall"></div>
   <div class="chips" id="mealBar" data-label="Meal"></div>
-  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><button class="hrs" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Filters</button><button class="hrs" id="myPlateBtn" data-my-plate aria-haspopup="dialog">My Plate · 0</button></div>
+  <div class="hdr-row"><button class="hrs num" id="hoursLine" data-hours hidden></button><div class="acts"><button class="act" id="allergenBtn" data-allergens aria-haspopup="dialog" hidden>Filters</button><button class="act" id="myPlateBtn" data-my-plate aria-haspopup="dialog">My Plate</button></div></div>
   </div>
 </header>
 <main id="view"></main>
@@ -766,6 +776,9 @@ nav .brand,#sideControls{display:none}
       sourceName: 'SUNY Oswego Dining NetNutrition', sourceUrl: 'https://netnutrition.cbord.com/nn-prod/oswego',
       rows: plate.items.map(function (e) {
         var flags = [];
+        if (e.beefStatus === 'beef') flags.push('Beef');
+        else if (e.beefStatus === 'unknown') flags.push('Unverified');
+        if (e.nutritionStatus === 'missing' || e.status === 'error') flags.push('Nutrition missing');
         if (w.hiddenIds.indexOf(e.itemOid) !== -1) flags.push('Hidden by your current filters');
         if (w.removedIds.indexOf(e.itemOid) !== -1) flags.push('No longer listed in the refreshed menu');
         return { itemName: e.itemName, station: e.station, servingText: e.servingText, servings: e.servings, flags: flags,
@@ -817,6 +830,8 @@ nav .brand,#sideControls{display:none}
   // Allergen and preference icons, 24 px line art. From Lucide (ISC) and Tabler Icons (pig, MIT); peanut, sesame,
   // coconut and halal drawn for this app in the same style. Licenses: THIRD_PARTY_NOTICES.md.
   var ICON = {
+    sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     milk: '<path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/>',
     eggs: '<path d="M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"/>',
     fish: '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/>',
@@ -880,7 +895,7 @@ nav .brand,#sideControls{display:none}
     var b = $('allergenBtn'); if (!b) return;
     var k = algSel().length;
     b.hidden = !switches().length;
-    b.textContent = k ? 'Filters · ' + k : 'Filters';
+    b.innerHTML = icon('sliders') + '<span>Filters</span>' + (k ? '<span class="act-n num" aria-hidden="true">' + k + '</span>' : '');
     b.classList.toggle('on', !!k);
     b.setAttribute('aria-label', k ? 'Allergen and preference filters, ' + k + ' on' : 'Allergen and preference filters, off');
   }
@@ -906,7 +921,7 @@ nav .brand,#sideControls{display:none}
   var HIDE_WHY = { listed: 'It lists an allergen or meat you chose to hide.', ingredients: 'Its ingredients mention an allergen or meat you chose to hide.',
     incomplete: 'Its allergen or ingredient information is missing.', pref: 'The dining hall hasn’t marked it with every preference you picked.' };
   // food: the item the open sheet shows, kept because a re-render can drop it from S.shown. html: the plate body last painted.
-  var mp = { adding: false, confirm: null, confirmAt: 0, food: null, notice: null, memoryOnly: false, html: null };
+  var mp = { adding: false, addedAt: -1000, removedAt: -1000, confirm: null, confirmAt: 0, food: null, notice: null, memoryOnly: false, storageSaid: false, html: null };
   function plateStorage() { try { return window.sessionStorage || null; } catch (e) { return null; } }
   var plateSession = MyPlate.createSession({ storage: plateStorage(), serviceDate: Net.serviceDateNY });
 
@@ -914,14 +929,16 @@ nav .brand,#sideControls{display:none}
   function plateResult(r) {
     if (r.notice === 'expired') { mp.notice = 'Your earlier plate was cleared at the 3 a.m. Eastern service-day change.'; plateSay(mp.notice); }
     if (r.notice === 'invalid') { mp.notice = r.plate ? 'That change couldn’t be made, so your plate stayed the same.' : 'A saved plate couldn’t be read, so it was cleared.'; plateSay(mp.notice); }
-    var denied = r.persistence === 'memory';
-    if (denied && !mp.memoryOnly) plateSay(PLATE_STORAGE_MSG);
-    mp.memoryOnly = denied;
+    // Storage trouble only matters once there is a plate to lose.
+    mp.memoryOnly = r.persistence === 'memory';
+    if (mp.memoryOnly && r.plate && !mp.storageSaid) { mp.storageSaid = true; plateSay(PLATE_STORAGE_MSG); }
+    if (!mp.memoryOnly) mp.storageSaid = false;
     return r.plate;
   }
   // One visible line in the open sheet plus the screen-reader region, or the toast when no sheet shows it.
   function plateSay(msg) {
-    var spots = document.querySelectorAll('[data-mp-status]');
+    var el = $('sheet'), up = S.sheetMode === 'panel' ? !el.classList.contains('empty') : !el.hidden && el.classList.contains('open');
+    var spots = up ? el.querySelectorAll('[data-mp-status]') : [];
     if (!spots.length) { toast(msg); return; }
     Array.prototype.forEach.call(spots, function (el) { el.textContent = msg; });
     $('srLive').textContent = msg;
@@ -978,7 +995,7 @@ nav .brand,#sideControls{display:none}
   }
   function myPlateBody(plate, w) {
     var banners = (mp.notice ? '<div class="banner">' + esc(mp.notice) + '</div>' : '') +
-      (mp.memoryOnly ? '<div class="banner">' + esc(PLATE_STORAGE_MSG) + '</div>' : '') +
+      (mp.memoryOnly && plate ? '<div class="banner">' + esc(PLATE_STORAGE_MSG) + '</div>' : '') +
       (w.hiddenIds.length ? '<div class="banner filt"><span>' + esc(MyPlate.HIDDEN_WARNING) + ' Cross-contact is still possible.</span><span><button class="lnk" data-allergens>Change filter</button></span></div>' : '');
     if (!plate) return banners + '<div class="empty mp-empty"><h3 id="mpEmpty" tabindex="-1">Your plate is empty</h3>Add foods from the menu to see your meal totals.</div><div class="row-btns" style="margin:0"><button class="btn go" data-my-plate-print disabled>Print / Save PDF</button></div>' + plateNotesHtml();
     return banners + '<div class="sec">Estimated totals</div><div class="group num" id="mpTotals">' + plateTotalsHtml(plate) + '</div>' +
@@ -988,7 +1005,7 @@ nav .brand,#sideControls{display:none}
   }
   function renderMyPlateBtn(plate) {
     var b = $('myPlateBtn'), k = plate ? plate.items.length : 0;
-    b.textContent = 'My Plate · ' + k;
+    b.innerHTML = icon('utensils') + '<span>My Plate</span>' + (k ? '<span class="act-n num" aria-hidden="true">' + k + '</span>' : '');
     b.classList.toggle('on', !!k);
     b.setAttribute('aria-label', 'My Plate, ' + k + (k === 1 ? ' food' : ' foods'));
   }
@@ -1032,7 +1049,8 @@ nav .brand,#sideControls{display:none}
   }
   // The add commits once, after every question is answered, against the plate and filters as they are at that moment.
   function requestMyPlateAdd(item, scope, servings) {
-    if (mp.adding) return;
+    // A double tap or held key is one add; a slower second tap is a real one.
+    if (mp.adding || performance.now() - mp.addedAt < 400) return;
     var entry = MyPlate.snapshot(item, servings, (loadedMeal(scope) || { coverage: {} }).coverage.updatedAt);
     if (!entry) { plateSay('This food can’t be added to your plate.'); return; }
     mp.adding = true;
@@ -1066,6 +1084,7 @@ nav .brand,#sideControls{display:none}
     if (r.reason === 'full') { plateSay('Your plate is full at ' + MyPlate.MAX_ITEMS + ' foods.'); return; }
     if (r.reason === 'invalid') { plateSay('This food can’t be added to your plate.'); return; }
     mp.notice = null;
+    mp.addedAt = performance.now();
     if (r.changed) plateWrite(r.plate);
     var saved = r.plate.items.filter(function (e) { return e.itemOid === req.entry.itemOid; })[0];
     plateSay(r.reason === 'capped' ? req.entry.itemName + ' stays at the limit of 5 servings.' : 'Added ' + req.entry.itemName + ': ' + saved.servings + (saved.servings === 1 ? ' serving' : ' servings') + ' on your plate.');
@@ -1080,6 +1099,9 @@ nav .brand,#sideControls{display:none}
     else paintMyPlate(next);
   }
   function removeFromMyPlate(id) {
+    // The next row's Remove slides under the same finger, so a double tap must not reach it.
+    if (performance.now() - mp.removedAt < 300) return;
+    mp.removedAt = performance.now();
     var plate = checkMyPlateExpiry(Date.now());
     if (!plate) { var gone = $('mpEmpty'); if (gone) gone.focus(); return; }
     var ids = plate.items.map(function (e) { return e.itemOid; }), i = ids.indexOf(id);
@@ -1101,9 +1123,12 @@ nav .brand,#sideControls{display:none}
       plateSay('Plate cleared.');
     });
   }
-  // Apps Script's sandboxed frame and home-screen apps may ignore print without any error, so they say so up front.
+  // Apps Script serves the page in a sandboxed frame, and installed apps may ignore print without any error, so they say so up front.
   function plateLimitNote() {
-    if (!window.__BOOT && !navigator.standalone) return '';
+    var framed = true;
+    try { framed = window.top !== window; } catch (e) { /* a cross-origin top is still a frame */ }
+    var installed = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!framed && !installed) return '';
     return '<p class="note">If no print window opens here, open <a href="https://oswego-dining.vercel.app" target="_blank" rel="noopener">oswego-dining.vercel.app</a> in your browser to print. This plate stays on this tab and won’t move there.</p>';
   }
   function plateStamp(nowMs) {
@@ -1616,6 +1641,7 @@ nav .brand,#sideControls{display:none}
     if (S.sheetMode === mode) return;
     // A sheet open while the window crosses a breakpoint is re-shown in the new mode, not thrown away.
     var wasOpen = S.sheetMode === 'panel' ? !el.classList.contains('empty') : (!el.hidden && el.classList.contains('open'));
+    var foodServings = $('mpServings') ? $('mpServings').value : null;
     var keep = wasOpen ? { title: $('sheetTitle').textContent, sub: $('sheetSub').textContent, body: $('sheetBody').innerHTML, sel: S.selKey } : null;
     S.sheetMode = mode;
     $('scrim').classList.remove('open'); $('scrim').hidden = true;
@@ -1637,6 +1663,9 @@ nav .brand,#sideControls{display:none}
       var from = sheet.from;
       showSheet(keep.title, keep.sub, keep.body);
       sheet.from = from && !el.contains(from) ? from : selButton(keep.sel);
+      // Copied HTML loses live select values: put them back.
+      if (foodServings !== null && $('mpServings')) $('mpServings').value = foodServings;
+      if ($('mpBody')) { mp.html = null; refreshMyPlate(); }
       if (mode === 'panel' && keep.sel) { S.selKey = keep.sel; var b = selButton(keep.sel); if (b) b.parentNode.classList.add('sel'); }
     }
   }

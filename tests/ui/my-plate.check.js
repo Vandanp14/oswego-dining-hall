@@ -16,7 +16,7 @@ window.__myPlateCheck = (function () {
   const sheetOpen = () => { const s = q('#sheet'); return !s.hidden && s.classList.contains('open') && !s.classList.contains('empty'); };
   const dialogUp = () => q('#dlg').classList.contains('open');
   const closeSheet = async () => { if (sheetOpen()) { q('[data-close]').click(); await wait(420); } };
-  const badge = () => q('[data-my-plate]').textContent.trim();
+  const badge = () => q('[data-my-plate]').getAttribute('aria-label');
   const answer = async yes => { await wait(360); q(yes ? '[data-mp-yes]' : '[data-mp-no]').click(); await wait(30); };
 
   async function goMeal(unit, meal) {
@@ -73,14 +73,14 @@ window.__myPlateCheck = (function () {
 
   const scenarios = {
     async totalsAndBadge() {
-      eq(badge(), 'My Plate · 0', 'empty badge');
+      eq(badge(), 'My Plate, 0 foods', 'empty badge');
       await goMeal('1', 'Breakfast');
       await addFood('Plate Test Chicken', 1, 'Grill');
       ok(sheetOpen() && q('#sheetTitle').textContent.includes('Plate Test Chicken'), 'food sheet stays open after adding');
       ok(q('[data-mp-status]').textContent.includes('Plate Test Chicken'), 'visible add result');
       await addFood('Plate Test Chicken', 1, 'Grill');
       await addFood('Plate Test Rice', 0.5);
-      eq(badge(), 'My Plate · 2', 'badge counts unique foods');
+      eq(badge(), 'My Plate, 2 foods', 'badge counts unique foods');
       await openPlate();
       const t = totalsText();
       ok(t.caloriesKcal.includes('450 kcal'), 'calories ' + t.caloriesKcal);
@@ -154,6 +154,7 @@ window.__myPlateCheck = (function () {
       const [a, b, c] = ids();
       qa('[data-my-plate-remove]')[1].click(); await wait(30);
       eq(document.activeElement.dataset.myPlateRemove, c, 'middle remove focuses the next row');
+      await wait(350);
       qa('[data-my-plate-remove]')[1].click(); await wait(30);
       eq(document.activeElement.dataset.myPlateRemove, a, 'last remove focuses the previous row');
       eq(ids(), [a], 'one left');
@@ -281,10 +282,47 @@ window.__myPlateCheck = (function () {
       document.dispatchEvent(new Event('visibilitychange')); await wait(400);
       await clearPlate();
     },
+    async doubleAddNoDialog() {
+      await goMeal('1', 'Breakfast');
+      await openFood('Plate Test Rice');
+      setServings(1);
+      addBtn().click(); addBtn().click(); await wait(30);
+      eq(stored().items[0].servings, 1, 'a double tap adds once when no question opens');
+      await wait(450);
+      addBtn().click(); await wait(30);
+      eq(stored().items[0].servings, 2, 'a deliberate later tap still adds');
+      await clearPlate();
+    },
+    async doubleRemove() {
+      await goMeal('1', 'Breakfast');
+      await addFood('Plate Test Chicken', 1, 'Grill');
+      await addFood('Plate Test Rice', 1);
+      await addFood('Plate Test Zero', 1);
+      await openPlate();
+      qa('[data-my-plate-remove]')[0].click();
+      qa('[data-my-plate-remove]')[0].click(); await wait(30);
+      eq(stored().items.length, 2, 'a double tap on Remove takes one food');
+      await clearPlate();
+    },
+    async expiryMessageSeen() {
+      await goMeal('1', 'Breakfast');
+      await addFood('Plate Test Rice', 1);
+      await closeSheet();
+      await wait(100);
+      await resumeAt(NEXT_DAY);
+      const t = q('#toast');
+      ok(t.style.display === 'block' && t.textContent.includes('3 a.m.'), 'expiry with no sheet open shows the toast');
+      await back();
+    },
+    async printLabels() {
+      const m = MyPlate.exportModel(MyPlate.add(null, MyPlate.snapshot({ itemOid: '1', itemName: 'B', beefStatus: 'beef', nutritionStatus: 'missing' }, 1, 0), { scope: '2026-10-22|1|Lunch', hallName: 'L', createdServiceDate: '2026-10-22' }).plate, {});
+      ok(m.rows[0].flags.includes('Beef') && m.rows[0].flags.includes('Nutrition missing'), 'status labels reach the printout');
+    },
     async storageDenied() {
       await goMeal('1', 'Breakfast');
-      const realSet = Storage.prototype.setItem;
+      const realSet = Storage.prototype.setItem, realRemove = Storage.prototype.removeItem;
       Storage.prototype.setItem = function (k, v) { if (k === KEY) throw new Error('denied'); return realSet.call(this, k, v); };
+      Storage.prototype.removeItem = function (k) { if (k === KEY) throw new Error('denied'); return realRemove.call(this, k); };
       try {
         await addFood('Plate Test Rice', 1);
         await openPlate();
@@ -292,15 +330,16 @@ window.__myPlateCheck = (function () {
         ok(totalsText().caloriesKcal.includes('100 kcal'), 'still calculates');
         q('[data-my-plate-remove]').click(); await wait(30);
         ok(q('#mpEmpty'), 'still removes');
+        ok(!q('#mpBody').textContent.includes('Your plate works'), 'no storage warning on an empty plate');
         await closeSheet();
-      } finally { Storage.prototype.setItem = realSet; }
+      } finally { Storage.prototype.setItem = realSet; Storage.prototype.removeItem = realRemove; }
     },
     async expiry() {
       await goMeal('1', 'Breakfast');
       await addFood('Plate Test Rice', 1);
       await closeSheet();
       await resumeAt(NEXT_DAY);
-      eq(badge(), 'My Plate · 0', 'resume after 3 a.m. clears the plate');
+      eq(badge(), 'My Plate, 0 foods', 'resume after 3 a.m. clears the plate');
       await openPlate();
       ok(q('#mpBody').textContent.includes('3 a.m.'), 'clearing is explained');
       await closeSheet();
@@ -399,6 +438,27 @@ window.__myPlateCheck = (function () {
 
   return {
     scenarios,
+    // Breakpoint crossing: call prepare, resize the viewport across 1100 px, then call verify.
+    async breakpointPrepare() {
+      await goMeal('1', 'Breakfast');
+      await addFood('Plate Test Rice', 1);
+      await openPlate();
+      const s = q('[data-my-plate-servings]');
+      s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(30);
+    },
+    async breakpointVerify() {
+      await wait(450);
+      const v = q('[data-my-plate-servings]').value;
+      await clearPlate();
+      return v;
+    },
+    async foodSelectPrepare() {
+      await goMeal('1', 'Breakfast');
+      await openFood('Plate Test Rice');
+      setServings(2.5);
+    },
+    async foodSelectVerify() { await wait(450); const v = q('#mpServings').value; await closeSheet(); return v; },
     async run(only) {
       failures = [];
       sessionStorage.removeItem(KEY);
