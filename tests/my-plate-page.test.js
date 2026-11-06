@@ -119,8 +119,8 @@ test('crossing a sheet-mode breakpoint repaints plate values', () => {
 test('header actions are real buttons, separate from the hours row', () => {
   assert.ok(/<button class="hrs num" id="hoursLine"[^>]*><\/button><div class="acts"><button class="act" id="allergenBtn"[^>]*>[^<]*<\/button><button class="act" id="myPlateBtn"/.test(page));
   assert.ok(/\.act\{[^}]*min-height:44px/.test(page));
-  assert.ok(/\.act:active\{[^}]*transform:scale\(\.97\)/.test(page));
-  assert.ok(page.includes('.act:active{transform:none}'), 'reduced motion drops the press scale');
+  assert.ok(/\.act:active\{[^}]*transform:scale\(\.96\)/.test(page));
+  assert.ok(/\.act:active,[^{]*\{transform:none\}/.test(page), 'reduced motion drops the press scale');
   assert.ok(page.includes("'act-n'") || page.includes('class="act-n'), 'a count badge');
   for (const name of ['sliders', 'utensils']) assert.ok(new RegExp(name + ": '<").test(page), name);
 });

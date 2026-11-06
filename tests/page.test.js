@@ -205,7 +205,7 @@ test('review: no frosted mini bar over the sticky chips on wide screens', () => 
 });
 
 test('review: card focus rings are not clipped', () => {
-  assert.ok(page.includes('main .group .item:focus-visible{outline-offset:-2px'));
+  assert.ok(page.includes('.item:focus-visible,.more:focus-visible,.sw:focus-visible{outline-offset:-2px'));
 });
 
 test('review: sidebar comes first in tab order on wide screens', () => {

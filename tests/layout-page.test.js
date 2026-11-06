@@ -27,3 +27,26 @@ test('sheets dock as a side panel only on desktop', () => {
   assert.strictEqual(L.sheetMode('tablet'), 'modal');
   assert.strictEqual(L.sheetMode('phone'), 'modal');
 });
+
+test('polish: row press and focus follow rounded shapes', () => {
+  assert.ok(/\.item::before\{[^}]*border-radius/.test(PAGE), 'rows press as an inset rounded shape');
+  assert.ok(!/\.item:active\{background/.test(PAGE), 'no square press block');
+  assert.ok(/\.item:focus-visible,\.more:focus-visible,\.sw:focus-visible\{outline-offset:-2px/.test(PAGE), 'focus stays inside clipped cards');
+  for (const c of ['.help-btn', '.done', '.lnk', '.foot', '.hrs', '.mp-rm']) assert.ok(new RegExp(c.replace('.', '\\.') + '[^{}]*\\{border-radius:8px').test(PAGE) || PAGE.includes(c + ',') , c);
+  assert.ok(/#sheetBody:focus-visible\{outline-offset:-2px/.test(PAGE), 'scroll region ring stays inside the sheet');
+});
+
+test('polish: one shadow set, one text scale, 44px targets', () => {
+  const css = PAGE.slice(0, PAGE.indexOf('</style>'));
+  for (const t of ['--shadow-hair', '--shadow-float', '--shadow-modal']) assert.ok(css.includes(t + ':'), t);
+  const raw = (css.match(/box-shadow:[^;}]*rgba\(/g) || []).length;
+  assert.ok(raw <= 3, 'raw shadows outside tokens: ' + raw);
+  for (const size of ['10.5px', '11.5px', '12.5px', '13.5px']) assert.ok(!css.includes('font-size:' + size), size);
+  assert.ok(/\.chip::after\{[^}]*inset:-4px 0/.test(css), 'meal chips reach 44px');
+  assert.ok(/\.search\{[^}]*min-height:44px/.test(css), 'search reaches 44px');
+});
+
+test('polish: wrapped tags line up with the name', () => {
+  assert.ok(/\.nm \.tag,\.mp-row \.tag\{margin:1px 6px 1px 0\}/.test(PAGE));
+  assert.ok(PAGE.includes(`esc(it.itemName) + ' ' + tags`) && PAGE.includes(`esc(e.itemName) + ' ' + tags`));
+});
