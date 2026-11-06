@@ -16,7 +16,8 @@ window.__myPlateCheck = (function () {
   const sheetOpen = () => { const s = q('#sheet'); return !s.hidden && s.classList.contains('open') && !s.classList.contains('empty'); };
   const dialogUp = () => q('#dlg').classList.contains('open');
   const closeSheet = async () => { if (sheetOpen()) { q('[data-close]').click(); await wait(420); } };
-  const badge = () => q('[data-my-plate]').getAttribute('aria-label');
+  const plateBtn = () => qa('[data-my-plate]').find(b => b.offsetParent !== null) || q('[data-my-plate]');
+  const badge = () => q('#myPlateBtn').getAttribute('aria-label');
   const answer = async yes => { await wait(360); q(yes ? '[data-mp-yes]' : '[data-mp-no]').click(); await wait(30); };
 
   async function goMeal(unit, meal) {
@@ -48,7 +49,7 @@ window.__myPlateCheck = (function () {
     setServings(servings);
     addBtn().click(); await wait(30);
   }
-  async function openPlate() { await closeSheet(); q('[data-my-plate]').click(); await wait(420); }
+  async function openPlate() { await closeSheet(); const b = plateBtn(); b.focus(); b.click(); await wait(420); }
   const totalsText = () => qa('#mpTotals [data-total]').reduce((o, r) => { o[r.dataset.total] = r.textContent.replace(/\s+/g, ' ').trim(); return o; }, {});
   async function clearPlate() {
     await openPlate();
@@ -425,14 +426,42 @@ window.__myPlateCheck = (function () {
       } finally { window.print = realPrint; google.script.run = realRun; window.fetch = realFetch; }
       await clearPlate();
     },
+    async plateSummary() {
+      const bar = q('#plateBar'), phone = !matchMedia('(min-width:700px)').matches;
+      await goMeal('1', 'Breakfast');
+      ok(bar.hidden, 'no summary with an empty plate');
+      await addFood('Plate Test Chicken', 1, 'Grill');
+      await addFood('Plate Test Rice', 1);
+      await closeSheet();
+      ok(!bar.hidden, 'summary appears with food');
+      ok(bar.textContent.includes('2 foods') && bar.textContent.includes('300 kcal'), 'summary numbers: ' + bar.textContent);
+      if (phone) {
+        ok(bar.offsetParent !== null, 'visible on phones');
+        ok(getComputedStyle(q('#myPlateBtn')).display === 'none', 'header button hidden on phones');
+        const box = bar.getBoundingClientRect();
+        ok(box.height >= 44, 'summary tap target');
+        for (const t of ['picks', 'chef', 'menu']) { q('[data-tab="' + t + '"]').click(); await wait(30); ok(bar.offsetParent !== null, 'stays visible on ' + t); }
+      } else ok(bar.offsetParent === null, 'sidebar keeps its own button');
+      await addFood('Plate Test NoData', 1);
+      await closeSheet();
+      ok(!bar.textContent.includes('kcal'), 'partial calories are not shown as a total: ' + bar.textContent);
+      await openPlate();
+      for (const b of qa('[data-my-plate-remove]')) { qa('[data-my-plate-remove]')[0].click(); await wait(340); }
+      await closeSheet();
+      ok(bar.hidden, 'summary goes with the last food');
+      if (phone) ok(document.activeElement.closest('#tabs'), 'focus lands in the tab bar when the opener is gone');
+    },
     async escapeAndBack() {
       await goMeal('1', 'Breakfast');
-      const opener = q('[data-my-plate]');
+      await addFood('Plate Test Rice', 1);
+      await closeSheet();
+      const opener = plateBtn();
       opener.focus();
       opener.click(); await wait(420);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(420);
       ok(!sheetOpen(), 'Escape closes My Plate');
       ok(document.activeElement === opener, 'focus returns to the opener');
+      await clearPlate();
     },
   };
 

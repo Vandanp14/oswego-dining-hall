@@ -124,3 +124,25 @@ test('header actions are real buttons, separate from the hours row', () => {
   assert.ok(page.includes("'act-n'") || page.includes('class="act-n'), 'a count badge');
   for (const name of ['sliders', 'utensils']) assert.ok(new RegExp(name + ": '<").test(page), name);
 });
+
+test('phone tab bar floats, with My Plate joined to it as one surface', () => {
+  const phone = between('@media (max-width:699.98px){', '@media (min-width:700px){');
+  assert.ok(/nav\{[^}]*border-radius/.test(phone), 'capsule on phones');
+  assert.ok(phone.includes('env(safe-area-inset-bottom'));
+  assert.ok(/#myPlateBtn\{display:none\}/.test(phone), 'the summary replaces the header button on phones');
+  assert.ok(/<nav id="tabs">[\s\S]*?<button class="plate-bar" id="plateBar" data-my-plate aria-haspopup="dialog" hidden>/.test(page), 'lives inside the blurred bar');
+  assert.ok(!/\.plate-bar\{[^}]*backdrop-filter/.test(page), 'no blur nested inside the bar');
+  assert.ok(/@media \(min-width:700px\)\{[\s\S]*?\.plate-bar\{display:none!important\}/.test(page), 'sidebar keeps its own button');
+});
+
+test('the bar stays legible without relying on Safari-unsupported fallbacks', () => {
+  assert.ok(/--bar:rgba\(249,249,251,\.8\)/.test(page), 'fill stays at .8');
+  assert.ok(/@media \(prefers-contrast:more\)\{[^\n]*nav\{/.test(page), 'contrast fallback');
+  assert.ok(/@supports not \(\(-webkit-backdrop-filter:blur\(1px\)\) or \(backdrop-filter:blur\(1px\)\)\)\{[^\n]*nav\{/.test(page), 'opaque without blur support');
+});
+
+test('the summary never presents a partial total as complete', () => {
+  const body = between('function renderMyPlateBtn(', 'function paintMyPlate(');
+  assert.ok(body.includes('.missing'), 'checks for missing calories');
+  assert.ok(body.includes('plateBar'));
+});

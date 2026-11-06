@@ -32,8 +32,8 @@ A phone web app that shows SUNY Oswego dining-hall menus with nutrition and alle
 Light-only, iOS-native look. Don't reintroduce the old dark green "Vandan UI" theme.
 
 - Tokens (in `web/index.html` `:root`): bg `#F2F2F7`, cards `#FFFFFF`, text `#111114`, muted `#6B6B73`, separators `#D1D1D6` (0.5px), accent teal `#087A75`, accent-soft `#E0F3F1`, accent-strong `#076D68`, beef warning `#D70015` on `#FFE5E7`.
-- System font stack and `tabular-nums` for numbers. Large titles with a frosted compact bar on scroll. Inset grouped lists. Frosted tab bar. Food details open in a bottom sheet.
-- Text contrast must be at least 4.5:1, tap targets at least 44px. Honour `prefers-reduced-motion`. Frosted blur is only for the nav bar and tab bar. No gradients or emoji.
+- System font stack and `tabular-nums` for numbers. Large titles with a frosted compact bar on scroll. Inset grouped lists. Frosted tab bar, floating on phones, with My Plate's summary joined to it once a plate has food. Food details open in a bottom sheet.
+- Text contrast must be at least 4.5:1, tap targets at least 44px. Honour `prefers-reduced-motion`. Frosted blur is only for one top bar and one bottom bar. Content stays solid, and bars must stay legible without blur (Safari has no `prefers-reduced-transparency`). No gradients or emoji.
 
 ## Product rules (from the owner)
 

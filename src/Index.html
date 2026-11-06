@@ -215,6 +215,22 @@ nav .brand,#sideControls{display:none}
 .mp-empty h3{margin:0;font-size:17px;font-weight:600;color:var(--text)}.mp-empty h3:focus{outline:none}
 .mp-empty{padding:32px 16px}
 .mp-notes .note{margin-top:8px}
+/* Phones: the tab bar floats over the content, with My Plate's summary as part of the same blurred surface. */
+@media (max-width:699.98px){
+  main{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
+  nav{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap;padding:4px;border:.5px solid var(--hair);border-radius:28px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+  nav > button{min-height:52px;justify-content:center;border-radius:24px;color:var(--text2);touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
+  nav > button:active{transform:scale(.97)}
+  nav > button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+  nav svg{width:24px;height:24px}
+  .toast{bottom:calc(136px + env(safe-area-inset-bottom))}
+  #myPlateBtn{display:none}
+  .acts{display:flex}
+}
+nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap:8px;min-height:44px;padding:0 14px;margin-bottom:2px;border-radius:24px;border-bottom:0;color:var(--text);font-size:15px;font-weight:600;letter-spacing:0;text-align:left}
+.plate-bar svg{width:18px;height:18px;flex:none;color:var(--accent-strong)}
+.plate-bar .chev{width:7px;height:11px;color:var(--text2)}
+.pb-sum{margin-left:auto;font-size:13px;font-weight:500;color:var(--text2);white-space:nowrap}
 /* Wide screens (layout A): the tab bar becomes a left sidebar holding the hall, meal, hours and Allergens controls.
    Everything is capped at 1600 px; --gut is the empty space on each side beyond that. */
 @media (min-width:700px){
@@ -235,6 +251,7 @@ nav .brand,#sideControls{display:none}
   #sideControls #mealBar::before{flex-basis:100%;margin-bottom:0}
   #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
   #sideControls .hrs{margin:0;padding:0 6px}
+  .plate-bar{display:none!important}
   #sideControls .acts{display:flex;flex-direction:column;gap:6px}
   #sideControls .act>span:not(.act-n){flex:1}
   .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
@@ -292,6 +309,8 @@ nav .brand,#sideControls{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.mini{transform:none}.sheet{transform:none;opacity:0}.sheet.open{opacity:1}
   .dlg,.dlg.open{transform:translate(-50%,-50%)}main .group .row:active{transform:none}.act:active{transform:none}}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.mini,nav{background:#F9F9FB}}
+@media (prefers-contrast:more){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:CanvasText}}
 @media (prefers-reduced-transparency:reduce){.mini,nav{background:#F9F9FB;-webkit-backdrop-filter:none;backdrop-filter:none}}
 #myPlatePrint{display:none}
 @media print{
@@ -331,6 +350,7 @@ nav .brand,#sideControls{display:none}
 </div>
 <nav id="tabs">
   <div class="brand" aria-hidden="true">Oswego Dining</div>
+  <button class="plate-bar" id="plateBar" data-my-plate aria-haspopup="dialog" hidden></button>
   <button data-tab="menu" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></g><g class="f"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="currentColor"/><path d="M10 8h7.5M10 12h7.5M10 16h7.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="8" r="1.1" fill="#fff"/><circle cx="6.8" cy="12" r="1.1" fill="#fff"/><circle cx="6.8" cy="16" r="1.1" fill="#fff"/></g></svg>Menu</button>
   <button data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.4"/></g><g class="f"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></svg>Picks</button>
   <button data-tab="chef"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="o" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z"/><path d="M7 16.5h10"/></g><g class="f"><path d="M7 14.5a4 4 0 1 1 1.6-7.6A4 4 0 0 1 15.4 7a4 4 0 1 1 1.6 7.5V19H7z" fill="currentColor"/><path d="M7 16.5h10" stroke="#fff" stroke-width="1.4"/></g></svg>Chef</button>
@@ -1008,6 +1028,12 @@ nav .brand,#sideControls{display:none}
     b.innerHTML = icon('utensils') + '<span>My Plate</span>' + (k ? '<span class="act-n num" aria-hidden="true">' + k + '</span>' : '');
     b.classList.toggle('on', !!k);
     b.setAttribute('aria-label', 'My Plate, ' + k + (k === 1 ? ' food' : ' foods'));
+    // The floating summary. Calories show only when every food has them: a partial sum isn't a total.
+    var bar = $('plateBar'), kcal = MyPlate.totals(plate).caloriesKcal, foods = k + (k === 1 ? ' food' : ' foods');
+    var whole = k && kcal.value !== null && !kcal.missing ? MyPlate.formatValue(kcal, 'kcal') : '';
+    bar.hidden = !k;
+    bar.innerHTML = k ? icon('utensils') + '<span>My Plate</span><span class="pb-sum num">' + esc(foods + (whole ? ' · ' + whole : '')) + '</span>' + CHEV : '';
+    bar.setAttribute('aria-label', 'My Plate, ' + foods + (whole ? ', ' + whole + ' estimated' : ''));
   }
   // Repaints only when something changed, so background refreshes don't disturb focus or an open select.
   function paintMyPlate(plate) {
@@ -1616,7 +1642,8 @@ nav .brand,#sideControls{display:none}
     el.classList.remove('open', 'drag'); $('scrim').classList.remove('open'); setSheetY(0);
     document.documentElement.classList.remove('locked');
     setTimeout(function () { if (!el.classList.contains('open')) { el.hidden = true; $('scrim').hidden = true; } }, 340);
-    if (sheet.from && document.body.contains(sheet.from)) sheet.from.focus();
+    if (sheet.from && document.body.contains(sheet.from) && sheet.from.getClientRects().length) sheet.from.focus();
+    else if (S.layout === 'phone') { var tab = document.querySelector('#tabs > button.on'); if (tab) tab.focus(); } // The opener can be gone, like the summary after the last food.
   }
 
   // The card button for a "scope|oid" selection, after a re-render replaced the original opener.
