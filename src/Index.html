@@ -2003,7 +2003,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
       var f = S.allFilter;
       if (!f.date) f.date = S.date;
       var list = mealsOn(f.date, S.unit);
-      if (!f.meal || list.indexOf(f.meal) === -1) f.meal = f.date === S.date ? (list.indexOf(S.meal) !== -1 ? S.meal : pickMeal(list, nyMinutes())) : (list[0] || null);
+      if (!f.meal || list.indexOf(f.meal) === -1) f.meal = list.indexOf(S.meal) !== -1 ? S.meal : (f.date === S.date ? pickMeal(list, nyMinutes()) : (list[0] || null));
       renderHeader();
       v.innerHTML = viewMenu(f.meal ? mealFor(f.date, S.unit, f.meal) : null);
       spyStations();
@@ -2023,11 +2023,22 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     new IntersectionObserver(function (es) { $('mini').classList.toggle('show', !es[0].isIntersecting); }, { rootMargin: '-8px 0px 0px 0px' }).observe($('title'));
   }
 
+  // Every tab shows the same meal. A meal only offered on Tomorrow's menu leaves today's choice alone.
+  function chooseMeal(m) {
+    S.allFilter.meal = m;
+    if (mealsFor(S.unit).indexOf(m) !== -1) S.meal = m;
+  }
   function setUnit(u) {
+    var was = S.meal;
     S.unit = u;
     var meals = mealsFor(u);
     S.meal = meals.indexOf(S.meal) !== -1 ? S.meal : pickMeal(meals, nyMinutes());
+    S.allFilter.meal = S.meal;
     render();
+    if (was && S.meal && was !== S.meal) {
+      var hall = S.boot.halls.filter(function (h) { return h.unitOid === u; })[0];
+      toast((hall ? hall.hallName : 'This hall') + ' has no ' + was + ' today. Showing ' + S.meal + '.');
+    }
   }
 
   document.addEventListener('click', function (e) {
@@ -2039,7 +2050,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
       track('Hall', { hall: hall ? hall.hallName : t.dataset.unit });
       Net.rememberHall(t.dataset.unit); return setUnit(t.dataset.unit);
     }
-    if (t.dataset.meal) { if (S.tab === 'menu') S.allFilter.meal = t.dataset.meal; else S.meal = t.dataset.meal; render(); return; }
+    if (t.dataset.meal) { chooseMeal(t.dataset.meal); render(); return; }
     if (t.dataset.day) { S.allFilter.date = t.dataset.day; S.allFilter.meal = null; render(); return; }
     if (t.dataset.jump) {
       S.jumped = Number(t.dataset.jump);

@@ -1,6 +1,26 @@
 // Browser checks for the final-review fixes; run in the preview page (tests/ui/preview.html) via Playwright evaluate.
 // Each returns true when the behavior is right.
 window.__checks = {
+  // One meal across tabs: returns [] when right, otherwise what went wrong. Use the fixture's Lakeside hall.
+  async sharedMeal() {
+    const w = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), bad = [];
+    const on = () => (q('[data-meal].on') || {}).textContent;
+    const pick = async m => { [...document.querySelectorAll('[data-meal]')].find(x => x.dataset.meal === m).click(); await w(60); };
+    const tab = async t => { q('[data-tab="' + t + '"]').click(); await w(60); };
+    q('[data-unit="1"]').click(); await w(60);
+    await tab('menu'); await pick('Breakfast');
+    for (const t of ['picks', 'chef', 'menu']) { await tab(t); if (on() !== 'Breakfast') bad.push(t + ' shows ' + on()); }
+    await tab('picks'); await pick('Dinner'); await tab('menu');
+    if (on() !== 'Dinner') bad.push('choice on Picks did not reach Menu: ' + on());
+    await pick('Breakfast');
+    q('[data-unit="2"]').click(); await w(80);
+    const t = q('#toast');
+    if (t.style.display !== 'block' || !t.textContent.includes('Showing')) bad.push('hall without the meal gave no explanation: ' + t.textContent);
+    const menuMeal = on(); await tab('picks');
+    if (on() !== menuMeal) bad.push('after hall switch Menu ' + menuMeal + ', Picks ' + on());
+    q('[data-unit="1"]').click(); await w(80); await tab('menu');
+    return bad;
+  },
   // Menu station chips: jumping back to an earlier station scrolls there, and the last chip lights up when tapped.
   // Menu station chips: at the bottom already, tapping the last chip still lights it (no scroll event fires).
   async lastChipAtBottom() {

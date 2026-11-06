@@ -258,3 +258,15 @@ test('filter sheet: icons for every switch, a Preferences section, Clear filters
     assert.ok(new RegExp('\\b' + id + ':').test(ICON), 'icon ' + id);
   for (const s of ['>Preferences<', 'Show only items marked ', 'data-clear-filters', 'Clear filters', '>Filters</button>', 'Lucide']) assert.ok(page.includes(s), s);
 });
+
+test('one meal selection across tabs', () => {
+  const click = page.slice(page.indexOf('if (t.dataset.meal)'), page.indexOf('if (t.dataset.day)'));
+  assert.ok(click.includes('chooseMeal(t.dataset.meal)'));
+  assert.ok(!click.includes("S.tab === 'menu'"), 'the tab no longer decides which meal changes');
+  const choose = page.slice(page.indexOf('function chooseMeal('), page.indexOf('function setUnit('));
+  assert.ok(choose.includes('S.allFilter.meal = m') && /mealsFor\(S\.unit\)\.indexOf\(m\) !== -1\) S\.meal = m/.test(choose), 'a meal only offered tomorrow leaves today alone');
+  const unit = page.slice(page.indexOf('function setUnit('), page.indexOf("document.addEventListener('click'"));
+  assert.ok(unit.includes('S.allFilter.meal = S.meal'), 'a hall switch keeps the tabs together');
+  assert.ok(unit.includes('Showing '), 'a meal the hall lacks is explained, not silently swapped');
+  assert.ok(/list\.indexOf\(S\.meal\) !== -1 \? S\.meal : \(f\.date === S\.date \? pickMeal/.test(page), 'Tomorrow keeps the chosen meal when it is offered');
+});
