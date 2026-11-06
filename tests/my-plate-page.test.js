@@ -158,3 +158,9 @@ test('the summary never presents a partial total as complete', () => {
   assert.ok(body.includes('.missing'), 'checks for missing calories');
   assert.ok(body.includes('plateBar'));
 });
+
+test('the floating tab bar is centered and narrower than the screen', () => {
+  const phone = between('@media not all and (min-width:700px){', '@media (min-width:700px){');
+  assert.ok(/nav\{[^}]*width:min\(340px,calc\(100% - 32px\)\)/.test(phone));
+  assert.ok(/nav\{[^}]*left:0;right:0;margin-inline:auto/.test(phone));
+});
