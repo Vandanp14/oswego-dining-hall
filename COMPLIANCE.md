@@ -76,6 +76,7 @@ A manual meal calculator. It adds no API action, server write, Sheets row, Gemin
 | Filters | Adding an item hidden by an active filter requires an "Add hidden item?" confirmation that gives the reason. Items already on a plate are never removed by a filter change; they are marked and the plate warns. The plate never calls a food safe or free of anything | `continuePlateAdd`, `myPlateBody` |
 | Menu changes | A saved item is marked "No longer listed in the refreshed menu" only against a complete, newer copy of the same meal. It stays on the plate and in the totals | `MyPlate.warnings` |
 | Temporary storage | One tab's `sessionStorage`, validated on restore and cleared at the next 3 a.m. Eastern service-day change. This is not guaranteed erasure on tab close: browsers can restore or duplicate a tab's session. If storage fails, the plate keeps working in memory and says it may be lost on refresh | `MyPlate.createSession` |
+| Floating summary | On phones, a summary joined to the tab bar appears once a plate has food. It shows calories only when every food has them, so a partial sum is never presented as a total | `renderMyPlateBtn` |
 | Print / Save PDF | The browser's print window, with each food's status labels, the disclaimers, cross-contact statement, source and an Eastern timestamp. The app never claims a PDF was saved. Contexts where print may silently do nothing say so and link to the public app | `printMyPlate`, `plateLimitNote` |
 
 ## ADA / WCAG 2.1 AA
