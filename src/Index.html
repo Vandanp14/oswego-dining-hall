@@ -142,7 +142,7 @@ ul.help{margin:0;padding:12px 16px 12px 34px;font-size:15px;color:var(--text2);l
 .ico{width:1em;height:1em;flex:none;vertical-align:-.15em}
 .tag.alg .ico{width:12px;height:12px;margin-right:3px;vertical-align:-2px}
 .chipset .tag.alg .ico{width:14px;height:14px}
-.dmarks{display:flex;gap:8px;margin-top:5px;color:var(--muted)}.dmark{display:inline-flex}.dmark .ico{width:15px;height:15px}
+.item-marks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:5px;color:var(--muted)}.item-marks .tag{margin:0}.dmark{display:inline-flex}.dmark .ico{width:15px;height:15px}
 .swl{display:flex;align-items:center;gap:12px}.sw-ico{width:22px;height:22px;color:var(--accent-strong)}
 .dlist{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 10px}.dlist>span{display:inline-flex;align-items:center;gap:4px}.dlist .ico{width:15px;height:15px;color:var(--accent-strong)}
 .btn:disabled{opacity:.45}
@@ -183,11 +183,11 @@ select{width:100%;min-height:44px;padding:0 30px 0 12px;border-radius:10px;borde
 .count{font-size:13px;color:var(--muted);margin:2px 4px 8px;text-transform:uppercase;letter-spacing:.02em}
 .day-seg{margin-bottom:10px}
 .stations{position:sticky;top:var(--stick);z-index:5;background:var(--bg);margin:0 -16px 4px;padding:8px 16px}
-.stations .chip{min-height:44px;border-radius:22px}
-.stations .chip::after{display:none}
+.stations .chip.on{background:var(--accent-soft);color:var(--accent-strong)}
+.stations .chip.on:active{background:var(--accent-soft)}
 .nm,.sth{overflow-wrap:anywhere}
-.sth{position:sticky;top:calc(var(--stick) + 60px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
-.stsec{scroll-margin-top:calc(var(--stick) + 60px)}
+.sth{position:sticky;top:calc(var(--stick) + 52px);z-index:4;background:var(--bg);margin:0 -16px;padding:10px 20px 6px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.stsec{scroll-margin-top:calc(var(--stick) + 52px)}
 .more:active{background:var(--press)}
 .more{display:block;width:100%;min-height:48px;border:0;border-top:.5px solid var(--sep);background:none;color:var(--accent);font-size:15px;font-weight:600}
 .field{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;min-height:48px;position:relative}.field+.field::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
@@ -239,7 +239,21 @@ nav .brand,#sideControls{display:none}
   nav svg{width:24px;height:24px}
   .toast{bottom:calc(136px + env(safe-area-inset-bottom))}
   #myPlateBtn{display:none}
-  .acts{display:flex}
+  .acts{display:flex;flex:none;width:auto}
+  header{position:relative}
+  .kicker{display:none}
+  .kicker-row{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:12px}
+  .help-btn{margin:0}
+  h1{margin-bottom:8px}
+  html[data-tab="menu"] #subLine{display:none}
+  .chips{margin-top:4px}
+  .hdr-row{flex-wrap:nowrap;margin-top:4px}
+  #hoursLine{flex:1;min-width:0;width:auto;margin:0;white-space:nowrap;overflow:hidden}
+  .hrs-meal,.hrs-dot{display:none}
+  .menu-tools{display:flex;align-items:center;gap:8px;margin-bottom:0}
+  .menu-tools .day-seg{flex:none;margin:0}
+  .menu-tools .day-seg button{padding:0 10px}
+  .menu-tools .search{flex:1;min-width:0;margin:0}
 }
 nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap:8px;min-height:44px;padding:0 14px;margin-bottom:2px;border-radius:24px;border-bottom:0;color:var(--text);font-size:15px;font-weight:600;letter-spacing:0;text-align:left}
 .plate-bar svg{width:18px;height:18px;flex:none;color:var(--accent-strong)}
@@ -267,6 +281,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
   #sideControls .hdr-row{flex-direction:column;align-items:stretch;gap:2px;margin-top:12px}
   #sideControls .hrs{margin:0;padding:0 6px}
   .plate-bar{display:none!important}
+  .hrs-date{display:none}
   #sideControls .acts{display:flex;flex-direction:column;gap:6px}
   #sideControls .act>span:not(.act-n){flex:1}
   .mini{left:calc(var(--side) + var(--gut));right:var(--gut)}
@@ -346,7 +361,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
 <div class="mini" id="mini" aria-hidden="true"><b id="miniTitle"></b><small id="miniSub"></small></div>
 <header>
   <div class="kicker-row"><div class="kicker num" id="dateLine">Loading…</div><button class="help-btn" data-help aria-haspopup="dialog" aria-label="How this tab works">Help</button></div>
-  <h1 id="title">Protein Picks</h1>
+  <h1 id="title">Menu</h1>
   <p class="lede num" id="subLine" hidden></p>
   <div id="controls">
   <div id="hallBar" data-label="Hall"></div>
@@ -616,7 +631,14 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
       return { name: n, total: list.length, items: cut ? list.slice(0, CAP) : list, hidden: cut ? list.length - CAP : 0 };
     });
   }
-  w.Menu = { sections: sections };
+  // Protein per 100 calories, the number items are ranked by. Null without real numbers to divide.
+  function proteinPer100(it) {
+    if (!(it.proteinG > 0) || !(it.caloriesKcal > 0)) return null;
+    return Math.round(it.proteinG / it.caloriesKcal * 1000) / 10;
+  }
+  // Display only: stations stay grouped by their raw name.
+  function stationLabel(name) { return String(name).replace(/^station\s*-\s*/i, '') || String(name); }
+  w.Menu = { sections: sections, proteinPer100: proteinPer100, stationLabel: stationLabel };
 })(window);
 </script>
 <script id="my-plate">
@@ -922,10 +944,11 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     return c.shown.map(function (a) { return '<span class="tag alg">' + icon(iconFor(a)) + esc(a) + '</span>'; }).join('') +
       (c.more ? '<span class="tag alg" aria-label="' + c.more + ' more allergens">+' + c.more + '</span>' : '');
   }
-  // Dining-hall preference marks (Vegan, Halal, …) as a quiet icon row under the numbers.
-  function dietRow(it) {
-    var marks = (it.diet || []).map(function (d) { var id = iconFor(d); return id ? '<span class="dmark" role="img" aria-label="' + esc(d) + '" title="' + esc(d) + '">' + icon(id) + '</span>' : ''; }).join('');
-    return marks ? '<div class="dmarks">' + marks + '</div>' : '';
+  // Allergen chips and dining-hall preference marks (Vegan, Halal, …) on one quiet line under the numbers.
+  function itemMarks(it) {
+    var diet = (it.diet || []).map(function (d) { var id = iconFor(d); return id ? '<span class="dmark" role="img" aria-label="' + esc(d) + '" title="' + esc(d) + '">' + icon(id) + '</span>' : ''; }).join('');
+    var chips = algChips(it);
+    return chips || diet ? '<div class="item-marks">' + chips + diet + '</div>' : '';
   }
   function renderAlgBtn() {
     var b = $('allergenBtn'); if (!b) return;
@@ -1483,19 +1506,20 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     }).join('');
     var sub = h.source === 'live' && h.fetchedAt ? 'From the dining site, checked ' + new Date(Number(h.fetchedAt)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
       : 'Regular semester hours. Break hours may differ.';
-    showSheet('Hours', sub, body + '<p class="note">Times come from the dining site. Halls can change hours for breaks and holidays, and a live “Closed” badge appears when the dining site says a hall is closed.</p>');
+    showSheet('Hours', sub, body + (S.boot.updatedAt ? '<p class="note">Menu updated ' + new Date(Number(S.boot.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.</p>' : '') + '<p class="note">Times come from the dining site. Halls can change hours for breaks and holidays, and a live “Closed” badge appears when the dining site says a hall is closed.</p>');
   }
 
   function renderHeader() {
     var b = S.boot;
     var updated = b.updatedAt ? ' · updated ' + new Date(Number(b.updatedAt)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
     $('dateLine').textContent = fmtDate(S.date) + updated;
+    document.documentElement.setAttribute('data-tab', S.tab);
     $('title').textContent = $('miniTitle').textContent = { picks: 'Protein Picks', chef: 'Chef', menu: 'Menu' }[S.tab];
     $('subLine').hidden = false;
     $('subLine').textContent = {
       picks: 'Today’s items with the most protein per calorie. Lower net carbs rank higher.',
       chef: 'Four real dishes the AI built from today’s menu, each for a different goal. Tap one to see how to build it.',
-      menu: 'Everything served today, by station.',
+      menu: (S.allFilter.date && S.allFilter.date !== S.date ? 'Everything served tomorrow, by station.' : 'Everything served today, by station.'),
     }[S.tab];
     var hall = b.halls.filter(function (h) { return h.unitOid === S.unit; })[0];
     $('miniSub').textContent = [hall && hall.hallName, S.tab === 'menu' ? S.allFilter.meal : S.meal].filter(Boolean).join(' · ');
@@ -1509,7 +1533,8 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     }).join('');
     var when = on ? mealSpan(S.unit, S.tab === 'menu' ? (S.allFilter.date || S.date) : S.date, on) : null;
     $('hoursLine').hidden = !b.hours;
-    $('hoursLine').innerHTML = b.hours ? (when ? '<b>' + esc(on) + '</b> · ' + when : 'Dining hours') +
+    var shown = S.tab === 'menu' ? (S.allFilter.date || S.date) : S.date;
+    $('hoursLine').innerHTML = b.hours ? '<span class="hrs-date">' + esc(fmtDate(shown)) + ' · </span>' + (when ? '<b class="hrs-meal">' + esc(on) + '</b><span class="hrs-dot"> · </span>' + when : 'Dining hours') +
       ' <svg class="chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
   }
 
@@ -1519,14 +1544,14 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     else if (it.beefStatus === 'unknown') tags += '<span class="tag unk">Unverified</span>';
     if (it.nutritionStatus === 'missing' || it.status === 'error') tags += '<span class="tag unk">Nutrition missing</span>';
     if (it.filterHidden) tags += '<span class="tag unk">Hidden by filter</span>';
-    tags += algChips(it);
+    var per100 = Menu.proteinPer100(it);
     var rank = opts && opts.ranked ? '<div class="rank num ' + (i === 0 ? 'top' : i < 3 ? 'good' : '') + '">' + (opts.rankNo || it.rank) + '</div>' : '';
     var scope = opts && opts.scope || scopeKey(S.date, S.unit, S.meal);
     S.shown[scope + '|' + it.itemOid] = it;
     var sel = S.sheetMode === 'panel' && S.selKey === scope + '|' + it.itemOid ? ' sel' : '';
     return '<div class="row' + sel + '"><button class="item" data-oid="' + esc(it.itemOid) + '" data-scope="' + esc(scope) + '" aria-haspopup="dialog">' + rank + '<div><div class="nm">' + esc(it.itemName) + ' ' + tags + '</div>' +
       (opts && (opts.ranked || opts.noStation) ? '' : '<div class="stn">' + esc(it.categoryName || it.courseName || '') + '</div>') + '<div class="mac num"><b>' + n(it.proteinG, 'g') + '</b> protein · <b>' + n(it.netCarbsG, 'g') + '</b> net carbs · ' + n(it.caloriesKcal) + ' cal</div>' +
-      (it.reasons && it.reasons.length ? '<div class="why">' + esc(it.reasons[0]) + '</div>' : '') + dietRow(it) + '</div>' + CHEV + '</button></div>';
+      (per100 !== null ? '<div class="why num">' + per100 + 'g protein per 100 cal</div>' : '') + itemMarks(it) + '</div>' + CHEV + '</button></div>';
   }
 
   // ---- Food details sheet ----
@@ -1860,7 +1885,8 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     var f = S.allFilter, tom = tomorrowOf();
     var ctrl = (tom ? '<div class="seg day-seg"><button data-day="' + S.date + '" class="' + (f.date === S.date ? 'on' : '') + '">Today</button>' +
       '<button data-day="' + tom + '" class="' + (f.date === tom ? 'on' : '') + '">Tomorrow</button></div>' : '') +
-      '<input class="search" id="q" placeholder="Search this menu" value="' + esc(f.q) + '">';
+      '<input class="search" id="q" type="search" enterkeyhint="search" placeholder="Search menu" aria-label="Search this menu" value="' + esc(f.q) + '">';
+    ctrl = '<div class="menu-tools">' + ctrl + '</div>';
     if (!f.meal) return ctrl + '<div class="empty"><b>No meals listed</b>The dining site has no menu for this hall that day.</div>';
     if (!meal) return ctrl + skeleton();
     if (meal.error) return ctrl + errorView(meal.error, 'menu');
@@ -1873,10 +1899,10 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     S.menuSecs = secs.map(function (x) { return x.name; });
     if (!secs.length) return ctrl + algBanner(mf, true, scope) + (f.q.trim() ? '<div class="empty"><b>No matches</b>Try another word.</div>' : mf.hidden.length && !showAll ? (mf.noData ? '<div class="empty"><b>Allergen info hasn’t loaded for this menu yet</b>Tap Show hidden, or turn the filter off, to see the menu.</div>' : '<div class="empty"><b>Everything here is hidden by your allergen filter</b>Tap Show hidden to see the full menu.</div>') : '<div class="empty"><b>Nothing on the menu yet</b>The dining site hasn’t listed items for this meal.</div>');
     return ctrl + coverageBanner(meal) + algBanner(mf, true, scope) +
-      '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
+      '<div class="chips stations" id="stations">' + secs.map(function (x, i) { return '<button class="chip' + (i === 0 ? ' on' : '') + '" data-jump="' + i + '">' + esc(Menu.stationLabel(x.name)) + '</button>'; }).join('') + '</div>' +
       secs.map(function (x, i) {
         // Each station is its own section so its sticky header scrolls away with it; otherwise passed headers pile up and jumps back go nowhere.
-        return '<section class="stsec" id="st-' + i + '"><h2 class="sth">' + esc(x.name) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
+        return '<section class="stsec" id="st-' + i + '"><h2 class="sth">' + esc(Menu.stationLabel(x.name)) + ' <span class="num">· ' + x.total + '</span></h2><div class="group">' +
           x.items.map(function (it) { return itemCard(it, 0, { scope: scope, noStation: true }); }).join('') +
           (x.hidden ? '<button class="more" data-showall="' + i + '">Show all ' + x.total + '</button>' : '') + '</div></section>';
       }).join('');

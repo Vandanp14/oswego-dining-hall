@@ -60,3 +60,16 @@ test('items fall back to courseName for their station', () => {
   const s = Menu.sections([{ itemName: 'Q', courseName: 'Soup', proteinG: 1 }], [], '', {});
   assert.strictEqual(s[0].name, 'Soup');
 });
+
+test('proteinPer100 gives one decimal, and nothing without real numbers', () => {
+  assert.strictEqual(Menu.proteinPer100({ proteinG: 30, caloriesKcal: 200 }), 15);
+  assert.strictEqual(Menu.proteinPer100({ proteinG: 31, caloriesKcal: 399 }), 7.8);
+  for (const it of [{ proteinG: 0, caloriesKcal: 200 }, { proteinG: 30, caloriesKcal: 0 }, { proteinG: null, caloriesKcal: 200 }, { proteinG: 30 }, {}]) assert.strictEqual(Menu.proteinPer100(it), null);
+});
+
+test('stationLabel drops the data source prefix for display only', () => {
+  assert.strictEqual(Menu.stationLabel('Station - Toast'), 'Toast');
+  assert.strictEqual(Menu.stationLabel('station-Yogurt & Fruit'), 'Yogurt & Fruit');
+  assert.strictEqual(Menu.stationLabel('Grill Station'), 'Grill Station');
+  assert.strictEqual(Menu.stationLabel('Station'), 'Station');
+});

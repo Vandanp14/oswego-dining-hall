@@ -58,3 +58,33 @@ test('review: the chip row leaves room for the 44px hit area', () => {
 test('review: keyboard focus does not land behind the floating bar', () => {
   assert.ok(/html\{scroll-padding-bottom:calc\(136px/.test(PAGE));
 });
+
+test('menu header: phones trim it to title, hall, meal, hours with Filters, then day with search', () => {
+  const phone = PAGE.slice(PAGE.indexOf('@media not all and (min-width:700px){'), PAGE.indexOf('@media (min-width:700px){'));
+  assert.ok(phone.includes('.kicker{display:none}'), 'date moves into the hours row');
+  assert.ok(phone.includes('html[data-tab="menu"] #subLine{display:none}'), 'no subtitle on Menu');
+  assert.ok(/\.hdr-row\{[^}]*flex-wrap:nowrap/.test(phone), 'hours and Filters share a row');
+  assert.ok(phone.includes('.hrs-meal,.hrs-dot{display:none}'), 'the selected chip already names the meal');
+  assert.ok(/\.menu-tools\{[^}]*display:flex/.test(phone), 'day and search share a row');
+  assert.ok(PAGE.includes('<div class="menu-tools">') && PAGE.includes('aria-label="Search this menu"'));
+  assert.ok(PAGE.includes('<h1 id="title">Menu</h1>'), 'title matches the tab shown while loading');
+});
+
+test('menu header: station chips sit below meal chips in the hierarchy', () => {
+  assert.ok(/\.stations \.chip\.on\{[^}]*background:var\(--accent-soft\)/.test(PAGE));
+  assert.ok(!/\.stations \.chip\{[^}]*min-height:44px/.test(PAGE));
+  assert.ok(!PAGE.includes('.stations .chip::after{display:none}'), 'hit area stays 44px');
+});
+
+test('food rows: ranking number replaces the repeated protein, marks get one line', () => {
+  const card = PAGE.slice(PAGE.indexOf('function itemCard('), PAGE.indexOf('// ---- Food details sheet'));
+  assert.ok(card.includes('Menu.proteinPer100(it)'));
+  assert.ok(!card.includes('reasons[0]'));
+  assert.ok(card.includes('itemMarks(it)') && card.indexOf('class="mac') < card.indexOf('itemMarks(it)'), 'marks come after the numbers');
+  assert.ok(!/tags \+= algChips/.test(card), 'chips no longer wrap with the name');
+});
+
+test('hours sheet says when the menu was updated', () => {
+  const body = PAGE.slice(PAGE.indexOf('function openHoursSheet('), PAGE.indexOf('function renderHeader('));
+  assert.ok(body.includes('Menu updated '));
+});
