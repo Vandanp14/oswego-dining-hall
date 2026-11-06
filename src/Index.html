@@ -232,7 +232,7 @@ nav .brand,#sideControls{display:none}
 @media not all and (min-width:700px){
   html{scroll-padding-bottom:calc(136px + env(safe-area-inset-bottom))}
   main{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
-  nav{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap;padding:4px;border:.5px solid var(--hair);border-radius:28px;box-shadow:var(--shadow-float)}
+  nav{left:0;right:0;margin-inline:auto;width:min(340px,calc(100% - 32px));bottom:calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap;padding:4px;border:.5px solid var(--hair);border-radius:28px;box-shadow:var(--shadow-float)}
   nav > button{min-height:52px;justify-content:center;border-radius:24px;color:var(--text2);touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
   nav > button:active{transform:scale(.96)}
   nav > button.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
@@ -244,7 +244,8 @@ nav .brand,#sideControls{display:none}
 nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap:8px;min-height:44px;padding:0 14px;margin-bottom:2px;border-radius:24px;border-bottom:0;color:var(--text);font-size:15px;font-weight:600;letter-spacing:0;text-align:left}
 .plate-bar svg{width:18px;height:18px;flex:none;color:var(--accent-strong)}
 .plate-bar .chev{width:7px;height:11px;color:var(--text2)}
-.pb-sum{margin-left:auto;font-size:13px;font-weight:500;color:var(--text2);white-space:nowrap}
+.plate-bar span{white-space:nowrap}
+.pb-sum{margin-left:auto;font-size:13px;font-weight:500;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* Wide screens (layout A): the tab bar becomes a left sidebar holding the hall, meal, hours and Allergens controls.
    Everything is capped at 1600 px; --gut is the empty space on each side beyond that. */
 @media (min-width:700px){
