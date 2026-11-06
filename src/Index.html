@@ -44,7 +44,7 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .mini b{display:block;font:600 17px/1.25 var(--font);letter-spacing:-.01em}
 .mini small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
 .seg{display:flex;background:var(--seg);border-radius:9px;padding:2px}
-.seg button{position:relative;flex:1;min-height:32px;border:0;background:none;color:var(--text2);font-size:14px;font-weight:500;border-radius:7px;transition:background .2s ease,box-shadow .2s ease}
+.seg button{position:relative;flex:1;min-height:32px;border:0;background:none;color:var(--text2);font-size:14px;font-weight:500;border-radius:7px;transition:background .2s ease,box-shadow .2s ease,transform .1s ease-out}
 .seg button::after{content:"";position:absolute;inset:-6px 0}
 .seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),var(--shadow-hair)}
 .seg.halls button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15;padding:4px 2px}
@@ -55,7 +55,7 @@ h1{font:700 32px/1.12 var(--display);letter-spacing:-.022em;margin:2px 0 12px}
 .hk{align-items:flex-start}.hk>span:first-child{flex:1;min-width:0}.hk>span:last-child{flex:none;display:flex;flex-direction:column;gap:6px;white-space:nowrap}.hk small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
 .hk>span:last-child{color:var(--text2);align-items:flex-end}.hk>span:last-child>span{color:inherit}.hk>span:last-child>span.off,.hk.off>span:first-child{color:var(--muted)}
 .note,.sheet-head .sub{text-wrap:pretty}.sheet-head h2{text-wrap:balance}.hrs b{font-weight:600;color:var(--text)}.hrs .chev{width:7px;height:11px}
-.chips{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding:4px 0}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:36px;padding:0 16px;border-radius:18px;background:var(--card);border:0;color:var(--text2);font-size:14px;font-weight:500;box-shadow:var(--shadow-hair)}
 .chip{position:relative;touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
@@ -229,7 +229,8 @@ nav .brand,#sideControls{display:none}
 .mp-empty{padding:32px 16px}
 .mp-notes .note{margin-top:8px}
 /* Phones: the tab bar floats over the content, with My Plate's summary as part of the same blurred surface. */
-@media (max-width:699.98px){
+@media not all and (min-width:700px){
+  html{scroll-padding-bottom:calc(136px + env(safe-area-inset-bottom))}
   main{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
   nav{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap;padding:4px;border:.5px solid var(--hair);border-radius:28px;box-shadow:var(--shadow-float)}
   nav > button{min-height:52px;justify-content:center;border-radius:24px;color:var(--text2);touch-action:manipulation;transition-property:transform,background-color;transition-duration:.1s;transition-timing-function:ease-out}
@@ -1045,9 +1046,11 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     // The floating summary. Calories show only when every food has them: a partial sum isn't a total.
     var bar = $('plateBar'), kcal = MyPlate.totals(plate).caloriesKcal, foods = k + (k === 1 ? ' food' : ' foods');
     var whole = k && kcal.value !== null && !kcal.missing ? MyPlate.formatValue(kcal, 'kcal') : '';
-    bar.hidden = !k;
-    bar.innerHTML = k ? icon('utensils') + '<span>My Plate</span><span class="pb-sum num">' + esc(foods + (whole ? ' · ' + whole : '')) + '</span>' + CHEV : '';
-    bar.setAttribute('aria-label', 'My Plate, ' + foods + (whole ? ', ' + whole + ' estimated' : ''));
+    // With an empty plate, phones have no other way to reach a waiting notice, so the summary stays until it's read.
+    bar.hidden = !k && !mp.notice;
+    var sum = k ? foods + (whole ? ' · ' + whole : '') : 'Plate cleared';
+    bar.innerHTML = bar.hidden ? '' : icon('utensils') + '<span>My Plate</span><span class="pb-sum num">' + esc(sum) + '</span>' + CHEV;
+    bar.setAttribute('aria-label', 'My Plate, ' + (k ? foods + (whole ? ', ' + whole + ' estimated' : '') : 'plate cleared, open for details'));
   }
   // Repaints only when something changed, so background refreshes don't disturb focus or an open select.
   function paintMyPlate(plate) {
@@ -1645,11 +1648,13 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
 
   function hideSheet() {
     var el = $('sheet');
+    if ($('mpBody') && mp.notice) { mp.notice = null; refreshMyPlate(); } // Read now, so the summary's cleared note can go.
+    var tab = document.querySelector('#tabs > button.on'); // Where focus goes when the opener is gone, like the summary after the last food.
     if (S.sheetMode === 'panel') {
       if (el.classList.contains('empty')) return;
-      var back = sheet.from && document.body.contains(sheet.from) ? sheet.from : selButton(S.selKey);
+      var back = sheet.from && document.body.contains(sheet.from) && sheet.from.getClientRects().length ? sheet.from : selButton(S.selKey);
       panelEmpty();
-      if (back) back.focus();
+      if (back || tab) (back || tab).focus();
       return;
     }
     if (el.hidden) return;
@@ -1657,7 +1662,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     document.documentElement.classList.remove('locked');
     setTimeout(function () { if (!el.classList.contains('open')) { el.hidden = true; $('scrim').hidden = true; } }, 340);
     if (sheet.from && document.body.contains(sheet.from) && sheet.from.getClientRects().length) sheet.from.focus();
-    else if (S.layout === 'phone') { var tab = document.querySelector('#tabs > button.on'); if (tab) tab.focus(); } // The opener can be gone, like the summary after the last food.
+    else if (tab) tab.focus();
   }
 
   // The card button for a "scope|oid" selection, after a re-render replaced the original opener.

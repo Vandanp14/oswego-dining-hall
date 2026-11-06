@@ -32,7 +32,7 @@ test('polish: row press and focus follow rounded shapes', () => {
   assert.ok(/\.item::before\{[^}]*border-radius/.test(PAGE), 'rows press as an inset rounded shape');
   assert.ok(!/\.item:active\{background/.test(PAGE), 'no square press block');
   assert.ok(/\.item:focus-visible,\.more:focus-visible,\.sw:focus-visible\{outline-offset:-2px/.test(PAGE), 'focus stays inside clipped cards');
-  for (const c of ['.help-btn', '.done', '.lnk', '.foot', '.hrs', '.mp-rm']) assert.ok(new RegExp(c.replace('.', '\\.') + '[^{}]*\\{border-radius:8px').test(PAGE) || PAGE.includes(c + ',') , c);
+  assert.ok(PAGE.includes('.help-btn,.done,.lnk,.foot,.hrs,.mp-rm{border-radius:8px'), 'text buttons have rounded rings');
   assert.ok(/#sheetBody:focus-visible\{outline-offset:-2px/.test(PAGE), 'scroll region ring stays inside the sheet');
 });
 
@@ -49,4 +49,12 @@ test('polish: one shadow set, one text scale, 44px targets', () => {
 test('polish: wrapped tags line up with the name', () => {
   assert.ok(/\.nm \.tag,\.mp-row \.tag\{margin:1px 6px 1px 0\}/.test(PAGE));
   assert.ok(PAGE.includes(`esc(it.itemName) + ' ' + tags`) && PAGE.includes(`esc(e.itemName) + ' ' + tags`));
+});
+
+test('review: the chip row leaves room for the 44px hit area', () => {
+  assert.ok(/\.chips\{[^}]*padding:4px 0/.test(PAGE), 'overflow-x clips ::after unless the row has 4px of vertical padding');
+});
+
+test('review: keyboard focus does not land behind the floating bar', () => {
+  assert.ok(/html\{scroll-padding-bottom:calc\(136px/.test(PAGE));
 });

@@ -126,7 +126,7 @@ test('header actions are real buttons, separate from the hours row', () => {
 });
 
 test('phone tab bar floats, with My Plate joined to it as one surface', () => {
-  const phone = between('@media (max-width:699.98px){', '@media (min-width:700px){');
+  const phone = between('@media not all and (min-width:700px){', '@media (min-width:700px){');
   assert.ok(/nav\{[^}]*border-radius/.test(phone), 'capsule on phones');
   assert.ok(phone.includes('env(safe-area-inset-bottom'));
   assert.ok(/#myPlateBtn\{display:none\}/.test(phone), 'the summary replaces the header button on phones');
@@ -139,6 +139,18 @@ test('the bar stays legible without relying on Safari-unsupported fallbacks', ()
   assert.ok(/--bar:rgba\(249,249,251,\.8\)/.test(page), 'fill stays at .8');
   assert.ok(/@media \(prefers-contrast:more\)\{[^\n]*nav\{/.test(page), 'contrast fallback');
   assert.ok(/@supports not \(\(-webkit-backdrop-filter:blur\(1px\)\) or \(backdrop-filter:blur\(1px\)\)\)\{[^\n]*nav\{/.test(page), 'opaque without blur support');
+});
+
+test('a cleared plate stays explained on phones until it has been read', () => {
+  const body = between('function renderMyPlateBtn(', 'function paintMyPlate(');
+  assert.ok(body.includes('!k && !mp.notice'), 'the summary stays reachable while a notice waits');
+  assert.ok(/function hideSheet\(\) \{[\s\S]{0,240}\$\('mpBody'\) && mp\.notice/.test(page), 'closing the plate marks the notice read');
+});
+
+test('closing a sheet whose opener is gone still places focus', () => {
+  const body = between('function hideSheet()', 'function selButton(');
+  assert.strictEqual((body.match(/getClientRects\(\)\.length/g) || []).length, 2, 'panel and sheet paths');
+  assert.ok(!body.includes("else if (S.layout === 'phone')"));
 });
 
 test('the summary never presents a partial total as complete', () => {

@@ -341,9 +341,11 @@ window.__myPlateCheck = (function () {
       await closeSheet();
       await resumeAt(NEXT_DAY);
       eq(badge(), 'My Plate, 0 foods', 'resume after 3 a.m. clears the plate');
+      if (!matchMedia('(min-width:700px)').matches) ok(!q('#plateBar').hidden && q('#plateBar').textContent.includes('cleared'), 'phones can still reach the explanation');
       await openPlate();
       ok(q('#mpBody').textContent.includes('3 a.m.'), 'clearing is explained');
       await closeSheet();
+      ok(q('#plateBar').hidden, 'the note is gone once read');
       await back();
       eq(stored(), null, 'expired plate stays gone');
     },
