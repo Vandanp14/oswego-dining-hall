@@ -16,6 +16,22 @@ This feature should provide immediate value regardless of the number of active u
 
 Unlike community reporting, favorite food alerts do not depend on an established user base.
 
+### 1.1 Dependencies
+
+This design depends on two sibling specs and does not stand alone past phase F2 (section 26).
+
+| Dependency | Spec | What this design takes from it |
+|---|---|---|
+| Backend migration | `2026-12-11-v2-migration-design.md` | Supabase PostgreSQL, the GitHub Actions scrape pipeline, indefinite menu and nutrition history, stored itemOid and name pairs. |
+| Authentication | `2026-12-11-authentication-design.md` | Google sign-in through Supabase Auth, the `oswego.edu` campus-affiliation attribute (section 3 of that spec), the sign-in sheet. |
+| Community accuracy (optional) | `2026-12-11-community-accuracy-design.md` | Availability states used by the optional "reported availability" field (6) and future alert types (7.3). Nothing here blocks on it. |
+
+Apps Script keeps serving live hall status and hours (`src/Hours.js`, the 5-minute worker in `src/Triggers.js`). Menus, nutrition, favorites and alerts move to Supabase.
+
+Menu and nutrition history is kept indefinitely, as the migration spec (section 14) states; food identity (4.3) and historical search (5) need the full record. Rows are small, so measure growth in phase F2 and report it in the section 24 quota check.
+
+Phase F1 (section 26) has no dependency on either spec and ships on today's architecture.
+
 ## 2. Product Goals
 
 - Help students avoid missing their favorite foods.
@@ -37,18 +53,19 @@ Unlike community reporting, favorite food alerts do not depend on an established
 - Building additional AI or RAG infrastructure.
 - Redesigning the existing application navigation.
 - Collecting unnecessary personal information.
+- Personal daily targets or goals. Favorites are a saved list, not a nutrition target. The product rule that "Everyone gets the same ranking" is unchanged.
 
 ## 4. Favorite Foods
 
 ### 4.1 Saving Favorites
 
-Allow students to save individual foods directly from the existing food detail interface.
+Allow students to save individual foods directly from the existing food detail sheet.
 
-Introduce a heart icon or equivalent favorite control.
+Use a Lucide `bookmark` icon as the favorite control (filled when saved). Do not use a heart: the heart icon already means the Heart Healthy preference in the allergen and preference filter, and a second meaning would confuse both. Do not use emoji or text glyphs. The control is an icon button with an accessible name ("Save to favorites" / "Remove from favorites"), a tap target of at least 44px and 4.5:1 contrast, and `aria-pressed` for state. Add the icon to `THIRD_PARTY_NOTICES.md` if it is not already listed.
 
 Example:
 
-    Buffalo Chicken Wings                 ♡
+    Buffalo Chicken Wings                 [bookmark]
 
     32g protein · 4g net carbs · 420 cal
 
@@ -56,15 +73,17 @@ Example:
 
     Notify me when this food returns
 
-Selecting the favorite control should save the food to the student's account.
+Phase F1: selecting the control saves the food on the phone and needs no account (4.2).
 
-If the student is not authenticated, display the existing contextual Google OAuth sheet.
+Phase F3 onward: selecting the control saves the food to the student's account. If the student is not authenticated, the save still succeeds on the phone, and the sign-in sheet from the authentication spec (section 4 of that spec) offers to keep favorites across devices. After sign-in, local favorites are merged into the account (4.2). Saving never waits on sign-in.
 
-After authentication, resume the original favorite-saving action.
+Beef and unverified-ingredient items follow the existing product rules: they stay out of Picks and Chef but remain visible in Menu. They can be saved and still alert (7.4).
 
 ### 4.2 Persistent Favorites
 
-Favorites must be associated with the authenticated user rather than an individual browser session.
+Phase F1 stores favorites on the phone (`localStorage`, key versioned, at most 200 favorites). They survive closing the app and normal updates. They do not survive clearing site data, reinstalling the PWA, or moving to another device. State this in the interface ("Saved on this phone").
+
+From phase F3, favorites are associated with the authenticated user rather than an individual browser session.
 
 Students should retain their favorites when:
 
@@ -74,29 +93,75 @@ Students should retain their favorites when:
 - Clearing browser storage.
 - Accessing the application from another supported browser.
 
+On first sign-in, merge local favorites into the account by union (no deletions), then keep the account as the source of truth. A student who signs out keeps a local copy of what was saved on that phone until they choose "Remove from this phone".
+
+Limit: 200 favorites per account.
+
 ### 4.3 Food Identity
 
 Favorites should reference stable internal food identities rather than individual daily menu entries.
 
 A student saving Buffalo Chicken Wings should receive relevant alerts whenever that food appears again.
 
-Account for:
+Today the only key is NetNutrition's `itemOid` (`src/Parse.js`, item rows). Menu rows are keyed `menuDate|unitOid|menuOid|courseOid|itemOid` (`src/Scrape.js`), so each occurrence carries an `itemOid` and a name and nothing else. Whether an `itemOid` stays the same across terms, recipe edits and halls is unproven. The design must not assume it.
 
-- Changing NetNutrition identifiers.
-- Minor food name variations.
-- Different dining hall locations.
-- Updated recipe versions.
-- Changes in nutritional information.
+#### Phase F0 spike
 
-Do not automatically merge materially different foods based solely on similar names.
+Before building matching, log every `(itemOid, itemName, normalized name, unitOid, menuDate)` observation for at least 21 days. The v2 migration pipeline logs these into `food_identity_log` as a side effect of scraping (migration document, section 7.3); the spike needs no feature code. This section is the single owner of identity, normalization and the spike; the migration document points here and defines no rule of its own. Then answer:
 
-Use deterministic food identity resolution rather than AI-based matching.
+1. For each normalized name seen on at least 3 distinct dates, does it map to one `itemOid`? Report the share that does.
+2. Does any single `itemOid` map to more than one normalized name? List them.
+3. Does the same food keep one `itemOid` across halls and meals?
+4. Is any `itemOid` reused for a materially different food?
+
+The spike cannot cover a term change, so term-to-term stability stays unproven after phase F0. The v1 rule is built to be safe without it. Repeat the four questions after the next term change and record the result; the logging continues indefinitely so the question can be rechecked after each later term too.
+
+Decision gate: if question 4 finds any reused `itemOid` for a different food, drop the `itemOid` branch of the rule below and match on normalized name alone.
+
+#### v1 matching rule
+
+Two menu occurrences are the same food when either:
+
+- they have the same `itemOid`; or
+- they have the same normalized name.
+
+Prefer a missed match over a wrong match. A student who misses one alert loses little; a wrong alert ("Your favorite is back" for a different dish) loses trust. So there is no fuzzy matching, no similarity score and no AI-based matching in v1. `pg_trgm` is used for search (5), never for identity.
+
+Resolution: a `food_identities` row represents one food. A `food_aliases` table maps each seen `itemOid` and each normalized name to an identity. The first sighting of an unseen `itemOid` and unseen normalized name creates a new identity; a sighting that matches an alias attaches to that identity; a sighting whose `itemOid` matches identity A and whose normalized name matches identity B is a conflict. On conflict, do not merge: attach to the `itemOid` identity, record the conflict for review, and do not generate alerts from the name-only link until reviewed.
+
+A manual alias table (owner-edited, phase F2 onward) can later merge identities (for example a renamed dish) or split them. Merges are never automatic.
+
+#### Name normalization
+
+Apply these steps in order, and no others:
+
+1. Unicode NFKC.
+2. Lowercase.
+3. Remove diacritics (NFD, then drop combining marks).
+4. Replace `&` with `and`.
+5. Replace every character that is not a letter or digit with a space.
+6. Collapse runs of whitespace to one space and trim.
+
+No stemming, no plural folding, no word removal. Text in parentheses is kept as words, because "Chicken Tenders (Plain)" and "Chicken Tenders (Buffalo)" are different foods. Example: `Buffalo Chicken Wings (6 pc)` becomes `buffalo chicken wings 6 pc`.
+
+Normalization is versioned (`norm_version`). Changing it requires re-deriving aliases in one migration and is a reviewed change.
+
+#### Versions and changes
+
+A recipe or nutrition change under the same identity is a new version of that food, not a new food. Each occurrence stores a version hash of its nutrition values, ingredient text and allergen list. An alert may note that the ingredients changed (7.4).
+
+Different dining hall locations are the same food. Alerts name the hall.
 
 ## 5. Universal Food Search
 
-Introduce search across all dining halls, meal periods and available upcoming dates.
+Introduce search across all dining halls, meal periods and available dates.
 
 Students should be able to search for a food without manually selecting each dining hall.
+
+Search covers two kinds of result:
+
+- Upcoming: occurrences in the scrape window. Today the window is today and tomorrow (`CONFIG.syncDays = 2` in `src/Config.js`). Lookahead beyond tomorrow is a dependency on the migration pipeline: the pipeline must scrape that far, and NetNutrition must publish that far. Until then, upcoming results never show a date after tomorrow. If the migration raises the window, search and the Favorites screen show whatever is stored, with no change to this design.
+- Past: occurrences from stored history (indefinite), shown as "Last served" with the most recent date and hall. This answers "when did we last have wings", which upcoming data cannot.
 
 Example:
 
@@ -110,8 +175,10 @@ Example:
     BBQ Chicken Wings
     Tomorrow · Lakeside · Lunch
 
+    LAST SERVED
+
     Buffalo Chicken Wings
-    Sunday · Pathfinder · Dinner
+    Dec 7 · Pathfinder · Dinner
 
     [Notify me when this food returns]
 
@@ -127,15 +194,17 @@ Use PostgreSQL-based search with:
 
 Do not introduce vector search or embedding infrastructure.
 
-Search must remain available without authentication.
+Search must remain available without authentication. Phase F1 has no historical search: it can only filter the days the app already loads (today's `day` response).
+
+Search results follow the same rules as Menu: beef and unverified items appear, with their existing badges. The allergen filter on the phone applies to search results the same way it applies to Menu.
 
 ## 6. Favorites Interface
 
 Preserve the existing Menu, Picks and Chef navigation.
 
-Initially provide access to favorites through the account interface and contextual food controls.
+Initially provide access to favorites through the account interface and contextual food controls. "Account interface" means the settings sheet that the About sheet opens from the menu bar; before phase F3, which has no account, it is the same sheet showing "Saved on this phone".
 
-A dedicated Favorites screen may be introduced without adding another primary navigation tab.
+A dedicated Favorites screen, opened from that sheet as a pushed screen, may be introduced without adding another primary navigation tab.
 
 Example:
 
@@ -143,15 +212,16 @@ Example:
 
     Buffalo Chicken Wings
     Tomorrow · Cooper · Dinner
-    Notifications enabled
+    Notifications on
 
     Balsamic Grilled Chicken
     Today · Cooper · Lunch
-    Notifications enabled
+    Notifications on
 
     Chicken Parmesan
     Not on upcoming menus
-    Notifications enabled
+    Last served Dec 7 · Pathfinder · Dinner
+    Notifications on
 
 Each saved food should display:
 
@@ -160,9 +230,11 @@ Each saved food should display:
 - Dining hall.
 - Meal period.
 - Notification preference.
-- Current reported availability, where applicable.
+- Reported availability (optional, shown only once the community spec ships and only when a recent report exists; otherwise omitted, never "unknown").
 
-Allow users to remove favorites and independently enable or disable notifications.
+Phase F1 shows an "On today's menu" badge on a saved food wherever it appears in Menu and Picks, plus a "Today" group at the top of the Favorites screen listing saved foods in today's `day` data with hall and meal. This is the no-account, no-push version of the feature and has value on its own.
+
+Allow users to remove favorites and independently enable or disable notifications for each.
 
 Saving a favorite must not require granting notification permission.
 
@@ -172,20 +244,28 @@ Saving a favorite must not require granting notification permission.
 
 The first release should support favorite food alerts.
 
-Example:
+Alerts are grouped. A student gets at most one notification per send window (7.5), listing all of that window's matches for one service date, not one notification per hall or per food.
 
-    OSWEGO DINING
+Example, one match:
 
-    Your favorite is back!
+    Oswego Dining
 
     Buffalo Chicken Wings are listed for
     dinner at Cooper tomorrow.
 
-    Tap to view the menu.
+Example, several matches:
 
-Notifications should open the relevant dining hall, date and meal directly.
+    Oswego Dining
 
-Avoid sending users to a generic application homepage.
+    3 favorites are listed for tomorrow:
+    Buffalo Chicken Wings, Chicken Parmesan
+    and 1 more.
+
+Notifications use text only: no emoji, no exclamation-point marketing tone. The title is "Oswego Dining" or "Favorites on tomorrow's menu".
+
+Notifications open the relevant dining hall, date and meal directly. A grouped notification opens that service date's Favorites "Today" or "Tomorrow" group.
+
+Avoid sending users to a generic application homepage. Deep links need a client router (17.2); the page does not read any query or hash today.
 
 ### 7.2 Notification Accuracy
 
@@ -220,13 +300,42 @@ Design the system to support additional notification categories without requirin
 
 Only favorite food alerts are required for the initial release.
 
-Other categories should remain optional and be introduced based on actual demand.
+Other categories should remain optional and be introduced based on actual demand. The grouped alert in 7.1 is a per-favorite digest by service date, not the general "Daily digest" of menus above.
+
+### 7.4 Content Rules
+
+- Beef and unverified-ingredient items still alert when they are favorites, because Menu shows them. Alert text for those items adds the same label the Menu row shows ("Beef" or "Unverified"). They never appear in Picks or Chef because of an alert.
+- Alert text never says "safe", "allergen-free" or "free of" anything. It never lists allergens as a reassurance. Allergen wording stays as the dining hall names it, in the app.
+- "Ingredients changed": if the version of a favorite on this occurrence lists an allergen that the last version this system saw does not list, the alert adds "Ingredients changed. Check allergens in the app." This compares the allergen list from NetNutrition's item icons (`src/Allergen.js`) between the last-seen version and the new one. It is a note, not a claim of safety. A removed allergen produces no note. Only the new allergen's existence is flagged; the alert does not name which allergen, so the text never reads as a complete list.
+- Allergen filter and alerts: the allergen and preference filter is saved on the phone, and the server does not know it. Server alerts do not apply the filter. Instead, alert text defers to the app ("Open the app to check allergens and ingredients") and the app applies the filter when the student opens the deep link; if the filtered view would hide the food, the sheet says so. This keeps allergen data off the server in v1. An opt-in setting to sync the filter to the account and suppress alerts for foods that list a selected allergen is an open decision (29); until it ships, no alert text implies the filter was applied.
+- Pork and Beef hide switches (Meats) are likewise phone-side only and not applied to alerts.
+- "Meaningfully changed" (used in 14) has one definition: an occurrence is new, is restored after being removed, or has moved to a different hall or meal. Nutrition-only edits to an existing occurrence are not meaningful and do not re-alert. An allergen addition on an unalerted occurrence is carried in that alert's text; on an already alerted occurrence it does not send a second alert in v1.
+
+### 7.5 Alert Timing
+
+The scrape window today is today and tomorrow (`CONFIG.syncDays = 2`), the daily sync runs at 04:00 America/New_York (`src/Triggers.js`) with incremental scrapes about every 2 hours after it (migration document, section 9), and the service day rolls over at 3:00 a.m. America/New_York. Alert timing is built on that, with no lookahead past tomorrow:
+
+| Send window | Nominal time (ET) | What it sends |
+|---|---|---|
+| Evening | 18:00 | Matches for tomorrow, from the latest stored data. |
+| Morning | 07:00 | Matches for today not yet alerted, from the latest stored data. Mostly foods added or restored since the evening window. |
+
+- Matching runs after every scrape (04:00 and about every 2 hours). Each match step creates outbox rows with `send_after` set to the next window (and never inside quiet hours). The 07:00 and 18:00 dispatch runs do not scrape; they send what the latest stored data produced.
+- Quiet hours default to 22:00 to 07:00 ET, adjustable by the student. A row held by quiet hours is sent when they end, unless it has expired.
+- Expiry: a row expires when the last meal included in it ends, taken from `mealEndsFor_` in `src/Hours.js` for that hall and weekday. A morning row for dinner expires at dinner close, not at the window. Expired rows are never sent. If hours data is unavailable, fall back to the regular hours in `CONFIG.hoursFallback`, and if that fails too, expire at 23:59 ET on the service date.
+- Push TTL: set the `TTL` header to the lesser of the seconds until expiry and 43,200 (12 h), never more than expiry. A device that is offline past that never shows a stale alert.
+- Topic: set the `Topic` header to `fav-<service date>` (for example `fav-2026-12-14`, within the 32-character limit) so a newer alert for the same date replaces an undelivered older one on the push service.
+- Urgency: `normal`.
+- GitHub Actions scheduling is best-effort and can run late (section 18). The 18:00 window tolerates a start up to 3 h late (21:00); after that, rows wait for the next window, and anything for a meal that has ended is dropped. The 07:00 window tolerates a start up to 3 h late; the same rule applies. State this in the interface: alerts are not scheduled to the minute.
+- Frequency: at most 1 notification per user per send window, and at most 2 per user per service day (one per window). Each notification lists up to 3 foods and "and N more". Students cannot raise the cap in v1.
+
+If a scrape fails, existing stored menus still produce evening and morning alerts from the last good data, and no alert is created for data that was not stored.
 
 ## 8. Browser and PWA Support
 
 Use standards-based Web Push rather than native application notifications.
 
-The application already operates as a PWA and has an existing service worker.
+The application already operates as a PWA and has an existing service worker (`web/sw.js`).
 
 Extend the existing service worker to support notification delivery.
 
@@ -254,22 +363,32 @@ Notification delivery depends on:
 
 Use runtime capability detection rather than relying exclusively on browser identification.
 
+### 8.1 Push payload and Declarative Web Push
+
+Safari 18.4 and later on iOS, iPadOS and macOS supports Declarative Web Push: the push service delivers a JSON message in the declarative format and the browser shows the notification without running the service worker. Support both paths with one payload:
+
+- The payload is JSON in the declarative format (`web_push: 8030`, `notification` object with `title`, `body`, `navigate` and `silent: false`) and under 4 KB (target 1 KB; the push protocol limit is about 4,078 bytes).
+- Safari 18.4 and later handles it declaratively. All other browsers, and older Safari, run the service worker `push` handler, which reads the same JSON and shows the notification.
+- The `navigate` URL is the deep link (17.2). It is always on the app's own origin.
+
+Every service worker push handler must call `showNotification` on every push (the Push API `userVisibleOnly: true` contract). A push that does not show a notification can lead Safari and others to revoke the subscription. A payload that cannot be parsed shows a generic "Oswego Dining: open the app to see today's favorites" notification instead of nothing.
+
 ## 9. Notification Permission Flow
 
 Do not request notification permission immediately when users open the application.
 
-Request permission only after a meaningful user action.
+Request permission only after a meaningful user action, and only inside the tap handler of a button that asks for it. The permission prompt must never be a side effect of saving or signing in, and must never run from page load or a redirect return. Sign-in leaves the app (OAuth redirect) and returns to a fresh page load, so the permission request cannot be chained after it.
 
 Recommended flow:
 
 1. Student discovers a favorite food.
-2. Student saves the food.
-3. Student authenticates with Google if necessary.
-4. Student selects Enable food alerts.
-5. Application checks notification compatibility.
-6. Application explains the benefit of notifications.
-7. Student explicitly grants browser notification permission.
-8. Application registers the push subscription.
+2. Student saves the food. (Saved on the phone at once.)
+3. Student is offered "Keep favorites across devices and get alerts" and signs in with Google if they choose to. This is its own step.
+4. After returning from sign-in, the student sees the Favorites screen with a "Turn on food alerts" button. This is a separate tap, and nothing was requested yet.
+5. Application checks notification compatibility (8, 10).
+6. Application explains the benefit and the limits ("Alerts are sent about 7:00 a.m. and 6:00 p.m. at most. Stop any time in settings.").
+7. Student taps "Allow notifications", which is the only call to `Notification.requestPermission()`, and then grants browser notification permission.
+8. Application registers the push subscription (9.1).
 9. Subscription is associated with the authenticated account.
 
 If permission is denied:
@@ -277,14 +396,28 @@ If permission is denied:
 - Preserve the saved favorite.
 - Continue supporting normal menu browsing.
 - Display upcoming appearances within the application.
-- Do not repeatedly prompt the user.
+- Do not repeatedly prompt the user. Show the "Turn on food alerts" button at most once per 30 days after a denial, and never after the browser records a block.
 - Provide instructions for changing notification permissions if requested.
+
+### 9.1 Subscription registration
+
+- On every app open, when the student is signed in and permission is already granted, call `pushManager.getSubscription()`. If there is none, subscribe; in either case upsert the subscription through the `upsert_push_subscription` RPC (endpoint, keys, user-agent class, `last_seen_at = now()`). Do not rely on `pushsubscriptionchange`: it is not reliable on all browsers, including Safari.
+- The upsert is idempotent on endpoint, so repeated opens create no duplicates.
+- Subscriptions not seen for 60 days are marked inactive, and inactive subscriptions are deleted 30 days after deactivation (90 days after last seen, in total).
+- A student who signs out on a device removes that device's subscription at sign-out (`unsubscribe` plus RPC delete), so a shared phone does not keep alerting the previous user.
 
 ## 10. iPhone Installation Experience
 
 On supported iPhones and iPads, Web Push requires the application to be installed as a Home Screen web app.
 
 When a user attempts to enable notifications from a regular browser tab, display a contextual installation guide.
+
+An installed Home Screen app has storage separate from Safari: it does not share the Safari tab's cookies, `localStorage` or Supabase session. A student who saved favorites and signed in inside Safari starts the installed app signed out and with no local favorites. So:
+
+- The guide tells the student to sign in again inside the installed app, and that signing in restores their favorites (phase F3 and later).
+- Phase F1 favorites are local, so they do not carry over from Safari to the installed app. The guide says so ("Saved foods in Safari stay in Safari"), and offers sign-in as the way to keep them.
+- The sign-in must work from inside the installed standalone app. The authentication spec owns the flow; this design requires it to be tested on a real device in standalone mode before phase F4 (acceptance, 27).
+- The permission request (9) happens in the installed app, never the Safari tab.
 
 Example:
 
@@ -296,7 +429,8 @@ Example:
     1. Open the browser's Share menu.
     2. Select Add to Home Screen.
     3. Open Oswego Dining from your Home Screen.
-    4. Enable food alerts.
+    4. Sign in again. Your favorites come with you.
+    5. Turn on food alerts.
 
     No App Store download required.
 
@@ -305,6 +439,15 @@ Adapt the instructions to the user's supported browser and operating system.
 Do not display installation prompts to users whose existing browser environment already supports notifications.
 
 PWA installation should be encouraged through useful functionality rather than intrusive banners.
+
+### 10.1 Manifest tasks
+
+The manifest (`web/manifest.webmanifest`, linked at `web/index.html` line 10) is installable (name, short name, start URL, scope, standalone display, icons) but needs two changes before phase F4:
+
+- Add `"id": "/"` so the installed app's identity does not change if `start_url` ever changes, and subscriptions stay attached to one app.
+- Replace the stale description "What to eat at SUNY Oswego dining halls, ranked for your goals." "Ranked for your goals" implies personal targets, which the product rules forbid. Use text consistent with the page meta description: "What to eat at SUNY Oswego dining halls: menus, nutrition and allergens, with the most protein per calorie first."
+
+`tests/pwa.test.js` (manifest identity test) must be updated in the same change: assert `id`, and assert the description does not contain "goals".
 
 ## 11. Technical Architecture
 
@@ -324,9 +467,10 @@ flowchart TD
     FAVORITES --> DB
     SUBSCRIPTIONS --> DB
 
-    DB --> MATCHER[Favorite Food Matching Engine]
+    SCRAPER --> MATCHER[Favorite Food Matching Engine]
+    DB --> MATCHER
     MATCHER --> OUTBOX[Notification Outbox]
-    OUTBOX --> DISPATCHER[Node.js Web Push Dispatcher]
+    OUTBOX --> DISPATCHER[Dispatch step in the same GitHub Actions workflow]
 
     DISPATCHER --> PUSH[Browser Push Services]
     PUSH --> SW[PWA Service Worker]
@@ -336,7 +480,7 @@ flowchart TD
 
 The system should reuse the existing proposed infrastructure.
 
-No continuously running notification server is required.
+No continuously running notification server is required. Live hall status and hours stay on Apps Script and are not part of this flow.
 
 ## 12. Technology Stack
 
@@ -353,7 +497,7 @@ No continuously running notification server is required.
 | Fuzzy search | pg_trgm |
 | Notification transport | Web Push API |
 | Push sender authentication | VAPID |
-| Notification dispatch | Node.js web-push package |
+| Notification dispatch | Node.js web-push package, run inside the scrape workflow |
 | Background notification handling | Existing service worker |
 | Product analytics | PostgreSQL and existing Vercel Analytics |
 
@@ -363,6 +507,22 @@ Do not introduce Firebase, OneSignal, Twilio or another external notification pr
 
 ## 13. Conceptual Data Model
 
+### Food Identities and Aliases
+
+Tables: `food_identities`, `food_aliases`
+
+Suggested fields:
+
+- Identity ID, first seen date.
+- Alias type (`item_oid` or `name_norm`), alias value, identity ID, `norm_version`.
+- Conflict flag and reviewed-by-owner timestamp.
+
+Unique on (alias type, alias value). See 4.3.
+
+### Menu Occurrence Versions
+
+Each stored occurrence carries the identity ID and a version hash of nutrition values, ingredient text and allergen list. Keep the allergen list per version so "Ingredients changed" can be computed (7.4). Retained indefinitely (section 1.1).
+
 ### User Favorites
 
 Table: `user_favorites`
@@ -371,13 +531,13 @@ Suggested fields:
 
 - Favorite ID.
 - User ID.
-- Food item ID.
+- Food identity ID.
 - Created timestamp.
 - Notifications enabled.
 - Optional dining hall preference.
 - Optional meal period preference.
 
-Enforce uniqueness for the relevant user and food combination.
+Enforce uniqueness for the relevant user and food combination. Cap of 200 rows per user, enforced in the writing RPC.
 
 ### Push Subscriptions
 
@@ -391,13 +551,19 @@ Suggested fields:
 - Public encryption key.
 - Authentication secret.
 - Created timestamp.
+- Last seen timestamp (set by the upsert on every app open).
 - Last successful delivery timestamp.
 - Last failure timestamp.
 - Active status.
 
-Support multiple subscriptions per user to accommodate multiple devices.
+Support multiple subscriptions per user to accommodate multiple devices. Cap at 5 active subscriptions per user; the oldest by last seen is deactivated when a sixth registers.
 
-Push subscription information must remain private and inaccessible to other users.
+The push endpoint and keys are personal data: a push endpoint identifies a device and, with the keys, allows sending to it. Access rules:
+
+- No client `SELECT` on this table, for any role. Row Level Security denies all reads from the client.
+- Client writes only through RPCs (`upsert_push_subscription`, `delete_push_subscription`), which take the user ID from the verified JWT, never from a parameter.
+- The dispatcher reads with the service role in GitHub Actions only.
+- `user_id` references the auth user with `ON DELETE CASCADE`, so deleting an account deletes its subscriptions, favorites and preferences.
 
 ### Notification Preferences
 
@@ -409,8 +575,8 @@ Suggested fields:
 - Favorite food alerts enabled.
 - Meal reminders enabled.
 - Availability alerts enabled.
-- Quiet hours.
-- Preferred timezone.
+- Quiet hours (default 22:00 to 07:00).
+- Time zone (fixed to America/New_York in v1; the field exists for later use).
 - Updated timestamp.
 
 Only expose notification categories that are actually implemented.
@@ -424,12 +590,14 @@ Suggested fields:
 - Notification ID.
 - User ID.
 - Notification type.
-- Food item reference.
-- Menu occurrence reference.
-- Scheduled delivery timestamp.
+- Food identity reference list.
+- Menu occurrence references.
+- Service date and send window.
+- Send-after timestamp.
 - Expiration timestamp.
 - Deduplication key.
-- Delivery status.
+- Delivery status (`pending`, `sending`, `sent`, `expired`, `failed`).
+- Lease-until timestamp.
 - Attempt count.
 - Last attempt timestamp.
 
@@ -453,16 +621,16 @@ Do not interpret successful provider acceptance as proof that a user saw the not
 
 ## 14. Notification Matching Engine
 
-Run the matching engine after successful menu synchronization.
+Run the matching engine after every successful scrape (04:00 and the incremental runs), inside the same workflow run.
 
 The matching engine should:
 
-1. Identify newly discovered or meaningfully changed menu occurrences.
-2. Find matching user favorites.
-3. Evaluate notification preferences.
+1. Identify new, restored or moved menu occurrences ("meaningfully changed", defined in 7.4). Nutrition-only edits are not matched.
+2. Find matching user favorites by food identity.
+3. Evaluate notification preferences and quiet hours.
 4. Check whether the notification has already been generated.
-5. Create eligible notification outbox records.
-6. Dispatch pending notifications.
+5. Create eligible notification outbox records, grouped by user and service date for the next send window (7.5).
+6. Dispatch pending notifications (16).
 7. Record delivery outcomes.
 
 Only process relevant changes.
@@ -495,7 +663,7 @@ The scraper may retrieve the same menu repeatedly.
 
 Students must not receive the same notification after every successful scrape.
 
-Use deterministic deduplication keys based on:
+Use deterministic deduplication keys on each (user, favorite occurrence) pair based on:
 
 - User identity.
 - Notification type.
@@ -508,7 +676,7 @@ Example:
 
     user_123:favorite:food_456:cooper:2026-12-14:dinner
 
-Enforce uniqueness at the database level.
+Enforce uniqueness at the database level. The send-window grouping (7.1) happens after deduplication: a favorite already alerted in an earlier window is not included again.
 
 Support legitimate new notifications when:
 
@@ -517,33 +685,39 @@ Support legitimate new notifications when:
 - A meaningful availability change occurs.
 - A previously canceled menu occurrence is restored.
 
-Avoid duplicate delivery during concurrent workflows or retry operations.
+Avoid duplicate delivery during concurrent workflows or retry operations. The concurrency group and `FOR UPDATE SKIP LOCKED` claim (16) cover this.
 
-Recognize that exactly-once external push delivery cannot be guaranteed in every failure scenario.
+Recognize that exactly-once external push delivery cannot be guaranteed in every failure scenario. A crash after a push service accepts a message and before the outbox row is marked sent can send it twice. The `Topic` header (7.5) makes the second send replace the first on devices that have not shown it yet.
 
 ## 16. Notification Dispatch
 
+Dispatch runs at $0 as a step in the scrape workflow itself, on GitHub Actions. There is no separate server and no Supabase Edge Function or database trigger sender.
+
 Use the Node.js `web-push` package with VAPID credentials.
 
-Store private VAPID credentials securely in server-side environment variables or GitHub Actions secrets.
+Store private VAPID credentials securely in GitHub Actions secrets (and Supabase secrets only if a function ever needs them).
 
-Never expose private VAPID keys to the frontend.
+Never expose private VAPID keys to the frontend. The public key is delivered to the page as a build-time constant.
 
-The dispatcher should support:
+Workflow shape:
 
-- Bounded concurrency.
-- Batch processing.
-- Retry with exponential backoff.
-- Notification expiration.
-- Invalid subscription cleanup.
-- Temporary failure handling.
-- Structured delivery logs.
-
-Remove or deactivate subscriptions when the push service indicates that they are permanently invalid.
+- One workflow file. Scrape-and-match entries run at 04:00 and about every 2 hours after it (migration document, section 9); the match step runs after every scrape. Two dispatch-only entries (07:00 morning, 18:00 evening) skip the scrape and send from the latest stored data. All times are America/New_York, expressed in UTC with daylight saving handled by two schedules per entry or a guard step that checks the New York hour.
+- A workflow `concurrency` group (for example `menu-pipeline`) with `cancel-in-progress: false`, so a late scrape and a dispatch run never overlap and a queued run is not cancelled.
+- Claim outbox rows with an RPC that runs `UPDATE ... WHERE id IN (SELECT id FROM notification_outbox WHERE status = 'pending' AND send_after <= now() AND expires_at > now() ORDER BY send_after LIMIT 200 FOR UPDATE SKIP LOCKED)` and sets `status = 'sending'` with a 10-minute `lease_until`. Rows whose lease has passed return to `pending` while attempts are below 3.
+- Bounded concurrency: 10 sends at a time.
+- Per-send handling:
+  - 201: mark the row sent, update last successful delivery.
+  - 404 or 410: the subscription is permanently invalid, so deactivate it (never retry).
+  - 429, and 5xx: honor `Retry-After` when present (wait at most 60 s in the run), otherwise back off exponentially from 2 s with jitter; at most 3 attempts per row. After that, leave the row `pending` with its original expiry for the next window, or mark it `failed` if expired.
+  - Other 4xx: mark failed, log the category, do not retry.
+- Payload under 4 KB (target 1 KB), JSON in the 8.1 format.
+- Structured logs of status codes and counts only. No endpoints, keys or notification text in logs.
 
 Do not repeatedly retry permanently failed subscriptions.
 
-Do not send expired food alerts after the relevant meal has ended.
+Do not send expired food alerts after the relevant meal has ended. The claim query already filters on `expires_at`; the sender re-checks it before the HTTP call.
+
+GitHub Actions cron can run late, sometimes by tens of minutes and occasionally skipped. Design for it: rows persist until expiry, a missed window is picked up by the next run, and section 7.5 states the lateness tolerance. If the repository is private, count run minutes against the free allowance in the section 24 check; dispatch-only runs are short (target under 2 minutes).
 
 ## 17. Service Worker Integration
 
@@ -551,7 +725,7 @@ Extend the existing service worker rather than introducing a competing service w
 
 Support:
 
-- Push event handling.
+- Push event handling that always shows a notification (8.1).
 - Notification display.
 - Notification click handling.
 - Deep links to relevant menus.
@@ -565,13 +739,27 @@ Preserve existing:
 - Static asset caching.
 - Existing PWA functionality.
 
-Review the existing service worker implementation before making changes.
+### 17.1 Compatibility with the current worker
 
-Ensure service worker updates do not unnecessarily invalidate existing subscriptions.
+`web/sw.js` has a `VERSION` constant stamped by `scripts/sync-gas-ui.js` (`stampSw` rewrites only the `const VERSION` line) from a hash of `web/index.html`, an install that precaches the shell and calls `skipWaiting`, an activate that claims clients, and a fetch handler that answers every same-origin navigation with the cached `/`. Adding `push` and `notificationclick` listeners is compatible: they sit beside the existing listeners, `stampSw` does not touch them, and `tests/pwa.test.js` checks the VERSION match, the precache list and that `/api/` is never intercepted, none of which change. Add tests that assert the two listeners exist and that every `push` code path reaches `showNotification`.
+
+A new worker version does not invalidate a push subscription; subscriptions belong to the registration, not the script version. Keep the worker at the same scope and URL. `skipWaiting` plus `clients.claim` means a new worker serves the next push at once.
+
+### 17.2 Deep links need a client router
+
+Every navigation is answered with the cached `/` (the fetch handler matches `/`, so a query string does no harm), and the page reads no query string or hash today (`web/index.html` has no `location.search` or `location.hash` handling). A notification that opens `/?hall=...` would load the app and ignore the link. Add a small router to `web/index.html`:
+
+- Link format: `/?d=<service date>&h=<unitOid>&m=<menuOid>` for one food and `/?d=<service date>&fav=1` for a grouped alert. Unknown or malformed values are ignored and the app opens normally.
+- On load, and when the service worker posts `{type:'open', url}` to an already open window, parse the link, switch the shared selected meal to that hall, date and meal, open the Favorites group or the food sheet, then `history.replaceState` to `/` so a reload does not repeat it.
+- `notificationclick`: close the notification, find an existing window with `clients.matchAll({type:'window', includeUncontrolled:true})`, `focus()` it and post the link; if none exists, `clients.openWindow(link)`. Reject any link that is not same origin and fall back to `/`.
+- The router reuses the one-selected-meal-across-tabs behavior already in the app, and the day data rolls over at 3:00 a.m. ET. If the linked date is no longer in the loaded data, show today's menu with a one-line "That menu has passed" note.
+- Tests: link parsing (valid, malformed, cross-origin) and the worker's click handler logic.
+
+Review the existing service worker implementation before making changes.
 
 ## 18. Scheduling Strategy
 
-Reuse the existing proposed GitHub Actions scraper workflow.
+Reuse the existing proposed GitHub Actions scraper workflow, with the entries in section 16.
 
 After a successful scrape:
 
@@ -581,13 +769,13 @@ After a successful scrape:
         -> Publish official menu snapshots
         -> Match favorite foods
         -> Create notification records
-        -> Dispatch eligible notifications
+        -> Dispatch eligible notifications at the next send window
 
 If notification processing fails, official menu publication must remain successful.
 
 Notification failures should not cause valid scraped data to be rolled back.
 
-A separate scheduled notification workflow may be introduced if delayed reminders or retry processing require it.
+A separate scheduled notification workflow is not needed in v1: the dispatch-only entries of the same workflow handle windows and retries.
 
 GitHub Actions scheduling is best-effort and may experience delays.
 
@@ -595,7 +783,7 @@ Do not promise exact notification delivery times.
 
 ## 19. Community Availability Integration
 
-Favorite food alerts should eventually integrate with community reporting.
+Favorite food alerts should eventually integrate with community reporting. This depends on the community accuracy spec and is optional; nothing in phases F0 to F5 requires it.
 
 Example lifecycle:
 
@@ -608,7 +796,7 @@ Example lifecycle:
 7. Students report the change.
 8. Interested users may receive an optional availability update.
 
-Community-driven notifications should require meaningful and sufficiently recent evidence.
+Community-driven notifications should require meaningful and sufficiently recent evidence. The thresholds (how many reports, how recent) belong to the community spec, and this design adopts them without change.
 
 Do not send a notification after every individual vote.
 
@@ -629,9 +817,11 @@ Example:
     Availability updates                Off
 
     Quiet hours
-    10:00 PM - 8:00 AM
+    10:00 PM - 7:00 AM
 
     Manage device notifications
+
+Only categories that are implemented appear.
 
 Users must be able to:
 
@@ -643,18 +833,18 @@ Users must be able to:
 
 Quiet hours must not cause outdated food alerts to be delivered after the relevant meal.
 
-Use conservative notification frequency limits to prevent fatigue.
+Use conservative notification frequency limits to prevent fatigue: at most 1 per send window and 2 per service day per user (7.5).
 
 ## 21. Product Analytics
 
-Instrument the feature from the initial release.
+Instrument the feature from the initial release of phase F5.
 
 The primary purpose is to understand whether personalized food alerts improve adoption and retention.
 
 ### Adoption Metrics
 
 - Total registered accounts.
-- Verified Oswego email accounts.
+- Oswego-affiliated accounts, using the campus-affiliation attribute from the authentication spec. This metric is kept because campus affiliation underpins contributor credibility (section 10 of that spec) and gives a defensible number for university stakeholders. It is derived from verified claims only and not collected for any other use.
 - Daily active users.
 - Weekly active users.
 - Monthly active users.
@@ -666,7 +856,7 @@ The primary purpose is to understand whether personalized food alerts improve ad
 - Users with at least one saved favorite.
 - Total saved favorites.
 - Average favorites per participating user.
-- Most frequently saved foods in aggregate.
+- Most frequently saved foods in aggregate (see the display threshold in 22).
 - Favorite food feature adoption rate.
 
 ### Notification Metrics
@@ -677,7 +867,7 @@ The primary purpose is to understand whether personalized food alerts improve ad
 - Notifications attempted.
 - Notifications accepted by push services.
 - Notification failures.
-- Notification clicks.
+- Notification clicks (counted when a deep link opens the app with a notification marker, not from the service worker alone).
 - Notification-driven application visits.
 - Notification unsubscribe rate.
 
@@ -710,7 +900,7 @@ Extend the proposed private analytics dashboard to include:
 
 - Registered user growth.
 - Daily and monthly active users.
-- Verified campus-affiliated accounts.
+- Oswego-affiliated accounts (21).
 - Favorite food adoption.
 - Notification subscription growth.
 - Notification click-through metrics.
@@ -721,7 +911,11 @@ Extend the proposed private analytics dashboard to include:
 - Database storage usage.
 - Infrastructure quota utilization.
 
+Access: the dashboard is reachable only by an allowlisted owner account. Authorization is checked on the server by a role claim in the Supabase JWT (set through app metadata, never by the client) that matches the owner allowlist, and the dashboard queries use SECURITY DEFINER aggregate views or RPCs that re-check the claim. Do not rely on hiding a URL or a client-side check. Everyone else, including signed-in students, gets no response.
+
 Display aggregate metrics by default.
+
+Minimum counts: any aggregate that groups people (most frequently saved foods, per-hall or per-meal splits, cohorts, campus-affiliation counts) shows nothing for a group with fewer than 5 users. "Most frequently saved foods" lists a food only when at least 5 distinct users saved it. Dashboard queries never return user IDs, emails or per-user favorites lists.
 
 Avoid exposing individual dietary preferences or unnecessary personal information.
 
@@ -733,13 +927,13 @@ Preserve reliable aggregate statistics that can support future portfolio descrip
 
 Favorite foods may reveal personal dietary preferences.
 
-Treat favorites and notification subscriptions as private account data.
+Treat favorites and notification subscriptions as private account data. Push endpoints and keys are personal data too (13).
 
 Requirements:
 
 - Use Row Level Security.
 - Restrict users to accessing their own favorites and preferences.
-- Restrict push subscription access to authorized operations.
+- Restrict push subscription access to authorized operations: no client `SELECT`, writes only through RPC, cascade delete with the account.
 - Never expose subscription endpoints publicly.
 - Never expose private VAPID credentials.
 - Request only necessary Google OAuth scopes.
@@ -747,8 +941,23 @@ Requirements:
 - Do not collect unrelated Google account information.
 - Do not sell or share personal data for advertising.
 - Provide account deletion and notification unsubscribe functionality.
-- Update the application privacy notice.
+- Update the application privacy notice, the About sheet and the accessibility statement. Describe favorites (phone-only in phase F1, account in phase F3), alerts, and that push services run by the browser vendor (Google, Apple, Mozilla, Microsoft) receive the encrypted message.
+- Notification text never includes the student's name or email.
 - Define retention periods for identifiable analytics and delivery logs.
+
+Retention:
+
+| Data | Retention |
+|---|---|
+| Favorites, preferences | Until the student deletes them or the account |
+| Active push subscriptions | Until unsubscribed, deactivated (404/410), or 60 days unseen (then inactive) |
+| Inactive push subscriptions | Deleted 30 days after deactivation (90 days after last seen for inactivity) |
+| Delivery rows (`notification_deliveries`) | 30 days, then aggregated to counts and deleted |
+| Outbox rows (sent, expired, failed) | 14 days |
+| Per-user identifiable analytics events | 90 days, then aggregated |
+| Aggregate statistics | 24 months |
+| Menu and nutrition history | Indefinite (not personal data) |
+| Deleted accounts | Favorites, notification preferences and push subscriptions removed immediately by cascade. Reports and votes follow the authentication document, section 11 (`user_id` set to null); aggregates already counted stay |
 
 Use aggregate statistics for long-term product analysis wherever possible.
 
@@ -769,7 +978,7 @@ Additional technologies:
 | GitHub Actions processing | $0 within free allowances |
 | Vercel frontend | $0 within free allowances |
 
-Verify current provider quotas and acceptable-use policies before deployment.
+Verify current provider quotas and acceptable-use policies before deployment. Specifically check Supabase database size and egress with indefinite menu history, Supabase free-project pausing after inactivity, and GitHub Actions minutes for a private repository (the two dispatch runs a day plus the scrape runs).
 
 Do not enable paid overages.
 
@@ -782,17 +991,17 @@ Resource priorities:
 5. Optional analytics processing.
 6. Additional notification categories.
 
-When approaching infrastructure limits, reduce or suspend optional processing rather than introducing unexpected charges.
+When approaching infrastructure limits, reduce or suspend optional processing rather than introducing unexpected charges. Order of reduction: analytics first, then the morning send window, then the evening window.
 
 The system must degrade gracefully when notification delivery is unavailable.
 
 ## 25. Initial Release Scope
 
-The initial release should include:
+The initial release is delivered in the phases in section 26. In full it includes:
 
-- Google OAuth authentication.
-- Persistent saved favorites.
-- Universal food search.
+- Favorites saved on the phone, with an "On today's menu" badge (phase F1).
+- Universal food search with history (phase F2).
+- Google OAuth authentication and persistent saved favorites (phase F3).
 - Upcoming favorite food appearances.
 - Contextual notification permission requests.
 - Web Push subscription registration.
@@ -803,7 +1012,7 @@ The initial release should include:
 - Deep links to relevant menus.
 - Notification preferences.
 - Subscription cleanup.
-- Basic adoption and retention analytics.
+- Basic adoption and retention analytics (phase F5).
 
 Defer:
 
@@ -813,27 +1022,78 @@ Defer:
 - Personalized recommendation notifications.
 - Complex notification scheduling.
 - Predictive food availability alerts.
+- Syncing the allergen filter to the account.
 
-## 26. Acceptance Criteria
+## 26. Phased Delivery
 
-The feature is successful when:
+| Phase | Scope | Depends on | Ships when |
+|---|---|---|---|
+| F0 | Identity spike: log `(itemOid, name)` pairs for at least 21 days, answer the four questions in 4.3, and repeat after the next term change. | Migration pipeline logging (or a temporary log in `src/Scrape.js`). | Decision recorded in an ADR. |
+| F1 | Favorites on the phone (bookmark control, Favorites screen, "On today's menu" badge). No account, no server. Works on today's architecture. | Nothing. | Existing `npm test` passes, UI checked at 390x844 and 320x568. |
+| F2 | Historical and universal search, food identities and aliases. | Migration (Supabase, indefinite history), phase F0. | Search returns results in 300 ms or less (p95, warm) on production data. |
+| F3 | Google sign-in and server favorites, merge of phone favorites. | Authentication spec, phase F2. | Section 4.2 merge tests pass. |
+| F4 | Push: manifest fixes, service worker handlers, deep-link router, subscriptions, matching, outbox, dispatch. | Phase F3, migration pipeline. | Acceptance criteria below pass on one iPhone Home Screen app and one Android Chrome device. |
+| F5 | Analytics and admin dashboard. | Phase F3 (phase F4 for notification metrics). | Dashboard shows aggregates and enforces the minimum count. |
 
-- Students can browse and search menus without authentication.
-- Students can save favorites using Google authentication.
-- Favorites persist across devices.
-- Supported browsers can receive notifications while the website is closed, subject to platform behavior.
-- iPhone users receive appropriate Home Screen installation guidance.
-- Students receive relevant alerts when saved foods appear on upcoming menus.
-- Repeated scraper runs do not generate duplicate alerts.
-- Notifications open the correct dining hall and meal.
-- Expired alerts are not delivered.
-- Users can unsubscribe easily.
-- Personal information remains private.
-- Existing PWA functionality remains intact.
-- Product adoption and retention can be measured accurately.
-- The system operates within verified free infrastructure allowances.
+Phase F3 supersedes `docs/adr/0003` (the decision that favorites and personal data stay off the server and the app has no accounts). Phases F0 to F2 are consistent with it. The authentication document owns the ADR that supersedes it (section 12.2 there), and it must exist before phase F3 starts; this design does not need its own. It covers server-held favorites and push subscriptions. The privacy notice and product rules in `AGENTS.md` are updated in the same change.
 
-## 27. Product Growth Loop
+Each phase ships behind its own pull request into `main`, with tests written first, and does not require the later phases.
+
+## 27. Acceptance Criteria
+
+The feature is successful when each item below passes. Numbers apply to production on the free tier.
+
+Phase F0:
+
+- At least 21 consecutive days of `(itemOid, normalized name)` observations are stored for all halls, with at most 2 missing scrape days.
+- A written report answers the four questions in 4.3 with counts.
+
+Phase F1:
+
+- A food can be saved and removed with one tap, and survives a full page reload and closing and reopening the installed app.
+- A saved food that is in today's data shows "On today's menu" in Menu and Picks, and a food not in today's data shows no badge.
+- With 200 favorites saved, opening Favorites takes 200 ms or less to render on a mid-range phone.
+- No new network request is made by saving, listing or removing a favorite.
+- Icon control meets 44px tap target and 4.5:1 contrast; no heart icon and no emoji are used.
+
+Phase F2:
+
+- Search works without authentication and returns first results in 300 ms or less (p95).
+- Searching a name that exists in both upcoming data and history shows both groups.
+- Normalization has unit tests for every step in 4.3, including that two names that differ only in a parenthetical do not match.
+
+Phase F3:
+
+- Favorites saved on a signed-out phone are in the account after sign-in, and a second device shows the same list within 5 s of opening.
+- Deleting the account removes its favorites, notification preferences and push subscriptions within 60 s, verified by query; its reports and votes keep their counts with `user_id` null (authentication document, section 11).
+
+Phase F4:
+
+- Supported browsers receive a test alert while the app is closed, on both an Android Chrome device and an iPhone Home Screen app.
+- Running the match step 3 times on the same stored data creates exactly 1 outbox row per (user, favorite, hall, date, meal).
+- A user with 5 matching favorites across 2 halls on one service date receives 1 notification in that window, and never more than 2 per service day.
+- Two overlapping workflow runs never send the same outbox row twice (claim with `FOR UPDATE SKIP LOCKED`, tested with 2 concurrent claims).
+- A 410 response deactivates the subscription on the first occurrence and it is never retried; a 429 with `Retry-After` is honored.
+- No alert is sent after its meal end (tested with a row whose expiry is 1 minute in the past), and the push `TTL` never exceeds seconds until expiry.
+- Payload size is under 4 KB for 3 foods plus "and N more".
+- Opening a notification routes to the intended hall, date and meal, or to a "That menu has passed" note, in 100% of the router test cases (valid, malformed, cross-origin, stale date).
+- No alert text contains the words "safe", "allergen-free" or "free of" (tested over every template), and an allergen-adding recipe change produces the "Ingredients changed" note.
+- `manifest` has `id` and a description without "goals", and `tests/pwa.test.js` passes.
+- Every `push` path ends in `showNotification` (tested, including a malformed payload).
+- iPhone installed-app flow: sign-in inside the Home Screen app works and restores favorites; permission is requested only after a tap on "Allow notifications".
+- Personal information remains private: an authenticated client query for another user's subscriptions, and any client `SELECT` on `push_subscriptions`, returns no rows.
+- Evening and morning windows send within their 3 h tolerance on 95% of scheduled days over a 30-day observation, or the tolerance is revised.
+- Existing PWA functionality remains intact (existing `tests/pwa.test.js` cases pass).
+
+Phase F5:
+
+- "Most saved foods" lists no food with fewer than 5 distinct users.
+- A non-owner account, signed in or not, receives no dashboard data.
+- Product adoption and retention can be measured accurately: metric definitions are written and DAU, WAU, accounts and devices are distinct.
+
+The system operates within verified free infrastructure allowances.
+
+## 28. Product Growth Loop
 
 ```mermaid
 flowchart TD
@@ -855,26 +1115,26 @@ Community reporting should provide increasing collective value as adoption grows
 
 Both features should reinforce each other without requiring unnecessary social networking functionality.
 
-## 28. Open Design Decisions
+## 29. Open Design Decisions
+
+Decided in this spec (change only with a recorded reason): bookmark icon, phone-first favorites, v1 matching rule, send windows 07:00 and 18:00 ET, 1 per window and 2 per day, quiet hours 22:00 to 07:00, TTL cap 12 h, retention table, minimum count 5.
 
 Validate during development:
 
 - Exact placement of favorite controls.
 - Favorites screen navigation.
-- Food identity matching behavior.
-- Default notification timing.
-- Notification frequency limits.
-- Quiet hour defaults.
-- Notification expiration rules.
+- Phase F0 results: whether to keep the `itemOid` branch of the matching rule.
+- Whether to sync the allergen filter to the account so alerts can skip foods that list a selected allergen.
+- Whether the 3 h lateness tolerance matches observed GitHub Actions behavior.
+- Whether lookahead beyond tomorrow is available from NetNutrition and worth scraping.
 - Browser-specific installation instructions.
-- Analytics retention periods.
-- Database storage consumption.
+- Database storage consumption with indefinite history.
 - GitHub Actions execution overhead.
-- Current browser and provider compatibility.
+- Current browser and provider compatibility, including Declarative Web Push support.
 
 These decisions should be informed by actual application behavior and student usage.
 
-## 29. Final Design Principle
+## 30. Final Design Principle
 
 Give students a meaningful reason to register, install the PWA and return regularly.
 

@@ -2,22 +2,36 @@
 
 ## 1. Objective
 
-Modernize the existing Oswego Dining application by replacing Google Apps Script and Google Sheets with a conventional backend runtime and relational database while preserving the existing frontend, functionality, product decisions and compliance controls.
+Move the SUNY Oswego dining app's data pipeline off Google Apps Script and Google Sheets onto a conventional stack (Node.js and TypeScript, PostgreSQL on Supabase, GitHub Actions) while keeping the frontend, product behavior and compliance controls intact and the monthly cost at $0.
 
-The migration must solve actual engineering limitations rather than introduce technologies for their own sake.
+### Why this migration exists
+
+The honest reason is engineering quality and craft, not an outage. Apps Script and Sheets work today. The goal is a better, more conventional, more testable stack that stays free and demonstrates real engineering skill (resume value). The migration is justified by that, and by the historical-data features it enables, not by a failing production system.
+
+The two limits that look like reasons are already mitigated in the current code:
+
+| Limit | Mitigation in place today |
+|---|---|
+| About 20,000 URL Fetch calls per day | `CONFIG.syncDays = 2` (today and tomorrow only), `CONFIG.scrapeFetchBudget = 17000` (scraping stops there so Chef keeps the rest), 20-hour nutrition label cache (`CONFIG.labelCacheMs`) |
+| Six-minute execution limit | Resumable `ScrapeQueue` with `CONFIG.workBudgetMs = 4.5 min` per run, a 5-minute `worker` trigger and `workerKick` to continue |
+
+Do not describe the quota or the six-minute limit as blockers in the README, the resume write-up or the ADRs. Phase 0 measures how close the current system runs to them; it does not decide whether to migrate.
 
 ### Primary objectives
 
-- Eliminate the Google Apps Script 20,000 daily URL Fetch quota.
-- Eliminate the six-minute Apps Script execution limit.
 - Replace Google Sheets with a transactional relational database.
-- Reduce backend complexity caused by Apps Script-specific restrictions.
-- Improve scraping reliability, maintainability and observability.
-- Enable historical menu and nutrition data analysis.
-- Preserve or improve existing frontend performance.
-- Improve local development, debugging and automated testing.
+- Replace Apps Script-specific scraping code with a normal Node.js runtime that is easy to run, debug and test locally.
+- Improve scraping observability (per-run metrics, structured logs).
+- Keep menu and nutrition history indefinitely to enable a future historical food search (supersedes the current 3-day retention, `CONFIG.retentionDays`).
+- Establish whether NetNutrition `itemOid` is a stable food identity, because favorites and historical search depend on it.
+- Preserve or improve frontend performance.
 - Maintain a strict $0 infrastructure budget.
-- Produce a production-quality architecture that demonstrates meaningful software engineering skills.
+- Produce an architecture that demonstrates meaningful software engineering skills.
+
+### Explicit non-goals
+
+- Removing Google Apps Script entirely. Live hall status and hours stay there (see section 5.1).
+- Changing product behavior, the UI or the compliance copy.
 
 ---
 
@@ -37,7 +51,7 @@ A service that is free only when usage remains below a threshold, but automatica
 - No dependency on student credits that expire after graduation.
 - No requirement to maintain a paid cloud billing account.
 - Exhausting a quota must cause graceful degradation or temporary service suspension rather than a financial charge.
-- Verify current provider pricing, free-tier restrictions and acceptable-use policies before implementation.
+- Verify current provider pricing, free-tier restrictions and acceptable-use policies before implementation. Every number in this document about GitHub Actions minutes, Supabase storage, Supabase pausing, Vercel behavior and Gemini quotas is a planning assumption, not a fact.
 
 Free-tier availability is not guaranteed indefinitely. The architecture must remain portable enough to migrate to alternative providers if their policies change.
 
@@ -58,11 +72,12 @@ Free-tier availability is not guaranteed indefinitely. The architecture must rem
 | Database | Supabase PostgreSQL Free |
 | Database access | Drizzle ORM |
 | Database migrations | Drizzle Kit |
-| Scheduled execution | GitHub Actions |
+| Scheduled scraping | GitHub Actions (scrape pipeline only) |
+| Live hall status and hours | Existing Apps Script (kept, trimmed) |
 | Snapshot storage | Supabase Storage Free |
 | CDN and public delivery | Existing Vercel infrastructure |
 | AI meal generation | Gemini Free API |
-| Automated testing | Existing node:test framework |
+| Automated testing | Existing node:test framework. TypeScript runs under it via Node 22 type stripping (see 5.2) |
 | Logging | Structured JSON logs |
 | CI/CD | GitHub Actions |
 | Local development | Node.js and optional Docker |
@@ -114,7 +129,7 @@ The current application consists of:
 
 The existing application already solves several difficult engineering problems. Preserve these capabilities instead of unnecessarily rebuilding them.
 
-The primary migration targets are the Apps Script runtime and spreadsheet storage layer.
+The primary migration targets are the Apps Script scraping runtime and the spreadsheet storage layer. The live hall status and hours path is not a target and stays on Apps Script (section 5.1).
 
 ---
 
@@ -133,6 +148,7 @@ flowchart TD
     STORAGE[Supabase Storage]
     CDN[Vercel CDN and Read Proxy]
     PWA[Existing Oswego Dining PWA]
+    GAS[Apps Script status and hours]
 
     GH --> SCRAPER
     NN --> SCRAPER
@@ -146,6 +162,8 @@ flowchart TD
     SNAP --> STORAGE
     STORAGE --> CDN
     CDN --> PWA
+    NN --> GAS
+    GAS --> CDN
 ```
 
 ### Architectural principles
@@ -155,11 +173,59 @@ flowchart TD
 3. Public requests should not initiate scraping.
 4. Public requests should not initiate Gemini generation.
 5. The frontend should primarily consume precomputed JSON snapshots.
-6. Scraping failures must not take the frontend offline.
+6. Scraping failures must not take the frontend offline. Day files must not depend solely on Supabase being up (see section 11, Resilience).
 7. Database credentials must never be exposed to the frontend.
 8. Every operation must be repeatable without introducing duplicate records.
 9. Preserve the last successfully published snapshot.
 10. Maintain a single-writer architecture unless additional writers become necessary.
+
+### 5.1 Hybrid split: Apps Script and GitHub Actions
+
+The system is a hybrid. Each runtime owns what it is good at.
+
+| Concern | Runtime | Notes |
+|---|---|---|
+| Menu, nutrition, ingredient, allergen scraping | GitHub Actions (Node.js) | New pipeline writes to Supabase |
+| Ranking, Chef generation | GitHub Actions (Node.js) | Chef moves at cutover (see 15 and 19) |
+| Day and ingredients files | Supabase Storage, served through Vercel | `day` and `ingredients` actions |
+| Live hall open/closed badges | Apps Script | `liveTick_` in `src/Hours.js`, driven by the 5-minute `worker` trigger, stored in Script Properties (`BADGES_JSON`) |
+| Hall hours | Apps Script, plus parsed again by the new pipeline (see below) | `refreshHours_` in `src/Hours.js` |
+| `status` action | Apps Script | Page reads it through `READS.apiStatus` at `web/index.html:412`; routed in `api/read.js` (`SHAPES.status`, `cdnHeaderFor`) |
+
+Why `status` stays: badges must be at most a few minutes old, which does not suit a scheduled job billed in whole minutes, and Apps Script already does this with one cheap home-page fetch per 4 minutes (`BADGE_EVERY_MS_`).
+
+Hours open decision: today `hours` reaches the page only inside the day file (`boot.hours`, built by `hoursFor_`), not through `status` (`statusPayload_` returns badges only). The new pipeline needs `hours` and `mealEnds` for its day files. Default: the new scrape run parses hours itself from the NetNutrition home page it already fetches, using the pure parsers in `src/Hours.js` (`parseMealHours`, `parseOpenWindows`), so Actions never calls Apps Script. Apps Script keeps its own copy for the rollback path and the status path. Record the final choice in an ADR.
+
+Routing in `api/read.js`:
+
+- `status` always goes to Apps Script (`EXEC_URL`, unchanged).
+- `day` and `ingredients` go to the upstream chosen by the env var `READ_UPSTREAM`: `gas` (today's behavior, default) or `v2` (the new snapshot store).
+- Keep the existing argument allowlist (`SHAPES`) for every action. Rollback is flipping `READ_UPSTREAM` back to `gas`. Vercel applies an environment variable change on the next deployment or an instant rollback of the previous deployment; verify current behavior before relying on it.
+- Cache headers keep today's semantics (`cdnHeaderFor`: `s-maxage=300, stale-while-revalidate=3600` for complete answers, `s-maxage=60` for half-built days and `status`, `no-store` for errors).
+
+What stays in Apps Script, permanently:
+
+- The existing deployment (ID in `.github/workflows/deploy-apps-script.yml` and `AGENTS.md`). Never create a new deployment; the page and `api/read.js` call that URL.
+- The `deploy-apps-script` GitHub workflow.
+- The status/hours code path: `Hours.js`, the `worker` trigger, `NnClient.js`, `Config.js` units, `Triggers.js` and `Api.js` for `status`.
+
+The Apps Script page host: `doGet` in `src/Api.js` (lines 151-161) also serves the whole page through `HtmlService` from `src/Index.html` (generated by `npm run sync:gas`), and the page then uses `google.script.run` against Apps Script data. After cutover that copy would show data from a scraper that is no longer the source of truth. Decision: once `READ_UPSTREAM=v2` is stable, `doGet` without an `action` returns a small stub that sends the visitor to https://oswego-dining.vercel.app (HtmlService cannot issue an HTTP redirect, so use a `meta refresh` plus a link). `src/Index.html`, `npm run sync:gas`'s Index output and `tests/ui-sync.test.js` are retired in the same change; `web/sw.js` VERSION stamping must still work, so keep the stamping part of the script. Until then the Apps Script page keeps working as the rollback host.
+
+GitHub Actions budget for the scrape pipeline alone: the repository is private, so plan around the free allowance (about 2,000 minutes per month; verify before implementation). Each job is billed rounded up to a whole minute, so a 40-second run costs a minute (see section 9).
+
+### 5.2 Reuse of existing logic and one authoritative ranker
+
+Do not write a parallel TypeScript port of the product logic while the old backend is live. Two rankers that can drift would invalidate the regression comparison.
+
+The pure files in `src/` (`Config.js`, `Rank.js`, `ChefLogic.js`, `ServiceDay.js`, `Parse.js`, `Label.js`, `Allergen.js`, `Beef.js`, and the parsers in `Hours.js`) are global-scope scripts with no `module.exports`; `tests/load.js` loads them into one `vm` context. The new backend does the same through a small typed bridge (for example `backend/src/domain/legacy.ts`) that loads those exact files and exposes typed wrappers. Result: one ranker, one beef classifier, one Chef validator, with the existing tests as the contract.
+
+Exception: `NnClient.js` takes a synchronous `httpFn(req) -> {code, headers, body}` (Apps Script `UrlFetchApp` is synchronous). Node `fetch` is asynchronous, so write a thin async NetNutrition client with the same request order (`start`, `selectUnit`, `selectMenu`, `selectCourse`, `label`) and keep `tests/nnclient.test.js` and its fixtures as the contract for it.
+
+When the legacy `src/` is trimmed to the status/hours path (section 18, final phase), the domain modules leave `src/`. At that moment they move to `backend/src/domain/` with their tests in the same PR, and from then on the TypeScript copy is the only one.
+
+TypeScript under `node:test`: run Node 22 with type stripping (`--experimental-strip-types` on older 22.x releases; unflagged from Node 22.18, verify on the pinned version). Only erasable TypeScript syntax is allowed (no `enum`, no `namespace`, no constructor parameter properties), and imports use explicit `.ts` extensions. Add `tsc --noEmit` to CI for type checking, since stripping does not check types. `npm test` keeps running `node --test` over `tests/*.test.js` and adds `backend/**/*.test.ts`. If this proves awkward, the fallback is plain JavaScript with JSDoc types; decide in an ADR.
+
+---
 
 ---
 
@@ -194,12 +260,8 @@ oswego-dining/
 │   │   │   ├── schema.ts
 │   │   │   └── repositories/
 │   │   │
-│   │   ├── domain/
-│   │   │   ├── ranking.ts
-│   │   │   ├── beef.ts
-│   │   │   ├── allergens.ts
-│   │   │   ├── nutrition.ts
-│   │   │   └── service-day.ts
+│   │   ├── domain/              # typed bridge to src/*.js first (5.2); real modules after legacy trim
+│   │   │   └── legacy.ts
 │   │   │
 │   │   ├── chef/
 │   │   │   ├── gemini.ts
@@ -242,14 +304,29 @@ oswego-dining/
 │       ├── scrape.yml
 │       └── deploy.yml
 │
-├── src/                     # Legacy Apps Script during migration
+├── src/                     # Apps Script: authoritative domain code during migration, then trimmed to status/hours
 ├── AGENTS.md
 ├── COMPLIANCE.md
 ├── README.md
 └── vercel.json
 ```
 
-Retain the legacy Apps Script implementation until the replacement backend has been validated and approved.
+Retain the legacy Apps Script implementation until the replacement backend has been validated and approved. The final phase trims `src/` to the status/hours path; it does not remove Apps Script.
+
+### 6.1 Architecture decision records
+
+The existing ADRs live in `docs/adr/` (note: `docs/` is gitignored, so the existing ADRs under `docs/adr/` are local-only; every new ADR, and every existing ADR edited to mark it superseded, must be added with `git add -f`. The existing specs under `docs/superpowers/` are already tracked).
+
+| ADR | Today | Effect of this migration |
+|---|---|---|
+| 0001 static page on Vercel, Apps Script as API | Apps Script is the data API | Superseded for `day` and `ingredients`; Apps Script remains the API for `status` only |
+| 0002 scrape two days with fetch budget | `syncDays 2`, `scrapeFetchBudget 17000` | Superseded: the scrape runs in Actions with its own budget and history is kept |
+| 0003 shared defaults, no per-user state | No accounts | Superseded by the authentication spec (`2026-12-11-authentication-design.md`), which adds Google sign-in. This migration does not itself add accounts |
+| 0004 Vercel CDN in front of Apps Script | CDN caches Apps Script answers | Superseded for `day` and `ingredients` (CDN fronts snapshot storage); still true for `status` |
+| 0005 phone caches day file 4h | Phone cache keyed on `complete` | Kept; the `complete` rule is restated in section 11 |
+| 0007 one day file per service date | One file per date | Kept |
+
+Write new ADRs before the work they cover: hybrid split and `READ_UPSTREAM`; Supabase and Drizzle versus alternatives; history retention and storage cap; snapshot resilience; TypeScript on `node:test` versus JavaScript with JSDoc; food identity (after the spike in 8.6); Gemini key placement. Mark superseded ADRs as superseded with a pointer to the new one; do not delete them.
 
 ---
 
@@ -258,6 +335,8 @@ Retain the legacy Apps Script implementation until the replacement backend has b
 Use PostgreSQL with explicit schemas, foreign keys, unique constraints, indexes and transactions.
 
 Do not directly reproduce the spreadsheet structure without evaluating its normalization and access patterns.
+
+Security baseline for every table: enable row-level security on all tables, or disable the Supabase Data API for the public schema, so the project's anon key can read nothing directly. The scraper connects with `DATABASE_URL` from GitHub Actions Secrets only. Public reads never touch the database (they read snapshot files).
 
 ### 7.1 Dining Halls
 
@@ -300,6 +379,7 @@ Create indexes for service date, dining hall and meal type.
 - id
 - source_identity
 - name
+- normalized_name
 - first_seen_at
 - last_seen_at
 - created_at
@@ -307,7 +387,20 @@ Create indexes for service date, dining hall and meal type.
 
 Do not assume NetNutrition detail IDs are permanent global food identifiers.
 
-Investigate their stability across meals, dining halls, service dates and academic terms before defining uniqueness constraints.
+Food identity, name normalization, the matching rule and the spike that tests `itemOid` stability are owned by the favorites and push document, section 4.3 (`2026-12-11-favorites-push-design.md`). This document defines no normalization or fallback rule; `normalized_name` below is filled by the rule in that section (with its `norm_version`). Until the spike concludes (section 8.6), `source_identity` is not unique and food versions are matched by content hash within a scope, not by name.
+
+`food_identity_log`
+
+- observed_at
+- service_date
+- dining_hall_id
+- meal_type
+- item_oid (the NetNutrition `itemOid` as scraped)
+- item_name
+- normalized_name
+- food_version_id (nullable)
+
+Append-only, one row per item per scrape day (deduplicated by service date, hall, meal and `item_oid`). This is the raw input that the spike in the favorites and push document (section 4.3) reads. It exists only to answer the identity question and is small.
 
 ### 7.4 Food Versions
 
@@ -315,16 +408,24 @@ Investigate their stability across meals, dining halls, service dates and academ
 
 - id
 - food_item_id
-- serving_size
+- serving_text (as the dining hall prints it; the page's `servingText`)
 - calories
 - protein
 - total_carbohydrates
 - dietary_fiber
+- net_carbohydrates (derived: total carbs minus fiber; the source label has no such value)
 - total_fat
 - total_sugars
 - sodium
 - ingredients
-- beef_status
+- notes (label footnotes; carried to the page with sugar and sodium in the ingredients payload)
+- nutrition_status
+- ingredient_status
+- beef_status (`clear`, `beef` or `unknown`)
+- beef_reason (text from `classifyBeef`, for example "no beef detected in ingredients")
+- parser_version (`CONFIG.parserVersion`, currently `p3`)
+- beef_rules_version (`BEEF_RULES_VERSION`, currently `b2`)
+- row_status (the `status` column that excludes failed rows from ranking)
 - content_hash
 - source_detail_id
 - first_seen_at
@@ -348,6 +449,7 @@ Never convert missing nutrition information into zero.
 - food_version_id
 - station
 - course
+- course_index (scrape position; the page orders stations by it, `stationsOf_`)
 - display_order
 - source_detail_id
 - created_at
@@ -366,29 +468,58 @@ Do not remove menu entries solely because their nutrition or ingredient informat
 - source_label
 - source_value
 
-Preserve all source-reported traits, including unfamiliar ones.
+Preserve all source-reported traits, including unfamiliar ones. Keep three things apart, as `allergenFields_` in `src/Snapshot.js` does today:
+
+- Icon traits as the dining hall lists them (`traitsJson`: allergens and diet), re-sorted with the current switch list (`splitTraits`) so rows stored before a switch existed still read right.
+- Ingredient-keyword-inferred switches (`inferredSwitches(ingredientsRaw)`, wire key `ax`), stored with the version or recomputed from ingredients; never merged into the icon list.
+- The beef verdict, which also feeds the Beef switch: when `beefStatus === 'beef'` and `beef` is not already inferred, add it (name-based matches such as burgers and steaks).
+
+`allergens` stays absent when icons were never captured, so the page can tell "None listed by the dining hall" (captured, empty) from "Allergen info not available" (never captured). A version whose label never loaded has `ingredient_status` `missing`, not `ok`.
 
 Do not infer that an item is allergen-free from the absence of an allergen icon.
 
 ### 7.7 Chef Plates
 
-`chef_plates`
+One Chef record per meal, holding up to four plates (one per goal in `CHEF_GOALS`: protein, lowcarb, lighter, tasty). Verified against `src/Chef.js` and `src/ChefLogic.js`.
+
+`chef_plates` (one row per menu)
 
 - id
 - menu_id
-- plate_type
+- mode (`normal`, `mix` or `none`, from `chooseChefMode`)
+- status (`ok`, `nomatch`, `empty` or `error`)
+- title
+- error (short user-facing text when `status = error`)
+- model (the model that answered)
+- model_trail (attempt log, for example `model:result 123ms > ...`; today's `trail`)
+- goals_version (today `standard-1`; a change forces regeneration)
+- input_hash (also covers the menu version, today `forUpdatedAt`)
+- fail_count
+- next_try_at (backoff: 15 minutes doubled per failure, capped at 6 hours, `CHEF_BACKOFF_MS_`)
+- last_error
 - generated_at
-- model
-- input_hash
 - validation_status
-- generation_status
+
+`chef_plate_goals` (one row per plate)
+
+- id
+- chef_plate_id
+- goal
+- dish (`bowl`, `sandwich`, `wrap`, `salad`, `plate` or `breakfast`)
+- title (at most 60 characters)
+- steps (up to `stepsMax`, each with station and text)
+- totals (computed, never model-supplied)
 
 `chef_plate_items`
 
 - id
-- chef_plate_id
+- chef_plate_goal_id
 - menu_item_id
-- servings
+- servings (whole number, 1 to `servingsMax`)
+- role (`main`, `base`, `protein`, `topping`, `sauce` or `side`)
+- display_order
+
+When every model replies with well-formed dishes that all miss their goals, the status is `nomatch` and is final until the menu changes. A failed plan keeps the previous `ok` plate when there is one and records the backoff on it.
 
 Calculate nutrition totals from stored food records.
 
@@ -427,6 +558,7 @@ Use this table for monitoring and historical operational analysis.
 - storage_path
 - content_hash
 - size_bytes
+- is_complete (the `complete` flag defined in section 11)
 - validation_status
 - published_at
 
@@ -465,7 +597,7 @@ The scraper must:
 - Reinitialize invalid sessions.
 - Maintain the required hall, menu and course selection order.
 - Validate response status and expected response structure.
-- Avoid logging sensitive session values.
+- Avoid logging sensitive session values. The NetNutrition session cookies are credentials for that session: never print them, never pass them through `console.log` of request objects, call `::add-mask::` on cookie values at runtime so GitHub redacts them if they leak into a log, and strip `Cookie` and `Set-Cookie` headers from anything written to a diagnostic artifact. Diagnostic artifacts hold sanitized HTML only.
 
 Do not issue concurrent requests against a shared mutable session without verifying that the source supports this behavior.
 
@@ -531,9 +663,15 @@ Implement configurable freshness policies for:
 
 Ingredient and allergen freshness must not be sacrificed solely to reduce HTTP requests.
 
-### 8.6 Rate Limiting
+### 8.6 Food Identity Spike
 
-Removing the Apps Script URL Fetch quota does not justify excessive requests to NetNutrition.
+Favorites and historical food search need a stable food identity. The favorites and push document owns identity, name normalization, the matching rule and the spike (`2026-12-11-favorites-push-design.md`, section 4.3). This document does not restate them, so there is one rule to keep current.
+
+The migration's only duty is the raw input: from the first v2 scrape run, append every observation to `food_identity_log` (section 7.3) with the raw `itemOid`, raw item name, service date, hall and meal, plus `normalized_name` computed by the rule in that section. The spike runs for at least 21 days and is repeated after the next term change; the favorites and push document states both, and its Phase F0 and ADR gate decide what identity becomes. Do not build favorites or historical search on an unverified identity.
+
+### 8.7 Rate Limiting
+
+Having no Apps Script URL Fetch budget does not justify excessive requests to NetNutrition.
 
 Implement:
 
@@ -553,7 +691,7 @@ Do not attempt to bypass source-imposed restrictions.
 
 ## 9. Scheduling Strategy
 
-Use GitHub Actions scheduled workflows, subject to confirmation that the intended data collection and publication workload complies with GitHub's acceptable-use policies.
+Use GitHub Actions scheduled workflows for the scrape pipeline only, subject to confirmation that the intended data collection and publication workload complies with GitHub's acceptable-use policies. Live hall status and hours do not run here; they stay on the Apps Script 5-minute trigger (section 5.1).
 
 ### Initial schedule
 
@@ -561,6 +699,7 @@ Use GitHub Actions scheduled workflows, subject to confirmation that the intende
 - Incremental refresh approximately every two hours during relevant dining hours.
 - Reduced or suspended polling when dining halls are closed.
 - Manual execution through workflow_dispatch.
+- Notification matching runs after every scrape. Dispatch-only runs at 07:00 and 18:00 ET send from the latest stored data and do not scrape (favorites and push document, sections 7.5 and 16).
 
 The existing service-day rollover remains 3:00 AM America/New_York.
 
@@ -586,7 +725,7 @@ Document a manual recovery procedure.
 
 ### Compute budget
 
-For a private GitHub Free repository, plan around the available monthly compute allowance.
+For a private GitHub Free repository, plan around the available monthly compute allowance (about 2,000 minutes per month; verify current limits before implementation). Each job is billed rounded up to a whole minute, so many short runs cost more than their runtime suggests. CI runs and the `deploy-apps-script` workflow draw from the same allowance.
 
 Example:
 
@@ -598,7 +737,7 @@ Example:
 | Every 4 hours | 10 minutes | 1,800 |
 | Once daily | 10 minutes | 300 |
 
-These estimates assume a 30-day month and exclude CI, setup overhead and retries.
+These estimates assume a 30-day month and exclude CI, setup overhead and retries. Each run counts at least one billed minute; a 4-hour schedule of 1-minute runs is about 180 minutes per month, a 2-hour schedule about 360. A schedule that only scrapes when something can change (today and tomorrow, `CONFIG.syncDays`) and skips closed hours keeps the budget well under the allowance.
 
 Measure actual runtime before selecting the final schedule.
 
@@ -656,6 +795,11 @@ Before publishing a snapshot, verify:
 
 Distinguish legitimate dining hall closures from scraping failures.
 
+Two different questions, kept separate:
+
+- Publishable (this section): the snapshot passes schema validation and is not a regression. A meal whose scrape was complete in the currently published file must not be replaced by a less complete version of that meal.
+- Complete (section 11, "Definition of complete"): a flag inside the snapshot that drives cache lifetimes. A published snapshot may have `complete: false`; that is normal early in the day.
+
 Do not assume that every dining hall serves every meal every day.
 
 ### 10.5 Failure Recovery
@@ -679,22 +823,51 @@ There is no reason to execute complex database queries every time a user opens t
 
 ### Snapshot contents
 
-Generate versioned JSON files containing:
+The v2 day file must be wire compatible with what `dayPayloadImpl_` in `src/Snapshot.js` returns today, because the page is not changing. Keys verified against that code:
 
-- Service date.
-- Generation timestamp.
-- Data freshness information.
-- Dining halls.
-- Meals.
-- Stations.
-- Food items.
-- Nutrition information.
-- Allergen and dietary traits.
-- Rankings.
-- Validated Chef recommendations.
-- Coverage and completeness metadata.
+Day file (one per service date, action `day`):
 
-Ingredient information may remain in separate files if doing so preserves the existing API behavior and reduces payload size.
+| Key | Meaning |
+|---|---|
+| `serviceDate` | The date this file is for |
+| `today` | The current service date at generation time (`boot.serviceDate`) |
+| `generatedAt` | Generation time in epoch milliseconds |
+| `complete` | See "Definition of complete" below |
+| `halls` | `[{unitOid, hallName}]`, hall names without " Dining Hall" |
+| `mealEnds` | Meal end minutes after midnight (`CONFIG.mealEnds`) |
+| `rollover` | Service-day rollover minutes (`CONFIG.serviceDayRolloverMinutes`, 180) |
+| `keys` | The short-key map (`PAYLOAD_KEYS_`) so the page can expand item fields |
+| `allergenSwitches`, `preferenceSwitches` | Switch definitions from `src/Allergen.js` |
+| `dates` | Service dates the scrape knows, from today on |
+| `mealsByDate` | `{date: {unitOid: [mealName]}}` |
+| `updatedAt` | Latest scrape update time |
+| `hours` | Hall hours (see section 5.1) |
+| `mealsByHall` | `{unitOid: [mealName]}` for this date |
+| `meals` | `{"unitOid\|mealName": mealPayload}` |
+
+Meal payload: `menuDate`, `unitOid`, `mealName`, `stations`, `all` (items under short keys, defaults and empty values omitted), `chef`, `coverage` (`scraped`, `complete`, `discovered`, `nutritionOk`, `ingredientsOk`, `updatedAt`). Per-item rank and reasons are merged into `all`; the separate `picks` list is not in the wire format.
+
+Item short keys (`PAYLOAD_KEYS_`): `o` itemOid, `n` name, `c` station, `s` servingText, `k` kcal, `p` protein, `t` total carbs, `f` fiber, `nc` net carbs, `ft` fat, `b` beefStatus, `br` beefReason, `ns` nutritionStatus, `st` status, `r` rank, `w` reasons, `sc` nutritionScore, `a` allergens, `d` diet, `ax` inferred allergen switches, `is` ingredientStatus. Absent keys mean the defaults (`status ok`, `nutritionStatus ok`, `beefStatus clear`, `beefReason` "no beef detected in ingredients", `ingredientStatus ok`).
+
+Ingredients file (action `ingredients`, args date, unitOid, mealName): `{i, l}` where `i` maps itemOid to the ingredient text and `l` maps itemOid to extra label values `sg` (sugar), `so` (sodium) and `nt` (notes). Sugar, sodium and notes are only in this payload, so it must be generated from the stored food versions, not dropped.
+
+Chef block inside a meal: `mode`, `title`, `status`, `error`, `generatedAt`, `items`, `totals`, `plates` (per-goal plates with dish, steps and roles).
+
+Do not rename or reshape these keys in v2. Any new field is additive, and `tests/api.test.js`, `tests/snapshot.test.js` and `tests/proxy.test.js` are the compatibility contract. Verify field-by-field against the code before changing the generator.
+
+### Definition of complete
+
+One rule, taken from today's behavior (`dayComplete_`, `src/Snapshot.js`) and kept unchanged so the CDN lifetime, the phone cache and the page agree:
+
+A day file is `complete: true` only when it lists at least one meal and, for every listed meal of every hall, the meal's scrape is complete (`coverage.complete === true`) and the meal either has a Chef plate whose status is not `error` or has already ended today (`minutes >= mealEnds[meal]`, evaluated in New York time with the 3:00 a.m. rollover; for dates other than today the ended exception does not apply). An `error` Chef plate keeps the day incomplete because it retries in about 15 minutes, so the phone must not trust the file for 4 hours.
+
+What the flag drives, all of which must keep working:
+
+- CDN: `api/read.js` `cdnHeaderFor` gives complete answers `s-maxage=300, stale-while-revalidate=3600` and `complete === false` answers `s-maxage=60`.
+- Phone cache: the page keeps a complete day file for 4 hours (ADR 0005) and a half-built one briefly.
+- Warm cache today: complete files live 6 hours, half-built ones 5 minutes (`putDay_`).
+
+In v2 the publisher recomputes `complete` with this rule, writes it into the file and into `snapshots.is_complete`, and republishes the day file as soon as a scrape or a Chef plate finishes, as the Apps Script worker does today. If the Chef status model changes, change this rule and its tests in the same PR.
 
 ### Publication strategy
 
@@ -718,7 +891,7 @@ The existing frontend primarily consumes:
 - `day`
 - `ingredients`
 
-Adapt the Vercel proxy to retrieve precomputed data rather than requiring Apps Script to build responses.
+Adapt the Vercel proxy so `day` and `ingredients` retrieve precomputed data when `READ_UPSTREAM=v2` (section 5.1), while `status` still goes to Apps Script.
 
 Retain the existing response envelope:
 
@@ -745,6 +918,16 @@ Use immutable caching for versioned snapshots and shorter cache lifetimes for th
 
 Do not introduce Redis.
 
+### Resilience: snapshots must not depend solely on Supabase
+
+Supabase can be paused, over quota or down. The snapshot must stay readable anyway (principle 6). Requirements:
+
+- Read-only public delivery uses the public object URL; it needs no key and no database.
+- Vercel's CDN keeps serving the last good answer when the origin fails: add `stale-if-error` to the CDN cache header alongside `stale-while-revalidate` (verify current Vercel support and limits). This bounds how long an outage is masked, so it is not enough alone.
+- Keep a second copy of the current and next day files outside Supabase. Candidates, to be settled in an ADR: a `data` branch or release asset in the GitHub repository fetched by the publisher job, or a static copy committed into a Vercel deployment. Verify size limits and free-tier terms for whichever is chosen. The proxy falls back to the second copy when the primary read fails.
+- During dual-run and until Phase 9, a failed v2 read may fall back to Apps Script `day` (clearly logged), so a Supabase outage does not blank the page.
+- Never serve yesterday's menu as today's: every file carries `serviceDate`, and the page rejects a file whose `serviceDate` differs from the date it asked for (`web/index.html`, around line 1950).
+
 ---
 
 ## 12. Gemini Chef Architecture
@@ -764,12 +947,14 @@ Preserve the existing Chef functionality and validation mechanisms.
 - Implement bounded retries and backoff.
 - Never expose the Gemini API key.
 - Never submit personal user information.
+- Reuse `src/ChefLogic.js` (`buildChefRequest`, `validateChefOutput`, `plateFrom_`) and the retry and backoff rules of `src/Chef.js` unchanged. The v2 generator persists the same fields (section 7.7): per-goal plates, mode, status, dish, role, steps, backoff, `goals_version` and the model trail.
+- The Gemini key lives in exactly one place at a time (section 15). Chef generation moves to Actions at cutover, not before.
 
 ### Generation optimization
 
 Calculate an input hash from the eligible menu items and relevant configuration.
 
-If the input has not changed, reuse the existing valid Chef recommendations.
+If the input has not changed (same menu version, same `goals_version`), reuse the existing valid Chef recommendations.
 
 Do not regenerate Chef plates on every scrape or every frontend request.
 
@@ -814,7 +999,7 @@ Preserve:
 
 Do not reintroduce personal calorie or macro targets.
 
-Do not introduce user accounts, food consumption tracking or server-side personal profiles.
+This migration adds no user accounts, food consumption tracking or server-side personal profiles. Google sign-in and favorites are specified separately (`2026-12-11-authentication-design.md`, `2026-12-11-favorites-push-design.md`) and are out of scope here, except that the schema must not make them harder.
 
 Do not remove beef-containing foods from the full Menu view.
 
@@ -830,7 +1015,15 @@ If documentation conflicts with the actual implementation, investigate and docum
 
 ### Supabase PostgreSQL
 
-Planning assumption: approximately 500 MB of database storage on the free plan.
+Planning assumption: approximately 500 MB of database storage on the free plan (verify before implementation).
+
+Menu and nutrition history is kept indefinitely, to power a future historical food search. This supersedes today's 3-day retention (`CONFIG.retentionDays = 3`, applied by `pruneStore_` to the Sheets store).
+
+Storage estimate, order of magnitude only, to be replaced by measurement in Phase 3:
+
+- About 1,500 menu rows per day (menu items across three halls and all meals).
+- Food versions are deduplicated by content hash, so a food that does not change costs one `menu_items` row per appearance and no new version.
+- At roughly 100 to 150 bytes per `menu_items` row including indexes, a year of menu rows is about 55 to 80 MB. New food versions, Chef plates and scrape run logs add a few tens of MB. Planning figure: roughly 100 MB per year, so about five years before the 500 MB cap if nothing else grows. Verify with `pg_total_relation_size` after the first month and extrapolate.
 
 Implement:
 
@@ -872,23 +1065,36 @@ Minimize origin bandwidth through:
 | Data | Retention |
 |---|---|
 | Current menu data | Always retain |
-| Unique food versions | Retain while within storage budget |
-| Historical menu associations | Initially 180 days |
+| Food versions | Keep indefinitely |
+| Menu associations (`menu_items`, `menus`) | Keep indefinitely (history) |
+| Identity log (`food_identity_log`) | Keep until the identity ADR is accepted and the post-term-change recheck (favorites and push document, section 4.3) is done, then keep only if it is small |
+| Chef plates | Keep the last 30 days; older plates are regenerable noise |
 | Detailed scrape logs | 30 days |
 | Aggregated scrape metrics | 12 months |
-| Published snapshots | Last 7 days and last valid version |
+| Published snapshots (day files) | Last 7 days plus the last valid version |
 | Raw HTML | Selected debugging fixtures only |
 | Failed job artifacts | 7 days |
 
-These are initial engineering defaults, not fixed product requirements.
+These are initial engineering defaults, not fixed product requirements. Adjust them based on measured storage growth.
 
-Adjust them based on measured storage growth.
+### Near the storage cap
+
+History is optional; the current menu and nutrition records are not. When the database nears its cap, act in this order and stop as soon as usage is safe:
+
+1. Drop low-value operational data first: expired Chef plates, scrape logs, identity log rows already analyzed.
+2. Export old `menu_items` rows (and the food versions only they reference) as compressed files (for example JSON Lines) to the second store, keep a manifest, then delete them from Postgres. Export before delete, and verify the export is readable.
+3. Collapse history of unchanged foods further (keep first and last seen, not every appearance), only if the historical search design allows it.
+4. Move the archive to another free provider. Never upgrade to a paid plan and never delete currently required records to make room.
+
+### Project inactivity
+
+Supabase free projects can be paused after a period of inactivity (verify the current rule and period). The daily scrape writes should count as activity and keep the project active; confirm this after the first weeks by watching for a pause notice. Alert if the scrape pipeline has not written for several days, because that is both an outage and a pause risk. A paused project must not take the page down: snapshot delivery works without it (section 11, Resilience), and restoring the project is a documented manual step in `docs/operations.md`.
 
 ### Resource thresholds
 
 - At 70% usage: emit a warning.
 - At 85% usage: review retention and cleanup.
-- At 95% usage: suspend nonessential historical writes or generation.
+- At 95% usage: suspend nonessential work (historical writes, generation and analytics writes), and run the cap procedure above.
 - Never delete currently required menu or nutrition records to make room for optional history.
 - Never automatically upgrade to a paid plan.
 
@@ -900,14 +1106,20 @@ Verify current free-tier allowances before deployment.
 
 ### Secrets
 
-Store secrets in GitHub Actions Secrets and appropriate Vercel server-side environment variables.
+Store secrets in GitHub Actions Secrets. Vercel needs only non-secret configuration.
 
-Potential secrets include:
+Potential secrets and where each may live:
 
-- DATABASE_URL
-- SUPABASE_URL
-- SUPABASE_SERVICE_ROLE_KEY
-- GEMINI_API_KEY
+| Secret | Where | Notes |
+|---|---|---|
+| `DATABASE_URL` | GitHub Actions Secrets | Scraper and publisher only |
+| `SUPABASE_URL` | GitHub Actions Secrets (not secret itself) | Also needed by Vercel to build public object URLs; it is public |
+| `SUPABASE_SERVICE_ROLE_KEY` | GitHub Actions Secrets only | Used by the publisher to write Storage. Never put it in Vercel: public reads need no key |
+| `VAPID_PRIVATE_KEY` | GitHub Actions Secrets only | Used by the notification dispatch step; the matching public key ships in `web/` as a build-time constant (favorites and push document, section 16) |
+| `GEMINI_API_KEY` | Exactly one of Script Properties or GitHub Secrets at a time | See below |
+| `CLASPRC_JSON` | GitHub Actions Secrets (already exists) | Apps Script deploy |
+
+Gemini key during the transition: today it lives only in Apps Script Script Properties (`AGENTS.md`: "the Gemini key lives only in Apps Script Script Properties"). It must live in one place at any moment, not both. It stays in Script Properties until the Chef cutover, then moves to GitHub Secrets and is removed from Script Properties in the same step, with Apps Script Chef generation turned off at the same time. The PR that moves it must also update the Secrets rule in `AGENTS.md`. Rolling back Chef means moving it back the same way. Because Chef is not a critical dependency (section 12), a short gap with no Chef during a move is acceptable.
 
 Use least-privilege credentials where supported.
 
@@ -916,14 +1128,15 @@ Do not expose privileged credentials in:
 - Frontend JavaScript.
 - Public environment variables.
 - Git history.
-- Workflow logs.
+- Workflow logs (including NetNutrition session cookies, section 8.2).
+- Workflow artifacts.
 - Generated snapshots.
 - Error responses.
 - Test fixtures.
 
 ### Database Security
 
-- Enable appropriate row-level security policies.
+- Enable row-level security on every table, or disable the Data API for the public schema, and verify with the anon key that nothing is readable.
 - Do not expose internal operational tables publicly.
 - Restrict database writes to the scraping pipeline.
 - Use parameterized queries.
@@ -932,7 +1145,9 @@ Do not expose privileged credentials in:
 
 ### Public API Security
 
-Preserve the existing Vercel proxy input allowlisting.
+Preserve the existing Vercel proxy input allowlisting (`SHAPES` in `api/read.js`) for every action, including any new one.
+
+The public health endpoint (section 17) may expose only: last successful publish time, current snapshot version, per-date `complete` flags and a schema version. It must not expose error text, run ids, request counts, storage usage, queue state, hostnames or any key. Today's Apps Script `?health=1` output (queue states, fetch counts, per-scope coverage, Chef failure counts and model trail) is richer than this and is not reachable through the proxy (`SHAPES` has no `health`); keep it that way.
 
 Reject unsupported actions and invalid arguments.
 
@@ -1016,6 +1231,18 @@ Compare the old and new backend outputs for:
 - Chef eligibility.
 - API response compatibility.
 
+### Product-rule regression tests
+
+Quote the rules in `AGENTS.md` verbatim in test names or assertions, so a change to a rule fails a named test. They run against the v2 output as well as the legacy code during dual-run:
+
+- Net carbs: the label text "Not an FDA label value" is present wherever net carbs are shown (`web/index.html` notes).
+- 670 kcal penalty: servings over 670 kcal (one-third of the FDA 2,000 kcal reference, `CONFIG.rank.kcalCap`) rank lower than an otherwise equal serving at or under it.
+- Allergen absence reads "None listed by the dining hall"; no item is ever called "allergen-free", "safe" or "free of" anything.
+- Beef and unverified ingredients: only `beefStatus === 'clear'` items are eligible for Picks and Chef (`isEligible` in `src/Rank.js`); beef and `unknown` items still appear in the Menu list.
+- Chef plate limits equal `CONFIG.chef.plateLimits` (protein: 35 g protein, 670 kcal; lowcarb: 20 g net carbs, 25 g protein; lighter: 450 kcal, 20 g protein; tasty: 20 g protein, 670 kcal, 60 g net carbs) and the Chef help sheet lists the same numbers.
+- The contact address shown is vpatel4@oswego.edu.
+- Service day rolls over at 3:00 a.m. America/New_York.
+
 ### UI Tests
 
 Retain existing accessibility and mobile regression tests.
@@ -1068,7 +1295,7 @@ The numbers above are illustrative, not measured production statistics.
 - Gemini failures.
 - Workflow compute usage.
 
-Expose a minimal health status without exposing sensitive operational information.
+Expose a minimal health status, limited to the fields listed under Public API Security (section 15). The detailed metrics above stay in GitHub Actions logs and the `scrape_runs` table, never on a public URL.
 
 Use GitHub Actions logs and existing notification mechanisms initially.
 
@@ -1078,46 +1305,45 @@ Do not introduce paid monitoring services.
 
 ## 18. Migration Phases
 
-### Phase 0 - Repository and Production Audit
+### Phase 0 - Baseline Metrics and Inventory
+
+Purpose: record how the current system behaves so the new one can be compared against it. This phase is not a go/no-go gate. The decision to migrate rests on engineering quality and resume value (section 1); the quota and six-minute limit are already mitigated.
 
 - [ ] Read AGENTS.md and CLAUDE.md.
 - [ ] Read README.md and COMPLIANCE.md.
 - [ ] Read historical handoff documentation.
 - [ ] Inspect the complete current source repository.
-- [ ] Inspect existing architecture decision records.
+- [ ] Inspect existing architecture decision records (`docs/adr/`).
 - [ ] Inspect existing scraping fixtures.
 - [ ] Inspect existing GitHub Actions workflows.
-- [ ] Identify all Apps Script-specific dependencies.
-- [ ] Measure actual production scraping runtime.
-- [ ] Measure actual daily request counts.
+- [ ] Identify all Apps Script-specific dependencies, and separate the status/hours path that stays.
+- [ ] Measure production scrape runtime (per run and per day).
+- [ ] Measure daily URL Fetch counts against `scrapeFetchBudget`.
 - [ ] Measure existing data volume.
 - [ ] Inspect existing health endpoint metrics.
-- [ ] Verify provider free-tier terms and usage policies.
-- [ ] Establish a baseline for correctness and performance.
+- [ ] Verify provider free-tier terms and usage policies (verify before implementation).
+- [ ] Record the baseline for correctness and performance (section 21 table, "Existing" column).
 
 Deliverable: a verified migration inventory and baseline report.
 
-Do not begin a full rewrite before completing this phase.
+Do not begin a full rewrite before completing this phase. Its results feed the comparison table; they do not cancel the project.
 
 ### Phase 1 - Extract Portable Business Logic
 
-- [ ] Separate ranking logic from Apps Script services.
-- [ ] Separate nutrition parsing.
-- [ ] Separate beef classification.
-- [ ] Separate allergen handling.
-- [ ] Separate Chef validation.
-- [ ] Separate service-day calculations.
-- [ ] Introduce TypeScript types.
+- [ ] Load the existing pure `src/*.js` modules from Node through a typed bridge (section 5.2); do not port them in parallel.
+- [ ] Confirm each module runs outside Apps Script with the existing tests.
+- [ ] Set up TypeScript under `node:test` (Node 22 type stripping, `tsc --noEmit` in CI).
 - [ ] Preserve existing test behavior.
 
-Deliverable: portable, tested business logic running under Node.js.
+Deliverable: the existing business logic running under Node.js with one authoritative implementation.
 
 ### Phase 2 - Implement Node.js Scraper
 
-- [ ] Port the existing NetNutrition HTTP client.
+- [ ] Write the async NetNutrition client (the existing `NnClient.js` takes a synchronous `httpFn`; keep its fixtures and tests as the contract).
 - [ ] Implement cookie management.
 - [ ] Port menu and course navigation.
-- [ ] Implement Cheerio-based parsing.
+- [ ] Implement Cheerio-based parsing, or keep the existing `Parse.js` regex parsers behind the bridge where fixtures show they are sufficient.
+- [ ] Log `(itemOid, normalized name)` pairs from the first run (section 8.6).
 - [ ] Add runtime schema validation.
 - [ ] Implement request timeouts.
 - [ ] Implement conservative rate limiting.
@@ -1138,8 +1364,10 @@ Deliverable: standalone Node.js scraper with equivalent source coverage.
 - [ ] Implement upserts.
 - [ ] Implement food versioning.
 - [ ] Implement storage monitoring.
-- [ ] Export and migrate relevant Sheets data.
+- [ ] Enable RLS on every table or disable the Data API for the public schema; verify with the anon key.
+- [ ] Export and migrate relevant Sheets data (3 days of history exist at most).
 - [ ] Verify migrated record counts and integrity.
+- [ ] Measure real row sizes and update the storage estimate in section 14.
 
 Deliverable: validated PostgreSQL persistence layer.
 
@@ -1165,7 +1393,8 @@ Deliverable: efficient, repeatable data-processing pipeline.
 - [ ] Implement versioned publication.
 - [ ] Implement current-version manifest.
 - [ ] Implement rollback.
-- [ ] Adapt the existing Vercel proxy.
+- [ ] Adapt the existing Vercel proxy: `READ_UPSTREAM=gas|v2` routing for `day` and `ingredients`, `status` unchanged (section 5.1).
+- [ ] Implement the second copy and proxy fallback (section 11, Resilience).
 - [ ] Verify CDN caching.
 - [ ] Verify browser caching.
 
@@ -1187,14 +1416,15 @@ Deliverable: automated scraping without Apps Script triggers.
 
 ### Phase 7 - Parallel Validation
 
-- [ ] Keep the existing production backend active.
-- [ ] Run the new backend separately.
+- [ ] Keep the existing production backend active and `READ_UPSTREAM=gas`.
+- [ ] Run the new backend separately. Chef stays off in v2 (the Gemini key stays in Script Properties); compare Chef logic by replaying recorded model responses through `validateChefOutput`.
 - [ ] Avoid unnecessary duplicate load on NetNutrition.
 - [ ] Compare old and new datasets.
 - [ ] Investigate discrepancies.
 - [ ] Verify ingredient and allergen completeness.
-- [ ] Verify ranking behavior.
-- [ ] Verify Chef behavior.
+- [ ] Verify ranking behavior (the same `Rank.js` code runs on both sides, so differences point at data).
+- [ ] Verify Chef behavior on recorded responses.
+- [ ] Run the product-rule regression tests (section 16).
 - [ ] Verify frontend compatibility.
 - [ ] Measure runtime and resource usage.
 - [ ] Test failure recovery.
@@ -1204,46 +1434,99 @@ Deliverable: documented evidence that the new backend is ready.
 
 ### Phase 8 - Production Cutover
 
-- [ ] Create a rollback plan.
-- [ ] Confirm a valid production snapshot exists.
-- [ ] Switch the Vercel proxy to the new backend.
-- [ ] Verify the live application.
-- [ ] Verify all tabs and filters.
-- [ ] Verify mobile behavior.
-- [ ] Verify data freshness.
-- [ ] Monitor initial scheduled executions.
+Follow section 19 exactly.
+
+- [ ] Meet the cutover criteria.
+- [ ] Move the Gemini key and Chef generation (with the `AGENTS.md` update in the same PR).
+- [ ] Flip `READ_UPSTREAM=v2`.
+- [ ] Verify the live application, all tabs and filters, mobile behavior and data freshness.
+- [ ] Monitor the first scheduled executions.
 - [ ] Obtain owner approval.
 
 Deliverable: Oswego Dining running on the new architecture.
 
-### Phase 9 - Legacy Retirement
+### Phase 9 - Trim Apps Script to the Status and Hours Path
 
-Only after successful production validation:
+Only after successful production validation and a stability period with no rollback:
 
-- [ ] Disable legacy Apps Script triggers.
+- [ ] Disable the Apps Script scraping triggers (`startDailySync`, `firstSync`, `workerKick`, Chef work); keep the 5-minute `worker` trigger for live status and hours.
 - [ ] Archive the existing Google Sheets data.
-- [ ] Remove obsolete deployment workflows.
-- [ ] Remove Apps Script-specific compatibility code.
-- [ ] Remove generated duplicate frontend files if no longer required.
-- [ ] Update README.md.
-- [ ] Update AGENTS.md.
-- [ ] Update COMPLIANCE.md.
-- [ ] Update architecture documentation.
+- [ ] Trim `src/` to the status/hours path; move domain modules with their tests to `backend/src/domain/` in the same PR (section 5.2).
+- [ ] Replace the Apps Script page host in `doGet` with the redirect stub and retire `src/Index.html` generation and `tests/ui-sync.test.js` (section 5.1). Keep `web/sw.js` VERSION stamping.
+- [ ] Keep the existing deployment ID and the `deploy-apps-script` workflow.
+- [ ] Update README.md, AGENTS.md, COMPLIANCE.md and architecture documentation.
 - [ ] Update resume project documentation with verified results.
 
-Do not delete the legacy implementation until rollback is no longer necessary.
+Do not delete the legacy implementation until rollback is no longer necessary. The Apps Script project is not removed.
 
 ---
 
-## 19. Acceptance Criteria
+## 19. Cutover and Rollback
+
+### Dual-run
+
+- Both pipelines scrape independently; Apps Script remains the production source and the page keeps `READ_UPSTREAM=gas`.
+- v2 publishes real day files to its own storage; a preview deployment (or a manual query) reads them with `READ_UPSTREAM=v2`.
+- Daily comparison job: diff old and new `day` payloads for hall and meal counts, item counts, stations, nutrition values, allergen labels, beef verdicts, ranks and `complete`. Record discrepancies and their causes.
+- Keep NetNutrition load modest: v2 runs on the schedule in section 9, not on top of every Apps Script cycle.
+
+### Criteria to cut over
+
+All of these, for at least 14 consecutive service days (adjust after Phase 0):
+
+- Every unexplained discrepancy in the comparison is closed; explained ones are documented.
+- v2 `complete` matches the legacy flag for every date, and day files are republished within the same window as today.
+- Scrape success rate and freshness equal or better than the baseline; no run lost to Actions limits.
+- The product-rule regression tests (section 16) pass on v2 output.
+- Storage and Actions usage are inside their limits with margin (70% warning thresholds not crossed).
+- Chef replay tests pass, and the key move steps are rehearsed.
+- A valid current snapshot and a second copy exist; the fallback path has been tested by blocking the primary.
+- The owner has approved.
+
+### Cutover steps
+
+1. Confirm a valid published snapshot and second copy for today and tomorrow.
+2. In one PR: move the Gemini key (Script Properties to GitHub Secrets), turn Apps Script Chef off, update `AGENTS.md` Secrets rule.
+3. Set `READ_UPSTREAM=v2` in Vercel and redeploy (or promote).
+4. Verify the live app and the first scheduled runs.
+5. Leave the Apps Script scraper running but unread for the stability period.
+
+### Criteria to roll back
+
+Roll back if any of these happens after cutover:
+
+- A day file is wrong in a way users can see (wrong date, missing hall, wrong allergen or beef data) and cannot be fixed within a service day.
+- `complete` stays false past its normal window on consecutive days.
+- Supabase, Storage or Actions limits are exhausted or the project is paused and the fallback copy is stale.
+- A product-rule regression is found in production.
+
+### Rollback
+
+1. Set `READ_UPSTREAM=gas` and redeploy (or use Vercel's instant rollback to the previous deployment; verify behavior). Apps Script has kept scraping, so its data is current.
+2. If Chef was moved, move the Gemini key back to Script Properties, re-enable Apps Script Chef and update `AGENTS.md` in the same PR.
+3. Keep v2 running in shadow mode to diagnose.
+
+Never delete the Apps Script scraper, the Sheets data or the deployment during the stability period; rollback depends on them.
+
+---
+
+---
+
+## 20. Acceptance Criteria
 
 The migration is complete only when:
 
-- [ ] The application operates without Google Apps Script as its primary backend.
+- [ ] `day` and `ingredients` are served from the v2 snapshot store; Apps Script serves only `status` (and the redirect stub).
 - [ ] Google Sheets is no longer the primary datastore.
 - [ ] PostgreSQL stores and validates structured application data.
 - [ ] Scheduled scraping operates successfully.
-- [ ] The scraper is no longer subject to Apps Script URL Fetch or execution quotas.
+- [ ] The scrape pipeline no longer runs on Apps Script (so Apps Script URL Fetch and execution limits no longer constrain it).
+- [ ] The scrape pipeline stays inside the GitHub Actions free allowance (verify limits).
+- [ ] Menu and nutrition history is retained and the storage estimate is confirmed or revised from measurements.
+- [ ] The food identity spike has a documented conclusion.
+- [ ] Day files stay readable when Supabase is down.
+- [ ] Rollback by `READ_UPSTREAM=gas` has been rehearsed.
+- [ ] New ADRs are written and superseded ADRs are marked.
 - [ ] The application remains functional when scraping fails.
 - [ ] The application remains functional when Gemini fails.
 - [ ] Incomplete scrapes cannot replace valid snapshots.
@@ -1260,7 +1543,7 @@ The migration is complete only when:
 
 ---
 
-## 20. Engineering Success Metrics
+## 21. Engineering Success Metrics
 
 Measure the old and new implementations rather than inventing improvements.
 
@@ -1272,6 +1555,8 @@ Measure the old and new implementations rather than inventing improvements.
 | Menu coverage | Measure | Measure | Compare |
 | Ingredient coverage | Measure | Measure | Compare |
 | Failed scrape rate | Measure | Measure | Compare |
+| Daily URL Fetch calls vs the 17,000 budget (existing only) | Measure | n/a | Context only |
+| Actions minutes per month (new only) | n/a | Measure | Compare with the allowance |
 | Snapshot generation time | Measure | Measure | Calculate |
 | Snapshot size | Measure | Measure | Calculate |
 | Frontend cold-load latency | Measure | Measure | Calculate |
@@ -1280,11 +1565,11 @@ Measure the old and new implementations rather than inventing improvements.
 | Automated test coverage | Measure | Measure | Compare |
 | Monthly infrastructure cost | $0 | $0 target | No increase |
 
-Document these results for future maintenance and portfolio use.
+Document these results for future maintenance and portfolio use. A result that is a tie, or worse, is reported as such; the stated benefit of the migration is stack quality, not speed.
 
 ---
 
-## 21. Agent Execution Rules
+## 22. Agent Execution Rules
 
 Before making changes:
 
@@ -1302,6 +1587,7 @@ During implementation:
 - Create a dedicated feature branch.
 - Never commit directly to main.
 - Never merge without owner approval.
+- `docs/` is gitignored: use `git add -f` for any new spec, plan or ADR.
 - Write regression tests before changing existing behavior.
 - Preserve working functionality.
 - Prefer small, reviewable commits.
@@ -1310,6 +1596,8 @@ During implementation:
 - Do not introduce paid dependencies.
 - Do not fabricate performance benchmarks.
 - Do not deploy production changes without approval.
+- Do not run `clasp push` or `clasp deploy` as part of this migration unless the owner asks; the Apps Script deployment ID stays the same.
+- Keep one source of truth for the Gemini key (section 15).
 
 The existing main branch represents the live application.
 
@@ -1317,7 +1605,7 @@ The migration must not interrupt production service.
 
 ---
 
-## 22. Expected Engineering Benefits
+## 23. Expected Engineering Benefits
 
 The proposed architecture should provide:
 
@@ -1334,28 +1622,31 @@ The proposed architecture should provide:
 - Fault-tolerant snapshot publication.
 - Independent public data delivery.
 - Improved operational visibility.
-- Reduced dependence on proprietary Apps Script services.
+- Reduced dependence on proprietary Apps Script services (not removal: status and hours stay).
+- Retained menu and nutrition history for future search.
 - Easier local development and debugging.
 - Greater infrastructure portability.
 
 The application should remain simple enough for one developer to maintain.
 
-The goal is not to maximize the number of technologies used. The goal is to replace existing infrastructure limitations with appropriate, measurable engineering improvements while keeping the application free.
+The goal is not to maximize the number of technologies used, and the migration is not a fix for a broken system. The goal is to replace existing infrastructure limitations with appropriate, measurable engineering improvements while keeping the application free.
 
 ---
 
-## 23. Final Architecture Decision
+## 24. Final Architecture Decision
 
-Adopt the following stack, subject to the initial repository audit and free-tier policy verification:
+Adopt the following stack, subject to the Phase 0 baseline and free-tier policy verification (neither is a go/no-go on whether to migrate; the reason to migrate is a better conventional stack at $0 and the engineering skill it demonstrates):
 
-**Node.js + TypeScript + Cheerio + PostgreSQL + Drizzle + Supabase Free + GitHub Actions + existing Vercel PWA + Gemini Free API.**
+**Node.js + TypeScript + PostgreSQL + Drizzle + Supabase Free + GitHub Actions (scrape pipeline) + existing Vercel PWA + existing Apps Script (live status and hours) + Gemini Free API.** Cheerio is used where fixtures show it beats the existing parsers.
 
-Use PostgreSQL as the source of truth and precomputed JSON snapshots as the primary public data delivery mechanism.
+Use PostgreSQL as the source of truth and precomputed JSON snapshots as the primary public data delivery mechanism. Keep history indefinitely, within the free storage cap.
 
-Retain existing application logic wherever practical.
+Retain existing application logic wherever practical, loaded from the existing files rather than ported in parallel (section 5.2).
 
 If GitHub Actions is unsuitable for the intended scraping workload under its usage policies, stop and evaluate an alternative free execution environment before proceeding.
 
 If any proposed provider requires enabling automatic paid usage, reject that provider and reassess the architecture.
+
+Provider limits and prices in this document are planning assumptions. Verify each before implementation.
 
 The strict zero-cost requirement takes precedence over polling frequency, historical retention, optional AI generation and infrastructure convenience.
