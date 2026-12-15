@@ -43,7 +43,7 @@ Implementation requirements:
 
 Do not restrict registration to university email addresses.
 
-Open items, tracked in the community document, section 25: confirm that SUNY Oswego's Google Workspace admin allows third-party OAuth apps; confirm that `hd` appears in `identity_data`; and note that `oswego.edu` accounts can belong to staff and alumni.
+Open items, tracked in the community document, section 25: confirm that SUNY Oswego's Google Workspace admin allows third-party OAuth apps; and confirm that `hd` appears in `identity_data`. Decided (owner, 2026-12-15): a verified account is Google `email_verified` true AND `hd` equal to `oswego.edu`; anyone with an oswego.edu account (students, staff and alumni alike) counts toward thresholds.
 
 ## 4. Authentication User Experience
 

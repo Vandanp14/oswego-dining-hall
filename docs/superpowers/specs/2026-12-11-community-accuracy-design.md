@@ -228,7 +228,7 @@ Rules:
 - When linked, show the linked item's data labeled with its source, for example "Data from Chicken Tenders, Cooper, last seen Nov 18" followed by "Linked by a student. May not match what is served today." The unlinked note is replaced only by this labeled text, never by an unlabeled value.
 - Copy never uses "safe", "allergen-free" or "free of", per `AGENTS.md`. Absence reads "No allergen or nutrition info."
 - Community-added items stay out of Picks and Chef, like beef and unverified-ingredient items. They remain visible in the Menu tab and the updates sheet.
-- Proposed addition, to confirm in section 25: when any allergen filter is active, the note adds "Your allergen filter does not apply to this item."
+- Decided (owner, 2026-12-15): while any allergen filter is active, the note adds the extra line "Your allergen filter does not apply to this item."
 
 Do not assign nutritional values unless the student has explicitly linked an item as above.
 
@@ -360,7 +360,7 @@ Two different numbers exist. They are never interchanged in copy.
 - **Confirmations** (C): the number of distinct verified-Oswego accounts that currently affirm a report, counting the report's author once if verified, within the fresh window (section 11.3). "Disputes" (D) is the same for down votes. Only C and D drive thresholds, states, Picks and Chef. All user-facing text that says "confirmations" or "disputes" uses these.
 - **Net votes**: up votes minus down votes from all signed-in accounts, verified or not, shown only between the two vote controls as a small number. It never affects state, ranking or warnings.
 
-A verified-Oswego account is one whose Google ID token had `email_verified` true and `hd` equal to `oswego.edu`, recorded by a database trigger (section 16.1). Other signed-in accounts may report and vote. Their votes count toward net votes only.
+A verified-Oswego account is one whose Google ID token had `email_verified` true and `hd` equal to `oswego.edu`. Anyone with an oswego.edu account (students, staff and alumni alike) counts toward thresholds (owner decision, 2026-12-15). It is recorded by a database trigger (section 16.1). Other signed-in accounts may report and vote. Their votes count toward net votes only.
 
 ### 9.3 Voting Behavior
 
@@ -474,7 +474,7 @@ Community confirmed status must not be presented as official verification. Displ
 
 A single report, from anyone, never reaches Warned. Reports and votes from accounts that are not verified-Oswego are stored and shown as Reported with a lower row emphasis, but add 0 to C and D.
 
-These are initial design defaults, not validated accuracy thresholds. They live in one configuration table, not in client code, and change without a client release.
+The thresholds, freshness windows and rate limits in this section and section 16.2 are approved by the owner (decided 2026-12-15). They are initial design defaults, not validated accuracy thresholds. They live in one configuration table, not in client code, and change without a client release.
 
 ### 11.4 Resolution State Machine
 
@@ -677,7 +677,7 @@ Only verified-Oswego accounts count toward thresholds (section 9.2). Other Googl
 
 Verification is computed in a database trigger on `auth.identities` (insert and update, provider `google`). It reads `email_verified` and `hd` from `identity_data`, the provider-supplied claims. It never reads `raw_user_meta_data`, which users can write. The result is stored as a flag in the profile, written only by the trigger.
 
-Accounts in the `oswego.edu` domain can belong to staff and alumni as well as students. This is accepted, and noted in section 25.
+Accounts in the `oswego.edu` domain can belong to staff and alumni as well as students. Decided (owner, 2026-12-15): all of them count toward thresholds.
 
 ### 16.2 Rate Limits and Required Protections
 
@@ -954,15 +954,14 @@ The following remain configurable or open:
 - Confirm that SUNY Oswego's Google Workspace admin allows third-party OAuth apps for `oswego.edu` accounts. If it blocks them, verified-Oswego credibility cannot work and this design needs a rethink before phase 1.
 - Google OAuth consent screen requirements: a privacy policy URL, a homepage and a verified domain. While the consent screen is in Testing mode, the app is capped at 100 test users, so production publishing is needed before launch.
 - Confirm that the Supabase Google provider stores `hd` in `auth.identities.identity_data`. If it does not, decide an equivalent verified signal before building the trigger.
-- `oswego.edu` accounts include staff, possibly dining staff, and alumni. Decide whether that is acceptable for credibility.
-- Whether the allergen-filter line in section 6.6 ("Your allergen filter does not apply to this item.") is added to the owner's note.
 - Whether allergen filters should act on data from a linked item (section 6.6). Default for now: not hidden, data shown labeled.
 - Exact placement of the community updates entry point.
 - Exact visual treatment of availability indicators.
-- Tuning of the values in section 11.3 and the rate limits in section 16.2 after real usage.
 - Polling frequency.
 - Whether sufficient community activity eventually justifies a dedicated Live tab.
 - A new ADR is required for the move to accounts (authentication document, section 12.2).
+
+Decided by the owner on 2026-12-15 (no longer open): the extra line "Your allergen filter does not apply to this item." shows on community-added foods while any allergen filter is active (section 6.6); the thresholds, freshness windows and rate limits in sections 11.3 and 16.2 are approved; any oswego.edu account (students, staff and alumni) counts toward thresholds.
 
 Tune values using observed usage rather than additional upfront complexity.
 

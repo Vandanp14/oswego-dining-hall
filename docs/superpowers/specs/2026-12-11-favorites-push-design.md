@@ -23,10 +23,10 @@ This design depends on two sibling specs and does not stand alone past phase F2 
 | Dependency | Spec | What this design takes from it |
 |---|---|---|
 | Backend migration | `2026-12-11-v2-migration-design.md` | Supabase PostgreSQL, the GitHub Actions scrape pipeline, indefinite menu and nutrition history, stored itemOid and name pairs. |
-| Authentication | `2026-12-11-authentication-design.md` | Google sign-in through Supabase Auth, the `oswego.edu` campus-affiliation attribute (section 3 of that spec), the sign-in sheet. |
+| Authentication | `2026-12-11-authentication-design.md` | Google sign-in through Supabase Auth, the `oswego.edu` campus-affiliation attribute (section 3 of that spec; verified means `email_verified` true and `hd` equal to `oswego.edu`, and any oswego.edu account counts), the sign-in sheet. |
 | Community accuracy (optional) | `2026-12-11-community-accuracy-design.md` | Availability states used by the optional "reported availability" field (6) and future alert types (7.3). Nothing here blocks on it. |
 
-Apps Script keeps serving live hall status and hours (`src/Hours.js`, the 5-minute worker in `src/Triggers.js`). Menus, nutrition, favorites and alerts move to Supabase.
+Apps Script keeps serving live hall open/closed status (`src/Hours.js`, the 5-minute worker in `src/Triggers.js`). Menus, nutrition, favorites and alerts move to Supabase.
 
 Menu and nutrition history is kept indefinitely, as the migration spec (section 14) states; food identity (4.3) and historical search (5) need the full record. Rows are small, so measure growth in phase F2 and report it in the section 24 quota check.
 
@@ -148,7 +148,7 @@ Normalization is versioned (`norm_version`). Changing it requires re-deriving al
 
 #### Versions and changes
 
-A recipe or nutrition change under the same identity is a new version of that food, not a new food. Each occurrence stores a version hash of its nutrition values, ingredient text and allergen list. An alert may note that the ingredients changed (7.4).
+A recipe or nutrition change under the same identity is a new version of that food, not a new food. Each occurrence stores a version hash of its nutrition values, ingredient text and allergen list.
 
 Different dining hall locations are the same food. Alerts name the hall.
 
@@ -244,26 +244,26 @@ Saving a favorite must not require granting notification permission.
 
 The first release should support favorite food alerts.
 
-Alerts are grouped. A student gets at most one notification per send window (7.5), listing all of that window's matches for one service date, not one notification per hall or per food.
+Alerts are grouped. A student gets at most one notification per day (7.5), listing all of that day's matches for today's service date, not one notification per hall or per food.
 
 Example, one match:
 
     Oswego Dining
 
     Buffalo Chicken Wings are listed for
-    dinner at Cooper tomorrow.
+    dinner at Cooper today.
 
 Example, several matches:
 
     Oswego Dining
 
-    3 favorites are listed for tomorrow:
+    3 favorites are listed for today:
     Buffalo Chicken Wings, Chicken Parmesan
     and 1 more.
 
-Notifications use text only: no emoji, no exclamation-point marketing tone. The title is "Oswego Dining" or "Favorites on tomorrow's menu".
+Notifications use text only: no emoji, no exclamation-point marketing tone. The title is "Oswego Dining" or "Favorites on today's menu".
 
-Notifications open the relevant dining hall, date and meal directly. A grouped notification opens that service date's Favorites "Today" or "Tomorrow" group.
+Notifications open the relevant dining hall, date and meal directly. A grouped notification opens that service date's Favorites "Today" group.
 
 Avoid sending users to a generic application homepage. Deep links need a client router (17.2); the page does not read any query or hash today.
 
@@ -306,30 +306,29 @@ Other categories should remain optional and be introduced based on actual demand
 
 - Beef and unverified-ingredient items still alert when they are favorites, because Menu shows them. Alert text for those items adds the same label the Menu row shows ("Beef" or "Unverified"). They never appear in Picks or Chef because of an alert.
 - Alert text never says "safe", "allergen-free" or "free of" anything. It never lists allergens as a reassurance. Allergen wording stays as the dining hall names it, in the app.
-- "Ingredients changed": if the version of a favorite on this occurrence lists an allergen that the last version this system saw does not list, the alert adds "Ingredients changed. Check allergens in the app." This compares the allergen list from NetNutrition's item icons (`src/Allergen.js`) between the last-seen version and the new one. It is a note, not a claim of safety. A removed allergen produces no note. Only the new allergen's existence is flagged; the alert does not name which allergen, so the text never reads as a complete list.
-- Allergen filter and alerts: the allergen and preference filter is saved on the phone, and the server does not know it. Server alerts do not apply the filter. Instead, alert text defers to the app ("Open the app to check allergens and ingredients") and the app applies the filter when the student opens the deep link; if the filtered view would hide the food, the sheet says so. This keeps allergen data off the server in v1. An opt-in setting to sync the filter to the account and suppress alerts for foods that list a selected allergen is an open decision (29); until it ships, no alert text implies the filter was applied.
+- Alerts are favorites-only. Alert text never names, lists or compares allergens, and no "ingredients changed" or allergen-change note is ever added.
+- Allergen and preference filters stay exactly as today: saved on the phone, applied in Menu and Picks only, and unknown to the server. They do not affect alerts, and nothing about them is synced to the account. No alert text implies a filter was applied.
 - Pork and Beef hide switches (Meats) are likewise phone-side only and not applied to alerts.
-- "Meaningfully changed" (used in 14) has one definition: an occurrence is new, is restored after being removed, or has moved to a different hall or meal. Nutrition-only edits to an existing occurrence are not meaningful and do not re-alert. An allergen addition on an unalerted occurrence is carried in that alert's text; on an already alerted occurrence it does not send a second alert in v1.
+- "Meaningfully changed" (used in 14) has one definition: an occurrence is new, is restored after being removed, or has moved to a different hall or meal. Nutrition-only edits to an existing occurrence are not meaningful and do not re-alert.
 
 ### 7.5 Alert Timing
 
-The scrape window today is today and tomorrow (`CONFIG.syncDays = 2`), the daily sync runs at 04:00 America/New_York (`src/Triggers.js`) with incremental scrapes about every 2 hours after it (migration document, section 9), and the service day rolls over at 3:00 a.m. America/New_York. Alert timing is built on that, with no lookahead past tomorrow:
+The scrape window today is today and tomorrow (`CONFIG.syncDays = 2`), the daily sync runs at 04:00 America/New_York (`src/Triggers.js`) with incremental scrapes about every 2 hours after it (migration document, section 9), and the service day rolls over at 3:00 a.m. America/New_York. Alert timing is built on that. Owner decision (2026-12-15): alerts send once per day, covering today's service date only:
 
-| Send window | Nominal time (ET) | What it sends |
+| Send | Nominal time (ET) | What it sends |
 |---|---|---|
-| Evening | 18:00 | Matches for tomorrow, from the latest stored data. |
-| Morning | 07:00 | Matches for today not yet alerted, from the latest stored data. Mostly foods added or restored since the evening window. |
+| Morning | 08:00 | Matches for today's service date, from the latest stored data, after the 04:00 scrape. One send per day. |
 
-- Matching runs after every scrape (04:00 and about every 2 hours). Each match step creates outbox rows with `send_after` set to the next window (and never inside quiet hours). The 07:00 and 18:00 dispatch runs do not scrape; they send what the latest stored data produced.
-- Quiet hours default to 22:00 to 07:00 ET, adjustable by the student. A row held by quiet hours is sent when they end, unless it has expired.
-- Expiry: a row expires when the last meal included in it ends, taken from `mealEndsFor_` in `src/Hours.js` for that hall and weekday. A morning row for dinner expires at dinner close, not at the window. Expired rows are never sent. If hours data is unavailable, fall back to the regular hours in `CONFIG.hoursFallback`, and if that fails too, expire at 23:59 ET on the service date.
+- Matching runs after every scrape (04:00 and about every 2 hours) and covers today's service date only; no outbox row is created for tomorrow. Each match step creates outbox rows with `send_after` set to 08:00 ET today. Foods that appear after the 08:00 send are not alerted that day. The 08:00 dispatch run does not scrape; it sends what the latest stored data produced.
+
+- Expiry: a row expires when the last meal included in it ends, taken from `mealEndsFor_` in `src/Hours.js` for that hall and weekday. A row for dinner expires at dinner close, not at the send. Expired rows are never sent. If hours data is unavailable, fall back to the regular hours in `CONFIG.hoursFallback`, and if that fails too, expire at 23:59 ET on the service date.
 - Push TTL: set the `TTL` header to the lesser of the seconds until expiry and 43,200 (12 h), never more than expiry. A device that is offline past that never shows a stale alert.
-- Topic: set the `Topic` header to `fav-<service date>` (for example `fav-2026-12-14`, within the 32-character limit) so a newer alert for the same date replaces an undelivered older one on the push service.
+- Topic: set the `Topic` header to `fav-<service date>` (for example `fav-2026-12-14`, within the 32-character limit) so a repeated send for the same date replaces an undelivered one on the push service.
 - Urgency: `normal`.
-- GitHub Actions scheduling is best-effort and can run late (section 18). The 18:00 window tolerates a start up to 3 h late (21:00); after that, rows wait for the next window, and anything for a meal that has ended is dropped. The 07:00 window tolerates a start up to 3 h late; the same rule applies. State this in the interface: alerts are not scheduled to the minute.
-- Frequency: at most 1 notification per user per send window, and at most 2 per user per service day (one per window). Each notification lists up to 3 foods and "and N more". Students cannot raise the cap in v1.
+- GitHub Actions scheduling is best-effort and can run late (section 18). The 08:00 send tolerates a start up to 3 h late (11:00); after that, today's rows are dropped, not carried to tomorrow, and anything for a meal that has ended is dropped either way. State this in the interface: alerts are not scheduled to the minute.
+- Frequency: at most 1 notification per user per day (one fixed morning send, covering today's service date). Each notification lists up to 3 foods and "and N more". Students cannot raise the cap in v1.
 
-If a scrape fails, existing stored menus still produce evening and morning alerts from the last good data, and no alert is created for data that was not stored.
+If a scrape fails, existing stored menus still produce the morning alert from the last good data, and no alert is created for data that was not stored.
 
 ## 8. Browser and PWA Support
 
@@ -386,7 +385,7 @@ Recommended flow:
 3. Student is offered "Keep favorites across devices and get alerts" and signs in with Google if they choose to. This is its own step.
 4. After returning from sign-in, the student sees the Favorites screen with a "Turn on food alerts" button. This is a separate tap, and nothing was requested yet.
 5. Application checks notification compatibility (8, 10).
-6. Application explains the benefit and the limits ("Alerts are sent about 7:00 a.m. and 6:00 p.m. at most. Stop any time in settings.").
+6. Application explains the benefit and the limits ("Alerts are sent about 8:00 a.m., at most once a day. Stop any time in settings.").
 7. Student taps "Allow notifications", which is the only call to `Notification.requestPermission()`, and then grants browser notification permission.
 8. Application registers the push subscription (9.1).
 9. Subscription is associated with the authenticated account.
@@ -521,7 +520,7 @@ Unique on (alias type, alias value). See 4.3.
 
 ### Menu Occurrence Versions
 
-Each stored occurrence carries the identity ID and a version hash of nutrition values, ingredient text and allergen list. Keep the allergen list per version so "Ingredients changed" can be computed (7.4). Retained indefinitely (section 1.1).
+Each stored occurrence carries the identity ID and a version hash of nutrition values, ingredient text and allergen list. Retained indefinitely (section 1.1).
 
 ### User Favorites
 
@@ -575,7 +574,6 @@ Suggested fields:
 - Favorite food alerts enabled.
 - Meal reminders enabled.
 - Availability alerts enabled.
-- Quiet hours (default 22:00 to 07:00).
 - Time zone (fixed to America/New_York in v1; the field exists for later use).
 - Updated timestamp.
 
@@ -592,7 +590,7 @@ Suggested fields:
 - Notification type.
 - Food identity reference list.
 - Menu occurrence references.
-- Service date and send window.
+- Service date.
 - Send-after timestamp.
 - Expiration timestamp.
 - Deduplication key.
@@ -627,9 +625,9 @@ The matching engine should:
 
 1. Identify new, restored or moved menu occurrences ("meaningfully changed", defined in 7.4). Nutrition-only edits are not matched.
 2. Find matching user favorites by food identity.
-3. Evaluate notification preferences and quiet hours.
+3. Evaluate notification preferences.
 4. Check whether the notification has already been generated.
-5. Create eligible notification outbox records, grouped by user and service date for the next send window (7.5).
+5. Create eligible notification outbox records, grouped by user and service date for the 08:00 send (7.5).
 6. Dispatch pending notifications (16).
 7. Record delivery outcomes.
 
@@ -676,7 +674,7 @@ Example:
 
     user_123:favorite:food_456:cooper:2026-12-14:dinner
 
-Enforce uniqueness at the database level. The send-window grouping (7.1) happens after deduplication: a favorite already alerted in an earlier window is not included again.
+Enforce uniqueness at the database level. The daily grouping (7.1) happens after deduplication: a favorite already alerted earlier the same day is not included again.
 
 Support legitimate new notifications when:
 
@@ -701,14 +699,14 @@ Never expose private VAPID keys to the frontend. The public key is delivered to 
 
 Workflow shape:
 
-- One workflow file. Scrape-and-match entries run at 04:00 and about every 2 hours after it (migration document, section 9); the match step runs after every scrape. Two dispatch-only entries (07:00 morning, 18:00 evening) skip the scrape and send from the latest stored data. All times are America/New_York, expressed in UTC with daylight saving handled by two schedules per entry or a guard step that checks the New York hour.
+- One workflow file. Scrape-and-match entries run at 04:00 and about every 2 hours after it (migration document, section 9); the match step runs after every scrape. One dispatch-only entry (08:00 ET) skips the scrape and sends from the latest stored data; a late cron start is tolerated up to the limit in 7.5. All times are America/New_York, expressed in UTC with daylight saving handled by two schedules per entry or a guard step that checks the New York hour.
 - A workflow `concurrency` group (for example `menu-pipeline`) with `cancel-in-progress: false`, so a late scrape and a dispatch run never overlap and a queued run is not cancelled.
 - Claim outbox rows with an RPC that runs `UPDATE ... WHERE id IN (SELECT id FROM notification_outbox WHERE status = 'pending' AND send_after <= now() AND expires_at > now() ORDER BY send_after LIMIT 200 FOR UPDATE SKIP LOCKED)` and sets `status = 'sending'` with a 10-minute `lease_until`. Rows whose lease has passed return to `pending` while attempts are below 3.
 - Bounded concurrency: 10 sends at a time.
 - Per-send handling:
   - 201: mark the row sent, update last successful delivery.
   - 404 or 410: the subscription is permanently invalid, so deactivate it (never retry).
-  - 429, and 5xx: honor `Retry-After` when present (wait at most 60 s in the run), otherwise back off exponentially from 2 s with jitter; at most 3 attempts per row. After that, leave the row `pending` with its original expiry for the next window, or mark it `failed` if expired.
+  - 429, and 5xx: honor `Retry-After` when present (wait at most 60 s in the run), otherwise back off exponentially from 2 s with jitter; at most 3 attempts per row. After that, leave the row `pending` with its original expiry until expiry (tomorrow's run never sends it), or mark it `failed` if expired.
   - Other 4xx: mark failed, log the category, do not retry.
 - Payload under 4 KB (target 1 KB), JSON in the 8.1 format.
 - Structured logs of status codes and counts only. No endpoints, keys or notification text in logs.
@@ -717,7 +715,7 @@ Do not repeatedly retry permanently failed subscriptions.
 
 Do not send expired food alerts after the relevant meal has ended. The claim query already filters on `expires_at`; the sender re-checks it before the HTTP call.
 
-GitHub Actions cron can run late, sometimes by tens of minutes and occasionally skipped. Design for it: rows persist until expiry, a missed window is picked up by the next run, and section 7.5 states the lateness tolerance. If the repository is private, count run minutes against the free allowance in the section 24 check; dispatch-only runs are short (target under 2 minutes).
+GitHub Actions cron can run late, sometimes by tens of minutes and occasionally skipped. Design for it: rows persist until expiry, a late run is tolerated up to the limit in section 7.5, and after that today's rows are dropped. If the repository is private, count run minutes against the free allowance in the section 24 check; dispatch-only runs are short (target under 2 minutes).
 
 ## 17. Service Worker Integration
 
@@ -769,13 +767,13 @@ After a successful scrape:
         -> Publish official menu snapshots
         -> Match favorite foods
         -> Create notification records
-        -> Dispatch eligible notifications at the next send window
+        -> Dispatch eligible notifications at the 08:00 send
 
 If notification processing fails, official menu publication must remain successful.
 
 Notification failures should not cause valid scraped data to be rolled back.
 
-A separate scheduled notification workflow is not needed in v1: the dispatch-only entries of the same workflow handle windows and retries.
+A separate scheduled notification workflow is not needed in v1: the dispatch-only entry of the same workflow handles the 08:00 send and retries.
 
 GitHub Actions scheduling is best-effort and may experience delays.
 
@@ -816,9 +814,6 @@ Example:
     Meal reminders                      Off
     Availability updates                Off
 
-    Quiet hours
-    10:00 PM - 7:00 AM
-
     Manage device notifications
 
 Only categories that are implemented appear.
@@ -831,9 +826,9 @@ Users must be able to:
 - Unsubscribe individual devices.
 - Delete their account and associated subscriptions.
 
-Quiet hours must not cause outdated food alerts to be delivered after the relevant meal.
+Expired food alerts are never delivered after the relevant meal has ended (7.5).
 
-Use conservative notification frequency limits to prevent fatigue: at most 1 per send window and 2 per service day per user (7.5).
+Use conservative notification frequency limits to prevent fatigue: at most 1 per user per day (7.5).
 
 ## 21. Product Analytics
 
@@ -844,7 +839,7 @@ The primary purpose is to understand whether personalized food alerts improve ad
 ### Adoption Metrics
 
 - Total registered accounts.
-- Oswego-affiliated accounts, using the campus-affiliation attribute from the authentication spec. This metric is kept because campus affiliation underpins contributor credibility (section 10 of that spec) and gives a defensible number for university stakeholders. It is derived from verified claims only and not collected for any other use.
+- Oswego-affiliated accounts, using the campus-affiliation attribute from the authentication spec (`email_verified` true and `hd` equal to `oswego.edu`; students, staff and alumni all count). This metric is kept because campus affiliation underpins contributor credibility (section 10 of that spec) and gives a defensible number for university stakeholders. It is derived from verified claims only and not collected for any other use.
 - Daily active users.
 - Weekly active users.
 - Monthly active users.
@@ -869,6 +864,7 @@ The primary purpose is to understand whether personalized food alerts improve ad
 - Notification failures.
 - Notification clicks (counted when a deep link opens the app with a notification marker, not from the service worker alone).
 - Notification-driven application visits.
+- Notifications sent per user per day (the cap is 1) and send start delay against 08:00 ET.
 - Notification unsubscribe rate.
 
 ### Retention Metrics
@@ -991,7 +987,7 @@ Resource priorities:
 5. Optional analytics processing.
 6. Additional notification categories.
 
-When approaching infrastructure limits, reduce or suspend optional processing rather than introducing unexpected charges. Order of reduction: analytics first, then the morning send window, then the evening window.
+When approaching infrastructure limits, reduce or suspend optional processing rather than introducing unexpected charges. Order of reduction: analytics first, then the 08:00 send.
 
 The system must degrade gracefully when notification delivery is unavailable.
 
@@ -1022,7 +1018,6 @@ Defer:
 - Personalized recommendation notifications.
 - Complex notification scheduling.
 - Predictive food availability alerts.
-- Syncing the allergen filter to the account.
 
 ## 26. Phased Delivery
 
@@ -1071,18 +1066,18 @@ Phase F4:
 
 - Supported browsers receive a test alert while the app is closed, on both an Android Chrome device and an iPhone Home Screen app.
 - Running the match step 3 times on the same stored data creates exactly 1 outbox row per (user, favorite, hall, date, meal).
-- A user with 5 matching favorites across 2 halls on one service date receives 1 notification in that window, and never more than 2 per service day.
+- A user with 5 matching favorites across 2 halls on one service date receives 1 notification, and never more than 1 per day.
 - Two overlapping workflow runs never send the same outbox row twice (claim with `FOR UPDATE SKIP LOCKED`, tested with 2 concurrent claims).
 - A 410 response deactivates the subscription on the first occurrence and it is never retried; a 429 with `Retry-After` is honored.
 - No alert is sent after its meal end (tested with a row whose expiry is 1 minute in the past), and the push `TTL` never exceeds seconds until expiry.
 - Payload size is under 4 KB for 3 foods plus "and N more".
 - Opening a notification routes to the intended hall, date and meal, or to a "That menu has passed" note, in 100% of the router test cases (valid, malformed, cross-origin, stale date).
-- No alert text contains the words "safe", "allergen-free" or "free of" (tested over every template), and an allergen-adding recipe change produces the "Ingredients changed" note.
+- No alert text contains the words "safe", "allergen-free" or "free of" (tested over every template), and no template mentions allergens or ingredient changes.
 - `manifest` has `id` and a description without "goals", and `tests/pwa.test.js` passes.
 - Every `push` path ends in `showNotification` (tested, including a malformed payload).
 - iPhone installed-app flow: sign-in inside the Home Screen app works and restores favorites; permission is requested only after a tap on "Allow notifications".
 - Personal information remains private: an authenticated client query for another user's subscriptions, and any client `SELECT` on `push_subscriptions`, returns no rows.
-- Evening and morning windows send within their 3 h tolerance on 95% of scheduled days over a 30-day observation, or the tolerance is revised.
+- The 08:00 send starts within its 3 h tolerance (by 11:00) on 95% of scheduled days over a 30-day observation, or the tolerance is revised.
 - Existing PWA functionality remains intact (existing `tests/pwa.test.js` cases pass).
 
 Phase F5:
@@ -1117,14 +1112,13 @@ Both features should reinforce each other without requiring unnecessary social n
 
 ## 29. Open Design Decisions
 
-Decided in this spec (change only with a recorded reason): bookmark icon, phone-first favorites, v1 matching rule, send windows 07:00 and 18:00 ET, 1 per window and 2 per day, quiet hours 22:00 to 07:00, TTL cap 12 h, retention table, minimum count 5.
+Decided in this spec (change only with a recorded reason): bookmark icon, phone-first favorites, v1 matching rule, one daily send at 08:00 ET for today's service date, 1 notification per user per day, no quiet hours, favorites-only alerts (the allergen and preference filters stay on the phone and do not affect alerts), TTL cap 12 h, retention table, minimum count 5.
 
 Validate during development:
 
 - Exact placement of favorite controls.
 - Favorites screen navigation.
 - Phase F0 results: whether to keep the `itemOid` branch of the matching rule.
-- Whether to sync the allergen filter to the account so alerts can skip foods that list a selected allergen.
 - Whether the 3 h lateness tolerance matches observed GitHub Actions behavior.
 - Whether lookahead beyond tomorrow is available from NetNutrition and worth scraping.
 - Browser-specific installation instructions.
