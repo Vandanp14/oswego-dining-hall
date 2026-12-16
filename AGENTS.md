@@ -11,7 +11,7 @@
 
 ## v2 work
 
-All v2 work (migration, UI redesign, favorites, sign-in, community) follows `docs/superpowers/specs/2026-12-16-v2-roadmap.md`. Read it first: it lists the steps in order, their status, and links to the spec sections each step needs. Update its row in the same PR.
+All v2 work (migration, UI redesign, favorites, sign-in, community) follows `docs/superpowers/specs/2026-12-16-v2-roadmap.md`. Read it first and follow its binding protocol: it lists the steps in order, their status, a card per step (what to read, what to produce, the exit check) and the plan-approval gate. Update its row in the same PR. `docs/` is gitignored except `docs/adr/`, so add specs, plans, reports and mockups with `git add -f`.
 
 ## What this is
 
