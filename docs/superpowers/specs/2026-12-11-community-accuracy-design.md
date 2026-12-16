@@ -1,5 +1,7 @@
 # Oswego Dining v2 - Community Menu Accuracy Design
 
+> **Order and status:** see [2026-12-16-v2-roadmap.md](2026-12-16-v2-roadmap.md). It says which step comes next and what is done; this document owns the design detail only.
+
 **Depends on:** `2026-12-11-v2-migration-design.md` (Supabase PostgreSQL, official menu tables, snapshots, scraper). Nothing in this document ships before that migration. The identity model is defined in `2026-12-11-authentication-design.md`.
 
 ## 1. Overview

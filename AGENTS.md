@@ -9,6 +9,10 @@
 - Push the branch and open a pull request into `main`. Merge only when `npm test` passes and the person you're working for has approved the merge.
 - Don't run `vercel deploy --prod`, `clasp push`, or `clasp deploy` from a branch unless asked. Those change the live app outside the PR flow.
 
+## v2 work
+
+All v2 work (migration, UI redesign, favorites, sign-in, community) follows `docs/superpowers/specs/2026-12-16-v2-roadmap.md`. Read it first: it lists the steps in order, their status, and links to the spec sections each step needs. Update its row in the same PR.
+
 ## What this is
 
 A phone web app that shows SUNY Oswego dining-hall menus with nutrition and allergens, and ranks items by protein per calorie.

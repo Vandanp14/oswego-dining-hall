@@ -1,5 +1,7 @@
 # Oswego Dining v2 - Favorite Foods and Push Notifications Design
 
+> **Order and status:** see [2026-12-16-v2-roadmap.md](2026-12-16-v2-roadmap.md). It says which step comes next and what is done; this document owns the design detail only.
+
 ## 1. Overview
 
 Introduce personalized food alerts that notify students when their favorite foods appear on upcoming dining hall menus.

@@ -1,5 +1,7 @@
 # Oswego Dining v2 - Architecture and Migration Plan
 
+> **Order and status:** see [2026-12-16-v2-roadmap.md](2026-12-16-v2-roadmap.md). It says which step comes next and what is done; this document owns the design detail only.
+
 ## 1. Objective
 
 Move the SUNY Oswego dining app's data pipeline off Google Apps Script and Google Sheets onto a conventional stack (Node.js and TypeScript, PostgreSQL on Supabase, GitHub Actions) while keeping the frontend, product behavior and compliance controls intact and the monthly cost at $0.

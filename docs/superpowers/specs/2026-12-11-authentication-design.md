@@ -1,5 +1,7 @@
 # Oswego Dining v2 - Authentication and Product Analytics Addendum
 
+> **Order and status:** see [2026-12-16-v2-roadmap.md](2026-12-16-v2-roadmap.md). It says which step comes next and what is done; this document owns the design detail only.
+
 **Depends on:** `2026-12-11-v2-migration-design.md` (Supabase PostgreSQL and hosting). This document and `2026-12-11-community-accuracy-design.md` are a pair. The community document owns the event model, retention table, thresholds and rate limits. This document refers to them and does not restate their values.
 
 ## 1. Design Decision
