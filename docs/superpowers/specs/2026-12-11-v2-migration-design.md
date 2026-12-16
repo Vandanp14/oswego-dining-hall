@@ -328,6 +328,53 @@ The existing ADRs live in `docs/adr/` (note: `docs/` is gitignored, so the exist
 
 Write new ADRs before the work they cover: hybrid split and `READ_UPSTREAM`; Supabase and Drizzle versus alternatives; history retention and storage cap; snapshot resilience; TypeScript on `node:test` versus JavaScript with JSDoc; food identity (after the spike in 8.6); Gemini key placement. Mark superseded ADRs as superseded with a pointer to the new one; do not delete them.
 
+### 6.2 Code organization and quality bar (public repository)
+
+The repository is public (section 9) and is meant to be read by recruiters and interviewers. The code must be easy to navigate in five minutes and defensible line by line. These rules apply to every v2 change; CI enforces the ones marked (CI).
+
+**Workspace and toolchain**
+- One npm workspace root with `backend` as a workspace; one lockfile. Pin Node with `.nvmrc` and `engines` (Node 22 LTS).
+- Root scripts are the only entry points: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run scrape:local` (fixtures, no network), `npm run snapshot:local`.
+- `npm install && npm test` must pass on a fresh clone with no secrets and no network, using recorded NetNutrition HTML fixtures (CI).
+- `.env.example` lists every variable name with a one-line comment and no values.
+
+**Module boundaries** (dependency direction is one way; enforce with a lint rule such as restricted import paths) (CI)
+- `scraper/` does network I/O only and returns raw HTML.
+- `scraper/parser.ts` and `domain/` are pure: no I/O, no clock, no environment reads. They hold the business rules and carry most of the tests.
+- `database/repositories/` is the only code that talks to Postgres.
+- `snapshots/` builds and validates the published files from repository reads.
+- `index.ts` and the workflow entry points wire real dependencies (fetch, clock, database, logger) and pass them in. Nothing else constructs them, so every unit is testable with fakes.
+
+**TypeScript and validation**
+- `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` on. No `any` outside `domain/legacy.ts` (section 5.2), and that file shrinks every phase (CI: `tsc --noEmit`).
+- Zod validates every boundary: environment config at startup, parsed NetNutrition output, Gemini JSON, and the snapshot schema before publishing. Types come from the Zod schemas (`z.infer`), never written twice.
+
+**Lint, format, tests**
+- One lint-and-format tool, Biome (single dev dependency, no plugin tree; verify version), run in CI and as a pre-commit check (CI).
+- Coverage via `node --test --experimental-test-coverage`; at least 80% lines on `parser`, `domain` and `snapshots` (CI). Do not chase coverage on thin I/O wrappers.
+- Every bug fix lands with the failing test first (AGENTS.md).
+
+**Performance**
+- One keep-alive HTTP agent (Undici) per run. A small bounded worker pool for NetNutrition requests: configurable concurrency (start at 1, the existing behavior) and minimum delay between requests (section 8.7). No unbounded `Promise.all` over requests.
+- Skip unchanged work: content hashes per meal and per item (section 8.4) before any parse or write.
+- Database writes per meal run in one transaction with multi-row `INSERT … ON CONFLICT` statements, never one round trip per row. Every query the pipeline or the proxy runs has a supporting index; check with `EXPLAIN` in an integration test for the three hottest queries.
+- Snapshots: minified JSON, short keys (section 11), served compressed by the CDN. Budget: a day file at most 150 KB gzipped (CI check on the fixture day; adjust once Phase 0 measures real sizes).
+- Record per-phase timings (fetch, parse, write, publish) in `scrape_runs` so performance claims in the README come from measured data (section 21).
+
+**Errors and logs**
+- Typed error classes for expected failures (`NetNutritionSessionError`, `ParseError`, `QuotaError`). No empty `catch`; each failure logs one structured JSON line with `runId`, phase and cause, then either retries by policy or fails the run.
+- Logs are public in Actions: never log secrets, tokens, cookies or personal data (section 15).
+
+**Repository hygiene**
+- Conventional Commits (already in use), small PRs with a short template (what, why, how tested), squash merge.
+- No dead code, commented-out code or stray scripts. Legacy code is deleted in the phase that retires it, not left behind.
+- In the final phase rename the trimmed Apps Script folder `src/` to `apps-script/` (update `.clasp.json` `rootDir`, CI paths and AGENTS.md) so the repository has one obvious `src`.
+- Top-level files: `README.md`, `LICENSE` (owner to choose; MIT suggested), `SECURITY.md` (how to report a problem, contact vpatel4@oswego.edu), `AGENTS.md`, `COMPLIANCE.md`, `THIRD_PARTY_NOTICES.md`. Nothing else at the root besides config files.
+
+**Reader-facing documentation**
+- `README.md` order: one-paragraph what and why, live link, two screenshots, CI and coverage badges, architecture diagram (Mermaid, the section 5 diagram), stack table with one-line "why" per choice, key decisions linking ADRs, measured results table (section 21; no invented numbers, section 21 rule), run-locally steps, repository map.
+- `docs/architecture.md`, `docs/database.md` (schema diagram), `docs/operations.md` (runbook: paused Supabase, failed scrape, rotate a key) and the ADRs are published. Internal notes stay local (see the `.gitignore` note in 6.1).
+
 ---
 
 ## 7. Database Design
@@ -1336,6 +1383,7 @@ Do not begin a full rewrite before completing this phase. Its results feed the c
 - [ ] Load the existing pure `src/*.js` modules from Node through a typed bridge (section 5.2); do not port them in parallel.
 - [ ] Confirm each module runs outside Apps Script with the existing tests.
 - [ ] Set up TypeScript under `node:test` (Node 22 type stripping, `tsc --noEmit` in CI).
+- [ ] Set up the workspace, Biome, strict `tsconfig`, coverage gate, import-boundary rule, `.env.example` and the fixture-only `npm test` (section 6.2).
 - [ ] Preserve existing test behavior.
 
 Deliverable: the existing business logic running under Node.js with one authoritative implementation.
@@ -1458,6 +1506,7 @@ Only after successful production validation and a stability period with no rollb
 - [ ] Replace the Apps Script page host in `doGet` with the redirect stub and retire `src/Index.html` generation and `tests/ui-sync.test.js` (section 5.1). Keep `web/sw.js` VERSION stamping.
 - [ ] Keep the existing deployment ID and the `deploy-apps-script` workflow.
 - [ ] Update README.md, AGENTS.md, COMPLIANCE.md and architecture documentation.
+- [ ] Rename `src/` to `apps-script/`, add `LICENSE` and `SECURITY.md`, and check the README against the 6.2 reader order.
 - [ ] Update resume project documentation with verified results.
 
 Do not delete the legacy implementation until rollback is no longer necessary. The Apps Script project is not removed.
