@@ -245,3 +245,48 @@ test('export rows carry the plate status labels', () => {
   assert.deepStrictEqual(plain(m.rows[0].flags), ['Beef', 'Nutrition missing']);
   assert.deepStrictEqual(plain(m.rows[1].flags), ['Unverified', 'Nutrition missing']);
 });
+
+test('addMany adds a whole dish at once, with its servings', () => {
+  const r = P.addMany(null, [entry(CHICKEN, 2), entry(RICE, 0.5)], ctx());
+  assert.strictEqual(r.reason, 'added');
+  assert.strictEqual(r.added, 2);
+  assert.deepStrictEqual(plain(r.plate.items.map(i => [i.itemOid, i.servings])), [['101', 2], ['102', 0.5]]);
+  assert.strictEqual(P.totals(r.plate).caloriesKcal.value, 450);
+});
+
+test('addMany asks once for a different meal and changes nothing until answered', () => {
+  const old = build(entry(RICE));
+  const before = plain(old);
+  const cross = { scope: OTHER, hallName: 'Cooper', createdServiceDate: '2026-11-02' };
+  const asked = P.addMany(old, [entry(CHICKEN), entry(item(5, {}))], cross);
+  assert.strictEqual(asked.reason, 'scope-confirm');
+  assert.strictEqual(asked.changed, false);
+  assert.deepStrictEqual(plain(asked.plate), before);
+  const done = P.addMany(old, [entry(CHICKEN), entry(item(5, {}))], Object.assign({ confirmedReplace: true }, cross));
+  assert.strictEqual(done.reason, 'added');
+  assert.strictEqual(done.plate.scope, OTHER);
+  assert.strictEqual(done.plate.items.length, 2);
+  assert.deepStrictEqual(plain(old), before);
+});
+
+test('addMany is all or nothing when a hidden food, a full plate or a bad entry is involved', () => {
+  const old = build(entry(RICE));
+  const before = plain(old);
+  const hidden = P.addMany(old, [entry(CHICKEN)], ctx({ hiddenReason: 'listed' }));
+  assert.strictEqual(hidden.reason, 'filter-confirm');
+  assert.deepStrictEqual(plain(hidden.plate), before);
+  assert.strictEqual(P.addMany(old, [entry(CHICKEN)], ctx({ hiddenReason: 'listed', confirmedHidden: true })).reason, 'added');
+  let full = null;
+  for (let i = 1; i <= 29; i++) full = P.add(full, entry(item(i, {})), ctx()).plate;
+  const over = P.addMany(full, [entry(item(40, {})), entry(item(41, {}))], ctx());
+  assert.strictEqual(over.reason, 'full');
+  assert.strictEqual(over.plate.items.length, 29);
+  for (const bad of [[], [null], [entry(CHICKEN), null]]) assert.strictEqual(P.addMany(old, bad, ctx()).reason, 'invalid');
+});
+
+test('addMany reports foods that hit the serving limit', () => {
+  const r = P.addMany(build(entry(CHICKEN, 4)), [entry(CHICKEN, 2), entry(RICE)], ctx());
+  assert.strictEqual(r.reason, 'capped');
+  assert.strictEqual(r.plate.items[0].servings, 5);
+  assert.strictEqual(r.plate.items.length, 2);
+});
