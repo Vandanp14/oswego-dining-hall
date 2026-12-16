@@ -2,7 +2,7 @@
 
 > **Order and status:** see [2026-12-16-v2-roadmap.md](2026-12-16-v2-roadmap.md). Parent design: [2026-12-15-v2-ui-design.md](2026-12-15-v2-ui-design.md).
 
-Approved by the owner on 2026-12-16. Ten component studies were run on 2026-12-15 against the UI design doc, each choosing skills through the skill router. Each study's **recommended option (its section 3)** is the build spec. Where a study's "Conflicts for the owner" list disagrees with the resolutions below, the resolutions win. The combined mockup `combined-v1.html` (local, `.superpowers/brainstorm/`) draws these choices.
+Approved by the owner on 2026-12-16. Ten component studies were run on 2026-12-15 against the UI design doc, each choosing skills through the skill router. Each study's **recommended option (its section 3)** is the build spec. Where a study's "Conflicts for the owner" list disagrees with the resolutions below, the resolutions win. The combined mockup `docs/superpowers/mockups/2026-12-16-combined-v1.html` draws these choices.
 
 Accent note: the studies were written while the accent was teal. The accent is now Lake blue (UI design 8.1); read every "teal" as "the accent". Token names are unchanged.
 
@@ -12,13 +12,14 @@ Accent note: the studies were written while the accent was teal. The accent is n
 2. Submit buttons stay enabled. A missing required choice shows an inline error in a reserved slot (photo consent, report form).
 3. Food sheet: pinned footer with the servings stepper and "Add to My Plate". Medium detent `max(72dvh, 480px)`, replacing 62dvh in UI design 6.5.1.
 4. Rows: 12px photo gap, separator inset 80px. Bookmark is a sibling button; no chevron. "Show all n" uses `--text`, not the accent.
-5. Picks: rank tile as a leading column, key number in the right column at 22/700 ink. Over-670 chip "Over 670 cal · ranked lower" (may wrap). Hide the photo tile on Picks only below 340px.
+5. Picks: rank tile as a leading column, key number in the right column at 22/700 ink. Over-670 chip "Over 670 cal · ranked lower" (may wrap). Hide the photo tile on Picks only below 340px. Picks rows keep the 108px separator inset and the meta line "31 g protein · 4 g net carbs · 190 cal"; resolution 4 (80px inset, no net carbs) applies to Menu and search rows.
 6. Chef: plate cards (study option B). Large title stays "Chef"; subline "AI-built dishes from today's menu."
-7. Shell: search glyph, avatar and hall status are neutral (`--text`, `--text2`). The accent is only for the selected chip, primary button, saved bookmark, focus ring and links. Per-tab Help becomes a "How it works" link.
+7. Shell: search glyph, avatar and hall status are neutral (`--text`, `--text2`). The accent rule, in one sentence (roadmap S2 copies it into `AGENTS.md`): "Accent only for: selected chip, segment, tab or radio; primary button; focus ring; saved bookmark; standalone action links (not links in running prose)." Per-tab Help becomes a "How it works" link.
 8. My Plate: per-row stepper; Clear plate acts at once with an Undo toast (6 s). The filters reset label is "Clear filters" everywhere.
-9. Search: study option B. The "Today | All menus" switch is left out until history search ships (roadmap S14), per UI design 11.2.
+9. Search: study option B. The "Today | All menus" switch, the "Search all past menus" button and the "Last served" group are left out until history search ships (roadmap S14), per UI design 11.2. Zero results show only `No foods match "name".` and the hint "Check the spelling or try a shorter word."
 10. Account: one sheet with inline panes (no stacked dialogs). The Google button is 40px inside a 44px row (owner exception to the 44px rule). Delete confirmation keeps Cancel as the default focus.
 11. Google button height and the photo rate-limit number: the photo limit is set by the backend spec when the upload endpoint is designed (roadmap S17).
+12. Tab titles (Designer's call (2026-12-16), owner may override): below the shell, each tab shows a 34/700 large title (Menu, Protein Picks, Chef) and a one-line `--text2` subline. The date line is dropped, because the day chip says it. "How it works" is a 44px text link at the end of the subline on every tab, so it replaces the per-tab Help button and the "How ranking works" link.
 
 ## Top shell and hall/meal picker
 
@@ -913,7 +914,7 @@ It did not change the recommendation. The state table is already covered by the 
 - Toast:
   - Dark `rgba(30,30,32,.92)`, radius 22, 14/500 white, 44px minimum height, no blur.
   - It sits 12px above the bottom bar.
-  - The Undo button is 44px, `#8FE0DA` on that dark, at least 4.5:1.
+  - The Undo button is 44px. Its text is `#9EC2FF` (Lake blue tint). Measured: 7.39:1 on the toast over `--bg` (`#2F2F31` after compositing `rgba(30,30,32,.92)` over `#F2F2F7`) and 7.28:1 over white. The contrast test checks it.
   - It enters over 200ms with an 8px rise and exits over 150ms.
   - It stays 6s with Undo and 3.2s without.
   - It uses `role="status"` and `aria-live="polite"`.

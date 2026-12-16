@@ -63,7 +63,7 @@ Phase F1 (section 26) has no dependency on either spec and ships on today's arch
 
 Allow students to save individual foods directly from the existing food detail sheet.
 
-Use a Lucide `bookmark` icon as the favorite control (filled when saved). Do not use a heart: the heart icon already means the Heart Healthy preference in the allergen and preference filter, and a second meaning would confuse both. Do not use emoji or text glyphs. The control is an icon button with an accessible name ("Save to favorites" / "Remove from favorites"), a tap target of at least 44px and 4.5:1 contrast, and `aria-pressed` for state. Add the icon to `THIRD_PARTY_NOTICES.md` if it is not already listed.
+Use a Lucide `bookmark` icon as the favorite control (filled when saved). Do not use a heart: the heart icon already means the Heart Healthy preference in the allergen and preference filter, and a second meaning would confuse both. Do not use emoji or text glyphs. The control is an icon button with an accessible name ("Save {Name}" / "Remove {Name} from saved", as in the UI component spec), a tap target of at least 44px and 4.5:1 contrast, and `aria-pressed` for state. Add the icon to `THIRD_PARTY_NOTICES.md` if it is not already listed.
 
 Example:
 
@@ -83,7 +83,7 @@ Beef and unverified-ingredient items follow the existing product rules: they sta
 
 ### 4.2 Persistent Favorites
 
-Phase F1 stores favorites on the phone (`localStorage`, key versioned, at most 200 favorites). They survive closing the app and normal updates. They do not survive clearing site data, reinstalling the PWA, or moving to another device. State this in the interface ("Saved on this phone").
+Phase F1 stores favorites on the phone (`localStorage`, key `od.favorites.v1`, at most 200 favorites). Each favorite is `{itemOid, normalizedName, name, savedAt}`, where `normalizedName` follows the rule in 4.3. A saved food counts as served in a menu when its `itemOid` or its `normalizedName` matches. They survive closing the app and normal updates. They do not survive clearing site data, reinstalling the PWA, or moving to another device. State this in the interface ("Saved on this phone").
 
 From phase F3, favorites are associated with the authenticated user rather than an individual browser session.
 
@@ -109,14 +109,14 @@ Today the only key is NetNutrition's `itemOid` (`src/Parse.js`, item rows). Menu
 
 #### Phase F0 spike
 
-Before building matching, log every `(itemOid, itemName, normalized name, unitOid, menuDate)` observation for at least 21 days. The v2 migration pipeline logs these into `food_identity_log` as a side effect of scraping (migration document, section 7.3); the spike needs no feature code. This section is the single owner of identity, normalization and the spike; the migration document points here and defines no rule of its own. Then answer:
+Before building matching, log every `(itemOid, itemName, normalized name, unitOid, menuDate)` observation for at least 21 days. Until the v2 pipeline exists, a temporary Apps Script log (the `IdentityLog` tab, roadmap step S1) is the spike input. From roadmap step S6, the v2 migration pipeline logs these into `food_identity_log` as a side effect of scraping (migration document, section 7.3) and continues the log; the spike needs no feature code. This section is the single owner of identity, normalization and the spike; the migration document points here and defines no rule of its own. Then answer:
 
 1. For each normalized name seen on at least 3 distinct dates, does it map to one `itemOid`? Report the share that does.
 2. Does any single `itemOid` map to more than one normalized name? List them.
 3. Does the same food keep one `itemOid` across halls and meals?
 4. Is any `itemOid` reused for a materially different food?
 
-The spike cannot cover a term change, so term-to-term stability stays unproven after phase F0. The v1 rule is built to be safe without it. Repeat the four questions after the next term change and record the result; the logging continues indefinitely so the question can be rechecked after each later term too.
+The spike cannot cover a term change, so term-to-term stability stays unproven after phase F0. The v1 rule is built to be safe without it. Repeat the four questions after the next term change and record the result; the logging continues (in `food_identity_log` once the pipeline exists) so the question can be rechecked after each later term too. The temporary Sheets log is removed in roadmap step S20.
 
 Decision gate: if question 4 finds any reused `itemOid` for a different food, drop the `itemOid` branch of the rule below and match on normalized name alone.
 
@@ -196,13 +196,15 @@ Use PostgreSQL-based search with:
 
 Do not introduce vector search or embedding infrastructure.
 
-Search must remain available without authentication. Phase F1 has no historical search: it can only filter the days the app already loads (today's `day` response).
+Search must remain available without authentication. Phase F1 has no historical search: it can only filter the days the app loads, which are today and tomorrow (the page fetches tomorrow's `day` file when search opens).
 
 Search results follow the same rules as Menu: beef and unverified items appear, with their existing badges. The allergen filter on the phone applies to search results the same way it applies to Menu.
 
 ## 6. Favorites Interface
 
 Preserve the existing Menu, Picks and Chef navigation.
+
+Designer's call (2026-12-16), owner may override: the F1 interface is the bookmark control on rows and the food sheet, the favorites strip on Menu (UI design 6.3) and the signed-out "Saved on this phone" list in the account sheet (UI design 6.7). There is no separate Favorites screen and no "On today's menu" badge in v2; the strip replaces both. The rest of this section describes the later phases.
 
 Initially provide access to favorites through the account interface and contextual food controls. "Account interface" means the settings sheet that the About sheet opens from the menu bar; before phase F3, which has no account, it is the same sheet showing "Saved on this phone".
 
@@ -234,7 +236,7 @@ Each saved food should display:
 - Notification preference.
 - Reported availability (optional, shown only once the community spec ships and only when a recent report exists; otherwise omitted, never "unknown").
 
-Phase F1 shows an "On today's menu" badge on a saved food wherever it appears in Menu and Picks, plus a "Today" group at the top of the Favorites screen listing saved foods in today's `day` data with hall and meal. This is the no-account, no-push version of the feature and has value on its own.
+Phase F1 shows the favorites strip on Menu (saved foods served in the selected day, with hall and meal where the strip shows them) and the "Saved on this phone" list in the account sheet. It replaces the earlier "On today's menu" badge and Favorites screen (see the designer's call above). This is the no-account, no-push version of the feature and has value on its own.
 
 Allow users to remove favorites and independently enable or disable notifications for each.
 
@@ -997,7 +999,7 @@ The system must degrade gracefully when notification delivery is unavailable.
 
 The initial release is delivered in the phases in section 26. In full it includes:
 
-- Favorites saved on the phone, with an "On today's menu" badge (phase F1).
+- Favorites saved on the phone, with a favorites strip on Menu (phase F1).
 - Universal food search with history (phase F2).
 - Google OAuth authentication and persistent saved favorites (phase F3).
 - Upcoming favorite food appearances.
@@ -1026,7 +1028,7 @@ Defer:
 | Phase | Scope | Depends on | Ships when |
 |---|---|---|---|
 | F0 | Identity spike: log `(itemOid, name)` pairs for at least 21 days, answer the four questions in 4.3, and repeat after the next term change. | Migration pipeline logging (or a temporary log in `src/Scrape.js`). | Decision recorded in an ADR. |
-| F1 | Favorites on the phone (bookmark control, Favorites screen, "On today's menu" badge). No account, no server. Works on today's architecture. | Nothing. | Existing `npm test` passes, UI checked at 390x844 and 320x568. |
+| F1 | Favorites on the phone (bookmark control, favorites strip, "Saved on this phone" list; UI design 6.3 and 6.7). No account, no server. Works on today's architecture. | Nothing. | Existing `npm test` passes, UI checked at 390x844 and 320x568. |
 | F2 | Historical and universal search, food identities and aliases. | Migration (Supabase, indefinite history), phase F0. | Search returns results in 300 ms or less (p95, warm) on production data. |
 | F3 | Google sign-in and server favorites, merge of phone favorites. | Authentication spec, phase F2. | Section 4.2 merge tests pass. |
 | F4 | Push: manifest fixes, service worker handlers, deep-link router, subscriptions, matching, outbox, dispatch. | Phase F3, migration pipeline. | Acceptance criteria below pass on one iPhone Home Screen app and one Android Chrome device. |
@@ -1048,8 +1050,8 @@ Phase F0:
 Phase F1:
 
 - A food can be saved and removed with one tap, and survives a full page reload and closing and reopening the installed app.
-- A saved food that is in today's data shows "On today's menu" in Menu and Picks, and a food not in today's data shows no badge.
-- With 200 favorites saved, opening Favorites takes 200 ms or less to render on a mid-range phone.
+- A saved food that is in the loaded day data appears in the favorites strip on Menu, and a food not in that data does not.
+- With 200 favorites saved, the "Saved on this phone" list renders in 200 ms or less, timed by hand in the preview (the test suite has no DOM) and pasted in the PR.
 - No new network request is made by saving, listing or removing a favorite.
 - Icon control meets 44px tap target and 4.5:1 contrast; no heart icon and no emoji are used.
 

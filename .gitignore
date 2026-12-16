@@ -5,6 +5,13 @@ tests/ui/preview.html
 
 # Internal research and project notes (keep local; do not publish)
 AGENT_HANDOFF.md
+/plan.md
+/authentication.md
+/community-driven-food.md
+/RESUME_DESCRIPTION.md
+/Oswego Dining v2 - *.md
+.opencode/
+.impeccable/
 Gemini_API.md
 docs/*
 !docs/adr/
