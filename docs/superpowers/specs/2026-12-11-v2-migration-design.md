@@ -317,7 +317,7 @@ Retain the legacy Apps Script implementation until the replacement backend has b
 
 ### 6.1 Architecture decision records
 
-The existing ADRs live in `docs/adr/` (note: `docs/` is gitignored, so the existing ADRs under `docs/adr/` are local-only; every new ADR, and every existing ADR edited to mark it superseded, must be added with `git add -f`. The existing specs under `docs/superpowers/` are already tracked).
+The existing ADRs live in `docs/adr/` (`docs/adr/` is tracked since PR #28, so a new ADR needs no `git add -f`; the specs, plans and reports under `docs/superpowers/` are gitignored and need `git add -f`).
 
 | ADR | Today | Effect of this migration |
 |---|---|---|
@@ -328,7 +328,7 @@ The existing ADRs live in `docs/adr/` (note: `docs/` is gitignored, so the exist
 | 0005 phone caches day file 4h | Phone cache keyed on `complete` | Kept; the `complete` rule is restated in section 11 |
 | 0007 one day file per service date | One file per date | Kept |
 
-Write new ADRs before the work they cover: hybrid split and `READ_UPSTREAM`; Supabase and Drizzle versus alternatives; history retention and storage cap; snapshot resilience; TypeScript on `node:test` versus JavaScript with JSDoc; food identity (after the spike in 8.6); Gemini key placement. Mark superseded ADRs as superseded with a pointer to the new one; do not delete them.
+Write new ADRs before the work they cover. ADR numbers are taken at write time (the next free number in `docs/adr/`); the roadmap cards name the topic, not the number. Topics and the roadmap step that writes each: TypeScript on `node:test` versus JavaScript with JSDoc (S5); Supabase and Drizzle versus alternatives (S7); history retention and storage cap (S7); hybrid split and `READ_UPSTREAM` (S9); snapshot resilience (S9); Gemini key placement and Chef in the pipeline (S10); food identity, after the spike in 8.6 (S11); the ADR superseding `docs/adr/0003` (S16). Mark superseded ADRs as superseded with a pointer to the new one; do not delete them.
 
 ### 6.2 Code organization and quality bar (public repository)
 
