@@ -702,6 +702,24 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     next.items[at].servings = Math.min(want, MAX_SERVINGS);
     return want > MAX_SERVINGS ? { plate: next, changed: next.items[at].servings !== was, reason: 'capped' } : { plate: next, changed: true, reason: 'added' };
   }
+  // A whole dish in one step: every food goes in, or none does.
+  function addMany(plate, entries, c) {
+    var keep = function (reason) { return { plate: plate, changed: false, reason: reason, added: 0 }; };
+    var valid = Array.isArray(entries) && entries.length && entries.every(function (e) { return e && validId(e.itemOid) && validServings(e.servings); });
+    if (!valid || !c || !parseScope(c.scope) || !validDate(c.createdServiceDate)) return keep('invalid');
+    var same = !!plate && plate.scope === c.scope, have = same ? plate.items.length : 0;
+    var fresh = entries.filter(function (e) { return !same || indexOf(plate, e.itemOid) === -1; }).length;
+    if (have + fresh > MAX_ITEMS) return keep('full');
+    if (c.hiddenReason && !c.confirmedHidden) return keep('filter-confirm');
+    if (plate && !same && !c.confirmedReplace) return keep('scope-confirm');
+    var next = same ? plate : null, capped = false;
+    entries.forEach(function (e) {
+      var r = add(next, e, { scope: c.scope, hallName: c.hallName, createdServiceDate: c.createdServiceDate });
+      next = r.plate;
+      if (r.reason === 'capped') capped = true;
+    });
+    return { plate: next, changed: true, reason: capped ? 'capped' : 'added', added: entries.length };
+  }
   function setServings(plate, id, servings) {
     var at = indexOf(plate, id);
     if (at === -1 || !validServings(servings)) return plate;
@@ -862,7 +880,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     });
     return out;
   }
-  w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, setServings: setServings, remove: remove, totals: totals,
+  w.MyPlate = { MAX_ITEMS: MAX_ITEMS, snapshot: snapshot, add: add, addMany: addMany, setServings: setServings, remove: remove, totals: totals,
     formatValue: formatValue, partialText: partialText, formatTotal: formatTotal, warnings: warnings, parseScope: parseScope, createSession: createSession,
     exportModel: exportModel, TOTALS: TOTALS, NOTES: NOTES, HIDDEN_WARNING: HIDDEN_WARNING };
 })(window);
@@ -1115,6 +1133,54 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     if (b) b.removeAttribute('aria-disabled');
   }
   // The add commits once, after every question is answered, against the plate and filters as they are at that moment.
+  // A Chef dish: the same questions as one food, asked once for the whole dish.
+  function addChefPlate() {
+    var c = mp.chef;
+    if (!c || mp.adding || performance.now() - mp.addedAt < 400) return;
+    var stamp = (loadedMeal(c.scope) || { coverage: {} }).coverage.updatedAt, entries = [];
+    (c.plate.items || []).forEach(function (x) {
+      var e = c.byId[x.itemOid] && MyPlate.snapshot(c.byId[x.itemOid], x.servings, stamp);
+      if (e) entries.push(e);
+    });
+    if (!entries.length) { plateSay('These foods can’t be added to your plate.'); return; }
+    mp.adding = true;
+    var b = document.querySelector('[data-chef-add-all]');
+    if (b) { b.setAttribute('aria-disabled', 'true'); b.focus(); }
+    continueChefAdd({ entries: entries, skipped: (c.plate.items || []).length - entries.length, scope: c.scope, title: c.plate.title, hidden: false, replace: false, sig: null });
+  }
+  function chefAddFinished() {
+    mp.adding = false;
+    var b = document.querySelector('[data-chef-add-all]');
+    if (b) b.removeAttribute('aria-disabled');
+  }
+  function continueChefAdd(req) {
+    var now = Date.now(), plate = checkMyPlateExpiry(now), day = Net.serviceDateNY(now);
+    var sig = JSON.stringify([day, plate && plate.scope, algSel()]);
+    if (req.sig !== sig) { req.sig = sig; req.hidden = false; req.replace = false; }
+    var hiddenOne = req.entries.filter(plateHide)[0];
+    var r = MyPlate.addMany(plate, req.entries, { scope: req.scope, hallName: hallNameOf(req.scope.split('|')[1]), createdServiceDate: day, hiddenReason: hiddenOne ? plateHide(hiddenOne) : null, confirmedHidden: req.hidden, confirmedReplace: req.replace });
+    if (r.reason === 'filter-confirm') {
+      plateConfirm('Add hidden item?', hiddenOne.itemName + ' is hidden by your filters. ' + (HIDE_WHY[plateHide(hiddenOne)] || '') + ' Adding it does not make it safe for you.', 'Add anyway', 'Don’t add', function (yes) {
+        if (!yes) { chefAddFinished(); return; }
+        req.hidden = true; continueChefAdd(req);
+      });
+      return;
+    }
+    if (r.reason === 'scope-confirm') {
+      plateConfirm('Replace plate?', 'Your plate holds foods from ' + plateSub(plate) + '. A plate covers one meal, so adding ' + req.title + ' replaces them.', 'Replace plate', 'Keep current plate', function (yes) {
+        if (!yes) { chefAddFinished(); return; }
+        req.replace = true; continueChefAdd(req);
+      });
+      return;
+    }
+    chefAddFinished();
+    if (r.reason === 'full') { plateSay('This dish won’t fit: a plate holds up to ' + MyPlate.MAX_ITEMS + ' foods.'); return; }
+    if (r.reason === 'invalid') { plateSay('These foods can’t be added to your plate.'); return; }
+    mp.notice = null;
+    mp.addedAt = performance.now();
+    plateWrite(r.plate);
+    plateSay('Added ' + r.added + (r.added === 1 ? ' food' : ' foods') + ' to My Plate.' + (r.reason === 'capped' ? ' Some stay at the limit of 5 servings.' : '') + (req.skipped ? ' ' + req.skipped + ' couldn’t be added.' : ''));
+  }
   function requestMyPlateAdd(item, scope, servings) {
     // A double tap or held key is one add; a slower second tap is a real one.
     if (mp.adding || performance.now() - mp.addedAt < 400) return;
@@ -1271,7 +1337,7 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
       'Max protein: at least 35 g protein, at most 670 kcal. Low carb: at most 20 g net carbs, at least 25 g protein.',
       'Lighter: at most 450 kcal, at least 20 g protein. Tasty: at least 20 g protein, at most 670 kcal and 60 g net carbs.',
       '670 kcal is one-third of the 2,000-calorie reference used on food labels; the other limits are this app’s own rules, not targets for you.',
-      'Check each item’s allergens. The AI does not know about you.']],
+      'Tap a food on a plate to check its allergens, or add the whole plate to My Plate. The AI does not know about you.']],
   };
   var ABOUT = [
     ['Not affiliated', 'Oswego Dining is an independent student project. It is not operated or endorsed by SUNY Oswego or Auxiliary Services. “SUNY Oswego” is used only to name the dining halls.'],
@@ -1636,14 +1702,21 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     var t = p.totals || {}, meta = PLATE_GOALS[p.goal];
     // Legacy plates from before dishes carry no steps or roles; they show the item list only.
     var steps = p.steps && p.steps.length ? '<div class="sec">How to build it</div><div class="group">' + p.steps.map(function (st) {
-      return '<div class="step">' + (st.station ? '<small>' + esc(st.station) + '</small>' : '') + esc(st.text) + '</div>';
+      return '<div class="step">' + (st.station ? '<small>' + esc(Menu.stationLabel(st.station)) + '</small>' : '') + esc(st.text) + '</div>';
     }).join('') + '</div>' : '';
+    var scope = scopeKey(S.date, S.unit, S.meal), meal = loadedMeal(scope), byId = {};
+    ((meal && meal.all) || []).forEach(function (it) { byId[it.itemOid] = it; });
+    mp.chef = { plate: p, scope: scope, byId: byId };
     showSheet(p.title, meta ? meta[0] + ' · ' + meta[1] : 'Chef pick', steps +
       '<div class="group num">' + (p.items || []).map(function (x) {
-        return '<div class="kv"><span>' + esc(x.itemName) + (x.role ? '<span class="role">' + esc(x.role) + '</span>' : '') + '</span><span>×' + x.servings + '</span></div>';
+        var it = byId[x.itemOid], label = esc(x.itemName) + (x.role ? '<span class="role">' + esc(x.role) + '</span>' : '');
+        if (!it) return '<div class="kv"><span>' + label + '</span><span>×' + x.servings + '</span></div>';
+        return '<div class="row"><button class="item" data-chef-item="' + esc(x.itemOid) + '" aria-haspopup="dialog"><div><div class="nm">' + label + '</div>' +
+          '<div class="mac">×' + x.servings + (it.servingText ? ' · ' + esc(it.servingText) : '') + '</div>' + (algChips(it) ? '<div class="item-marks">' + algChips(it) + '</div>' : '') + '</div>' + CHEV + '</button></div>';
       }).join('') + '</div>' +
       '<div class="totals num"><div class="tot"><b>' + n(t.proteinG) + '</b><span>protein g</span></div><div class="tot"><b>' + n(t.netCarbsG) + '</b><span>net carbs g</span></div>' +
       '<div class="tot"><b>' + n(t.caloriesKcal) + '</b><span>cal</span></div><div class="tot"><b>' + n(t.fatG) + '</b><span>fat g</span></div></div>' +
+      ((p.items || []).some(function (x) { return byId[x.itemOid]; }) ? '<div class="row-btns"><button class="btn go" data-chef-add-all>Add all to My Plate</button></div><p class="note mp-status" data-mp-status></p>' : '') +
       '<p class="note">Suggested by AI from items on today’s menu. Check each item’s allergens; the AI does not know about your allergies.</p>');
   }
 
@@ -2085,6 +2158,8 @@ nav > .plate-bar{flex:1 0 100%;flex-direction:row;justify-content:flex-start;gap
     if (t.hasAttribute('data-showhidden')) { ALG.showHiddenScope = ALG.showHiddenScope === t.dataset.showhidden ? null : t.dataset.showhidden; render(); return; }
     if (t.dataset.goto) { document.querySelector('#tabs [data-tab="' + t.dataset.goto + '"]').click(); return; }
     if (t.hasAttribute('data-close')) { closeSheet(); return; }
+    if (t.dataset.chefItem) { var ci = mp.chef && mp.chef.byId[t.dataset.chefItem]; if (ci) openSheet(ci, mp.chef.scope); return; }
+    if (t.hasAttribute('data-chef-add-all')) { addChefPlate(); return; }
     if (t.dataset.plate) { openPlateSheet(Number(t.dataset.plate)); return; }
     if (t.classList.contains('item')) { var it = S.shown[t.dataset.scope + '|' + t.dataset.oid]; if (it) openSheet(it, t.dataset.scope); return; }
     if (t.dataset.retry) { S.checked = {}; S.dayErr = {}; if (!S.boot) { boot(); return; } render(); return; }

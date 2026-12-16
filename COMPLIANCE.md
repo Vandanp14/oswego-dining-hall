@@ -40,7 +40,7 @@ The app adds exactly one calculated value, **net carbs** (total carbohydrate −
 | Conservative hiding | With any switch on, an item is hidden if it lists the allergen, **or** has no allergen info, **or** has no ingredient list, **or** its ingredients mention the allergen without the dining hall's icon | `Allergens.hideReason`; keywords in `src/Allergen.js` (`inferredSwitches`) |
 | Applies everywhere | Menu, Picks and Chef. Chef hides any plate that contains a filtered item; if every plate is hidden it says "No Chef plate fits your allergen filter today" | `viewMenu`, `viewPicks`, `viewChef` |
 | Honest banners | Each filtered list says how many items are hidden and why. Menu's "Show hidden" works per meal, tags revealed items "Hidden by filter," and the banner switches to "Showing…" | `Allergens.bannerText`, `algBanner` |
-| AI plates | Every Chef plate says the AI does not know about the student's allergies | `openPlateSheet` |
+| AI plates | Every Chef plate says the AI does not know about the student's allergies. Its foods show their allergens and open the full food sheet | `openPlateSheet` |
 | Beef rule | Beef and unverified-ingredient items stay out of Picks and Chef and remain visible in Menu | `src/Rank.js` (`isEligible`), `src/Beef.js` |
 
 ## FDA labeling accuracy

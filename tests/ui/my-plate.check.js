@@ -453,6 +453,40 @@ window.__myPlateCheck = (function () {
       ok(bar.hidden, 'summary goes with the last food');
       if (phone) ok(document.activeElement.closest('#tabs'), 'focus lands in the tab bar when the opener is gone');
     },
+    async chefPlate() {
+      await goMeal('1', 'Breakfast');
+      q('[data-tab="chef"]').click(); await wait(60);
+      q('[data-plate="0"]').click(); await wait(420);
+      const rows = qa('[data-chef-item]');
+      ok(rows.length >= 2, 'plate rows are tappable: ' + rows.length);
+      const count = rows.length, first = rows[0].querySelector('.nm').textContent;
+      const addBtnChef = () => q('[data-chef-add-all]');
+      addBtnChef().click(); addBtnChef().click(); await wait(30);
+      const saved = stored();
+      ok(saved && saved.items.length === count, 'adds every food once on a double tap: ' + (saved && saved.items.length));
+      ok(saved && saved.items[0].servings === 2, 'keeps the servings the Chef chose');
+      ok(q('[data-mp-status]').textContent.includes('My Plate'), 'says it worked');
+      await wait(450);
+      await closeSheet();
+      q('[data-tab="menu"]').click(); await wait(30);
+      await goMeal('2', 'Lunch');
+      await clearPlate();
+      await addFood('Plate Cross Soup', 1);
+      await closeSheet();
+      await goMeal('1', 'Breakfast');
+      const before = stored();
+      q('[data-tab="chef"]').click(); await wait(60);
+      q('[data-plate="0"]').click(); await wait(420);
+      addBtnChef().click(); await wait(30);
+      ok(dialogUp() && q('#dlgTitle').textContent.includes('Replace'), 'asks before replacing a different meal');
+      await answer(false);
+      eq(stored(), before, 'keeping the plate changes nothing');
+      q('[data-chef-item]').click(); await wait(420);
+      ok(q('#mpServings') && q('#sheetTitle').textContent.length > 0, 'a row opens the food sheet: ' + first);
+      await closeSheet();
+      q('[data-tab="menu"]').click(); await wait(30);
+      await clearPlate();
+    },
     async escapeAndBack() {
       await goMeal('1', 'Breakfast');
       await addFood('Plate Test Rice', 1);

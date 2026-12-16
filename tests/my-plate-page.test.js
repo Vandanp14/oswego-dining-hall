@@ -169,3 +169,19 @@ test('the summary stays on one line with a long total', () => {
   assert.ok(/\.plate-bar span\{white-space:nowrap\}/.test(page));
   assert.ok(/\.pb-sum\{[^}]*min-width:0;overflow:hidden;text-overflow:ellipsis/.test(page));
 });
+
+test('a Chef plate leads to its foods and to My Plate', () => {
+  const body = between('function openPlateSheet(', 'function showSheet(');
+  assert.ok(body.includes('data-chef-item='), 'food rows open their details');
+  assert.ok(body.includes('algChips('), 'allergens show on the plate');
+  assert.ok(body.includes('data-chef-add-all') && body.includes('Add all to My Plate'));
+  assert.ok(body.includes('data-mp-status'), 'the result shows in the sheet');
+  assert.ok(page.includes('function addChefPlate('));
+  assert.ok(page.indexOf('t.dataset.chefItem') < page.indexOf("t.classList.contains('item')"), 'handled before the generic row');
+});
+
+test('a Chef plate row keeps role and name apart, and steps use the short station name', () => {
+  const body = between('function openPlateSheet(', 'function showSheet(');
+  assert.ok(body.includes('Menu.stationLabel(st.station)'));
+  assert.ok(/\.nm \.role\{[^}]*margin-left/.test(page) || /\.role\{[^}]*margin-left/.test(page), 'role has its own space');
+});
