@@ -85,3 +85,11 @@ Pull requests run `npm test` in GitHub Actions (`.github/workflows/ci.yml`).
 - The page talks to Apps Script through the `<script id="net">` block in `web/index.html`: `google.script.run` when served by Apps Script, `fetch` to the `/exec` JSON API on Vercel (`GET ?action=` reads only; the app has no write actions).
 - Store the Gemini key in Apps Script Script Properties as `GEMINI_API_KEY`. Keep it out of source code and browser code.
 - Agent instructions live in `AGENTS.md` (and `CLAUDE.md` for Claude Code).
+
+## Design decisions
+
+Architecture decision records are in [`docs/adr/`](docs/adr/). The v2 plan and its order of work are in [`docs/superpowers/specs/`](docs/superpowers/specs/).
+
+## License
+
+MIT. See [LICENSE](LICENSE). Third-party icons and code are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Security reports: see [SECURITY.md](SECURITY.md).
