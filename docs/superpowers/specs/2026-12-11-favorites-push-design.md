@@ -974,7 +974,7 @@ Additional technologies:
 | GitHub Actions processing | $0 within free allowances |
 | Vercel frontend | $0 within free allowances |
 
-Verify current provider quotas and acceptable-use policies before deployment. Specifically check Supabase database size and egress with indefinite menu history, Supabase free-project pausing after inactivity, and GitHub Actions minutes for a private repository (the two dispatch runs a day plus the scrape runs).
+Verify current provider quotas and acceptable-use policies before deployment. Specifically check Supabase database size and egress with indefinite menu history, Supabase free-project pausing after inactivity, and GitHub Actions use for the public repository, including the 60-day schedule pause (the two dispatch runs a day plus the scrape runs).
 
 Do not enable paid overages.
 
