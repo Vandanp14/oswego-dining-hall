@@ -6,7 +6,11 @@ tests/ui/preview.html
 # Internal research and project notes (keep local; do not publish)
 AGENT_HANDOFF.md
 Gemini_API.md
-docs/
+docs/*
+!docs/adr/
+!docs/architecture.md
+!docs/database.md
+!docs/operations.md
 oswego_agent_handoff/
 .vercel/
 .playwright-mcp/
